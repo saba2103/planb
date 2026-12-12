@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlanB build tracker</title>
+<style>
+:root{--bg:#f6f7f9;--surface:#fff;--ink:#111318;--ink2:#5b6070;--line:#e3e5ea;--brand:#002DFF;--chip:#eef0f4;
+--setup:#6b7280;--prompt:#002DFF;--feature:#1D6DF8;--change:#FB8B28;--bug:#FA3532;--decision:#a855f7;--bar:#3355ff;}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1014;--surface:#171a20;--ink:#eceef2;--ink2:#9aa0ad;--line:#2a2e37;--chip:#222631;--bar:#7f95ff}}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 Montserrat,-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;align-items:center;gap:16px;padding:16px 24px;border-bottom:1px solid var(--line);background:var(--surface);position:sticky;top:0;z-index:2;flex-wrap:wrap}
+h1{font-size:18px;margin:0}h1 b{color:var(--brand)}
+.sub{color:var(--ink2);font-size:12px}
+nav{display:flex;gap:4px;margin-left:auto}
+nav button{border:0;background:none;color:var(--ink2);font:inherit;font-weight:600;padding:8px 12px;border-radius:8px;cursor:pointer}
+nav button.on{background:var(--chip);color:var(--ink)}
+main{padding:20px 24px}
+.board{display:grid;grid-template-columns:repeat(6,minmax(200px,1fr));gap:12px;overflow-x:auto}
+.col{background:var(--chip);border-radius:12px;padding:10px;min-height:200px}
+.col h3{margin:2px 4px 10px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);display:flex;justify-content:space-between}
+.card{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--prompt);border-radius:8px;padding:8px 10px;margin-bottom:8px}
+.card .id{font-weight:700;font-size:12px}.card .t{font-size:13px;margin:2px 0 6px}
+.meta{display:flex;flex-wrap:wrap;gap:4px}
+.tag{font-size:11px;background:var(--chip);color:var(--ink2);border-radius:6px;padding:1px 6px}
+.tag.warn{background:#fff1e0;color:#9a4a00}@media (prefers-color-scheme:dark){.tag.warn{background:#3a2a12;color:#ffbe73}}
+.tag.ok{background:#e4f7ea;color:#16743a}@media (prefers-color-scheme:dark){.tag.ok{background:#12301d;color:#79d897}}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:24px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;font-size:13px}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink2);background:var(--chip)}
+h2{font-size:15px;margin:8px 0 10px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:24px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.tile .v{font-size:26px;font-weight:700}.tile .l{color:var(--ink2);font-size:12px}
+.chart{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:24px}
+.row{display:grid;grid-template-columns:70px 1fr 70px;align-items:center;gap:8px;margin:4px 0;font-size:12px}
+.track{height:12px;position:relative}
+.fill{height:12px;background:var(--bar);border-radius:0 4px 4px 0;min-width:2px}
+.empty{color:var(--ink2);padding:16px;text-align:center}
+.progress{height:8px;background:var(--chip);border-radius:4px;overflow:hidden;width:160px}.progress div{height:8px;background:var(--brand)}
+.hide{display:none}
+a{color:var(--brand)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Plan<b>B</b> build tracker</h1>
+  <div class="sub" id="updated"></div>
+  <div class="progress" title="Prompts done"><div id="pbar"></div></div>
+  <nav>
+    <button data-tab="board" class="on">Kanban</button>
+    <button data-tab="prompts">Prompt sets</button>
+    <button data-tab="open">Open items</button>
+    <button data-tab="analytics">Build analytics</button>
+  </nav>
+</header>
+<main>
+  <section id="board"></section>
+  <section id="prompts" class="hide"></section>
+  <section id="open" class="hide"></section>
+  <section id="analytics" class="hide"></section>
+</main>
+<script src="tracker-data.js"></script>
+<script>
+const D = window.PLANB_TRACKER;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const typeColour = {setup:'var(--setup)',prompt:'var(--prompt)',feature:'var(--feature)',change:'var(--change)',bug:'var(--bug)',decision:'var(--decision)'};
+const openDecisions = new Set(D.decisions.filter(d => d.status !== 'decided').map(d => d.id));
+const byId = Object.fromEntries(D.cards.map(c => [c.id, c]));
+const prompts = D.cards.filter(c => c.type === 'prompt');
+const done = prompts.filter(c => c.column === 'Done').length;
+$('#updated').textContent = `Updated ${D.updated} · ${done}/${prompts.length} prompts done`;
+$('#pbar').style.width = (100 * done / prompts.length) + '%';
+
+function blockers(c){
+  const deps = (c.depends||[]).filter(d => byId[d] && byId[d].column !== 'Done');
+  const decs = (c.decisions||[]).filter(d => openDecisions.has(d));
+  return {deps, decs};
+}
+function platformTags(p){
+  if(!p || !Object.keys(p).length) return '';
+  return Object.entries(p).map(([k,v]) => `<span class="tag ${v?'ok':''}">${v?'✓':'○'} ${k}</span>`).join('');
+}
+function card(c){
+  const b = blockers(c);
+  return `<div class="card" style="border-left-color:${typeColour[c.type]||'var(--prompt)'}">
+    <div class="id">${esc(c.id)} <span class="tag">${esc(c.type)}</span> <span class="tag">${esc(c.owner||'')}</span></div>
+    <div class="t">${esc(c.title)}</div>
+    <div class="meta">
+      ${b.deps.length ? `<span class="tag">needs ${b.deps.join(', ')}</span>` : ''}
+      ${b.decs.length ? `<span class="tag warn">decision ${b.decs.join(', ')}</span>` : ''}
+      ${platformTags(c.platforms)}
+    </div>
+    ${c.notes ? `<div class="sub" style="margin-top:6px">${esc(c.notes)}</div>` : ''}
+  </div>`;
+}
+$('#board').innerHTML = `<div class="board">${D.columns.map(col => {
+  const cs = D.cards.filter(c => c.column === col);
+  return `<div class="col"><h3>${col}<span>${cs.length}</span></h3>${cs.map(card).join('') || ''}</div>`;
+}).join('')}</div>`;
+
+$('#prompts').innerHTML = D.phases.map((ph, i) => {
+  const cs = D.cards.filter(c => c.phase === i && c.type === 'prompt');
+  if(!cs.length) return '';
+  return `<h2>Phase ${i} · ${ph}</h2><table><tr><th>Prompt</th><th>Title</th><th>Status</th><th>Needs</th><th>Revamp / decision gate</th><th>Platforms</th><th>Started</th><th>Finished</th></tr>
+  ${cs.map(c => { const b = blockers(c); return `<tr><td><b>${c.id}</b><br><span class="sub">${esc(c.prompt||'')}</span></td><td>${esc(c.title)}</td><td>${c.column}</td>
+  <td>${b.deps.join(', ') || '—'}</td><td>${(c.decisions||[]).map(d => `<span class="tag ${openDecisions.has(d)?'warn':'ok'}">${d}</span>`).join(' ') || '—'}</td>
+  <td>${platformTags(c.platforms)}</td><td>${esc(c.started||'—')}</td><td>${esc(c.finished||'—')}</td></tr>`}).join('')}</table>`;
+}).join('');
+
+const openQ = D.questions.filter(q => q.status !== 'answered');
+const openR = D.reviews.filter(r => r.status !== 'done');
+$('#open').innerHTML = `
+<h2>Decisions for Saba (${openDecisions.size} open)</h2>
+<table><tr><th>ID</th><th>Decision</th><th>Needed by</th><th>Status</th><th>Answer</th></tr>
+${D.decisions.map(d => `<tr><td>${d.id}</td><td>${esc(d.question)}</td><td>${esc(d.needed_by)}</td><td><span class="tag ${d.status==='decided'?'ok':'warn'}">${d.status}</span></td><td>${esc(d.answer)||'—'}</td></tr>`).join('')}</table>
+<h2>Product questions raised by agy (${openQ.length} open)</h2>
+${D.questions.length ? `<table><tr><th>ID</th><th>From</th><th>Question</th><th>Status</th><th>Answer</th></tr>
+${D.questions.map(q => `<tr><td>${q.id}</td><td>${esc(q.from)}</td><td>${esc(q.question)}</td><td><span class="tag ${q.status==='answered'?'ok':'warn'}">${q.status}</span></td><td>${esc(q.answer)||'—'}</td></tr>`).join('')}</table>` : '<div class="empty">None yet. agy adds PRODUCT-QUESTIONs here as it builds.</div>'}
+<h2>Review items (${openR.length} open)</h2>
+${D.reviews.length ? `<table><tr><th>ID</th><th>Prompt</th><th>What to check</th><th>Status</th></tr>
+${D.reviews.map(r => `<tr><td>${r.id}</td><td>${esc(r.prompt)}</td><td>${esc(r.item)}</td><td><span class="tag ${r.status==='done'?'ok':'warn'}">${r.status}</span></td></tr>`).join('')}</table>` : '<div class="empty">None yet. Each finished prompt adds its walkthrough and acceptance checks here for you to review.</div>'}`;
+
+const runs = D.runs;
+const last = runs[runs.length - 1] || {};
+const sum = k => runs.reduce((a, r) => a + (Number(r[k]) || 0), 0);
+const finished = prompts.filter(c => c.started && c.finished);
+const avgH = finished.length ? (finished.reduce((a,c) => a + (new Date(c.finished) - new Date(c.started)), 0) / finished.length / 36e5).toFixed(1) : '—';
+const tiles = [
+  [`${done}/${prompts.length}`, 'Prompts done'],
+  [prompts.filter(c => c.column === 'In progress' || c.column === 'Review').length, 'In progress or review'],
+  [prompts.filter(c => blockers(c).decs.length).length, 'Prompts waiting on a decision'],
+  [openDecisions.size + openQ.length, 'Open decisions + questions'],
+  [avgH, 'Avg hours per prompt'],
+  [runs.length, 'agy runs logged'],
+  [last.tests_total ?? '—', 'Tests (latest run)'],
+  [last.coverage_domain != null ? last.coverage_domain + '%' : '—', 'Domain coverage (latest)'],
+  [last.analyze_warnings ?? '—', 'Analyzer warnings (latest)'],
+  [sum('lines_added') ? `+${sum('lines_added')} / −${sum('lines_removed')}` : '—', 'Lines changed (all runs)'],
+  [sum('rework_rounds'), 'Rework rounds'],
+];
+const maxMin = Math.max(1, ...runs.map(r => r.minutes || 0));
+$('#analytics').innerHTML = `<div class="tiles">${tiles.map(([v,l]) => `<div class="tile"><div class="v">${esc(v)}</div><div class="l">${l}</div></div>`).join('')}</div>
+<div class="chart"><h2>Minutes per agy run</h2>
+${runs.length ? runs.map(r => `<div class="row" title="${esc(r.prompt)}: ${r.minutes} min, ${r.tests_total ?? '?'} tests, ${r.files_changed ?? '?'} files"><span>${esc(r.prompt)}</span><div class="track"><div class="fill" style="width:${100*(r.minutes||0)/maxMin}%"></div></div><span>${r.minutes ?? '—'} min</span></div>`).join('') : '<div class="empty">No runs yet. agy logs one row per prompt run.</div>'}
+</div>
+<h2>Run log</h2>
+${runs.length ? `<table><tr><th>Prompt</th><th>Conversation</th><th>Started</th><th>Minutes</th><th>Files</th><th>+/−</th><th>Tests (failed)</th><th>Coverage</th><th>Warnings</th><th>Platforms run</th><th>Rework</th></tr>
+${runs.map(r => `<tr><td>${esc(r.prompt)}</td><td>${esc(r.conversation)}</td><td>${esc(r.started)}</td><td>${esc(r.minutes)}</td><td>${esc(r.files_changed)}</td><td>+${esc(r.lines_added)} / −${esc(r.lines_removed)}</td><td>${esc(r.tests_total)} (${esc(r.tests_failed)})</td><td>${r.coverage_domain!=null?esc(r.coverage_domain)+'%':'—'}</td><td>${esc(r.analyze_warnings)}</td><td>${esc((r.platforms_run||[]).join(', '))}</td><td>${esc(r.rework_rounds)}</td></tr>`).join('')}</table>` : '<div class="empty">Empty until the first prompt finishes.</div>'}`;
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('main section').forEach(s => s.classList.toggle('hide', s.id !== b.dataset.tab));
+});
+</script>
+</body>
+</html>

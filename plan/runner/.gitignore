@@ -1,0 +1,5 @@
+# Runner state is local to this Mac; the planning project reads it from here.
+build.json
+*.tmp
+.lock
+logs/
