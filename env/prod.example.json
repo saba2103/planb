@@ -1,0 +1,10 @@
+{
+  "APP_ENV": "prod",
+  "SUPABASE_URL": "https://your-prod-project.supabase.co",
+  "SUPABASE_ANON_KEY": "your-prod-supabase-anon-key",
+  "POWERSYNC_URL": "https://your-prod-instance.powersync.journeyapps.com",
+  "POSTHOG_KEY": "phc_your_prod_posthog_key",
+  "SENTRY_DSN": "https://your-prod-key@o0.ingest.sentry.io/0",
+  "GOOGLE_WEB_CLIENT_ID": "your-prod-web-client-id.apps.googleusercontent.com",
+  "GOOGLE_IOS_CLIENT_ID": "your-prod-ios-client-id.apps.googleusercontent.com"
+}
