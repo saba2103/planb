@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "allow": [
+      "command(git)",
+      "command(fvm)",
+      "command(flutter)",
+      "command(dart)",
+      "command(pod)",
+      "command(xcrun)",
+      "command(xcodebuild)",
+      "command(supabase)",
+      "command(docker)",
+      "command(psql)",
+      "command(lcov)",
+      "command(python3)",
+      "command(node)",
+      "command(npx)",
+      "command(ls)",
+      "command(cat)",
+      "command(mkdir)",
+      "command(cp)",
+      "command(mv)",
+      "command(find)",
+      "command(grep)",
+      "command(sed)",
+      "command(curl)"
+    ]
+  },
+  "_note": "Merge the permissions block into ~/.gemini/antigravity-cli/settings.json. Remove anything you don't want agy to run unattended. Rule syntax is from the agy headless docs: command(name) or command(regex:...)."
+}
