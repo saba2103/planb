@@ -1,6 +1,6 @@
 # PlanB decisions log (source of truth)
 
-This file wins over every other doc in `docs/` when they disagree. It is kept in sync by the PlanB planning project (not in this repo). Last synced: 10 Dec 2026.
+This file wins over every other doc in `docs/` when they disagree. It is kept in sync by the PlanB planning project (not in this repo). Last synced: 12 Dec 2026.
 
 ## Platforms
 - One Flutter codebase for **Android, iOS and web** (PWA). All three are first-class: every feature ships on all three unless this file says otherwise.
@@ -48,7 +48,7 @@ This file wins over every other doc in `docs/` when they disagree. It is kept in
 - **Google** (all platforms) and **Sign in with Apple** (required on iOS, also offered on web and Android).
 
 ## Stack
-- Flutter 3.50+ with `material_ui` (standalone Material), Riverpod 3 + generator, go_router 18 (`StatefulShellRoute`), Supabase (Postgres, Auth, RLS), **PowerSync offline-first**, freezed, `rrule`, fl_chart, speech_to_text, flutter_local_notifications, PostHog, Sentry. Skip Signals.
+- Flutter **3.50.3** (Saba, 12 Dec, pinned with FVM) with `material_ui` (standalone Material), Riverpod 3 + generator, go_router 18 (`StatefulShellRoute`), Supabase (Postgres, Auth, RLS), **PowerSync offline-first**, freezed, `rrule`, fl_chart, speech_to_text, flutter_local_notifications, PostHog, Sentry. Skip Signals.
 - **Free tiers** of Supabase and PowerSync for build and early launch. Supabase free has no backups, so a nightly GitHub Actions job dumps the database.
 
 ## MVP scope

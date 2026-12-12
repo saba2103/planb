@@ -8,7 +8,7 @@ You are starting the PlanB Flutter app (Android, iOS and web from one codebase).
 Goal: an empty but production-shaped Flutter project that builds and runs on Android, iOS and web, with CI checks on every pull request.
 
 Build:
-1. Pin Flutter 3.50 (or the latest 3.5x stable) with FVM (.fvmrc). Create the app with org id "app.planb" (PRODUCT-QUESTION if you think another bundle id is needed), platforms android, ios, web only.
+1. Pin Flutter 3.50.3 with FVM (.fvmrc), as decided in docs/decisions.md. Create the app with org id "app.planb" (PRODUCT-QUESTION if you think another bundle id is needed), platforms android, ios, web only.
 2. Switch to the standalone `material_ui` package as described in docs/planb-tech-stack.md section 2. Add MaterialUiCompatibilityBridge only if a dependency needs it.
 3. Add dependencies (latest stable, check pub.dev): flutter_riverpod, riverpod_annotation, riverpod_generator, go_router, freezed, freezed_annotation, json_serializable, build_runner, google_fonts or bundled Montserrat font files (prefer bundled so web and offline work), very_good_analysis (or flutter_lints with strict rules). Do NOT add Supabase, PowerSync or other feature packages yet.
 4. Create the folder layout from AGENTS.md (lib/core/..., lib/features/<feature>/{data,domain,presentation}, supabase/, powersync/) with a README.md in each empty folder saying what goes there.

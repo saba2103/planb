@@ -14,7 +14,7 @@ Product decisions are made outside this repo, in the PlanB planning project. Thi
 Android, iOS and web from one Flutter codebase. Every feature must work on all three unless `docs/decisions.md` says otherwise. PowerSync web is beta: always check web.
 
 ## Stack (do not swap without a decision in docs/decisions.md)
-- Flutter 3.50+ pinned with FVM (`.fvmrc`). Import widgets from `package:material_ui` (standalone Material), not `package:flutter/material.dart`. Use `MaterialUiCompatibilityBridge` only where a third-party package needs the old library.
+- Flutter **3.50.3** pinned with FVM (`.fvmrc`). Import widgets from `package:material_ui` (standalone Material), not `package:flutter/material.dart`. Use `MaterialUiCompatibilityBridge` only where a third-party package needs the old library.
 - State: Riverpod 3 with `riverpod_generator`. No Signals, no Bloc, no setState for app state.
 - Routing: go_router with `StatefulShellRoute` for the 5 tabs. Sheets (Create Task, Task Detail) are routes too.
 - Data: PowerSync (local SQLite) synced with Supabase Postgres. **Screens only ever read and write the local database through repositories.** Never call Supabase tables directly from UI.
