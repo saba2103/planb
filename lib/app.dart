@@ -1,40 +1,29 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:planb/core/router/app_router.dart';
+import 'package:planb/core/theme/planb_theme.dart';
+import 'package:planb/core/theme/theme_mode_provider.dart';
 
-/// Root widget for PlanB.
-///
-/// Theme, navigation, backend, and auth are intentionally out of scope for P00.
-class PlanBApp extends StatelessWidget {
-  const PlanBApp({super.key});
+/// Root widget for PlanB wired to [PlanBTheme] (Light & Dark),
+/// [themeModeControllerProvider], and [appRouterProvider].
+class PlanBApp extends ConsumerWidget {
+  const PlanBApp({super.key, this.routerOverride});
 
-  @override
-  Widget build(BuildContext context) {
-    return const MaterialApp(title: 'PlanB', home: PlaceholderHomeScreen());
-  }
-}
-
-/// Minimal P00 placeholder showing the app name in bundled Montserrat.
-class PlaceholderHomeScreen extends StatelessWidget {
-  const PlaceholderHomeScreen({super.key});
+  final GoRouter? routerOverride;
 
   @override
-  Widget build(BuildContext context) {
-    return const Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'PlanB',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'Montserrat',
-                fontSize: 32,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ),
-      ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themeMode = ref.watch(themeModeControllerProvider);
+    final router = routerOverride ?? ref.watch(appRouterProvider);
+
+    return MaterialApp.router(
+      title: 'PlanB',
+      debugShowCheckedModeBanner: false,
+      theme: buildPlanBThemeData(Brightness.light),
+      darkTheme: buildPlanBThemeData(Brightness.dark),
+      themeMode: themeMode,
+      routerConfig: router,
     );
   }
 }
