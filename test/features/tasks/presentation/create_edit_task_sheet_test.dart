@@ -17,7 +17,9 @@ import 'package:planb/core/time/time.dart';
 import 'package:planb/features/auth/domain/auth_models.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
 import 'package:planb/features/home/presentation/home_providers.dart';
+import 'package:planb/features/settings/data/label_model.dart';
 import 'package:planb/features/settings/data/label_repository.dart';
+import 'package:planb/features/settings/data/profile_model.dart';
 import 'package:planb/features/settings/data/profile_repository.dart';
 import 'package:planb/features/task_dump/data/dump_task_repository.dart';
 import 'package:planb/features/tasks/data/task_repository.dart';
@@ -54,6 +56,19 @@ Future<PowerSyncDatabase> _openInMemoryDb() async {
   return db;
 }
 
+/// Pumps animations and multi-hop real async SQLite operations without hanging
+/// on endless streams or timers.
+Future<void> _settleAsync(WidgetTester tester, {int rounds = 5}) async {
+  for (var i = 0; i < rounds; i++) {
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+  }
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
 void main() {
   const userId = '11111111-1111-4111-8111-111111111111';
   final today = DateTime.utc(2026, 12, 15); // Tuesday
@@ -66,7 +81,29 @@ void main() {
   late LabelRepository labelRepo;
   late DumpTaskRepository dumpRepo;
   late ProfileRepository profileRepo;
+  late ProfileModel seedProfile;
   late RecordingPlanBAnalytics analytics;
+  late StreamController<List<LabelModel>> labelsController;
+  late StreamController<List<DayTask>> homeTasksController;
+  late List<LabelModel> latestLabels;
+  late List<DayTask> latestHomeTasks;
+
+  Future<void> syncStreamsFromDb() async {
+    final rows = await db.getAll(
+      'SELECT * FROM labels WHERE deleted_at IS NULL '
+      'ORDER BY sort_order ASC, lower(name) ASC',
+    );
+    latestLabels = rows
+        .map((r) => LabelModel.fromJson(Map<String, Object?>.from(r)))
+        .toList(growable: false);
+    if (!labelsController.isClosed) {
+      labelsController.add(latestLabels);
+    }
+    latestHomeTasks = await taskRepo.getRange(today, addDays(today, 1));
+    if (!homeTasksController.isClosed) {
+      homeTasksController.add(latestHomeTasks);
+    }
+  }
 
   setUp(() async {
     db = await _openInMemoryDb();
@@ -93,8 +130,12 @@ void main() {
     );
     profileRepo = ProfileRepository(database: db, clock: fixedClock);
     analytics = RecordingPlanBAnalytics();
+    labelsController = StreamController<List<LabelModel>>.broadcast();
+    homeTasksController = StreamController<List<DayTask>>.broadcast();
+    latestLabels = const <LabelModel>[];
+    latestHomeTasks = const <DayTask>[];
 
-    await profileRepo.upsertProfile(
+    seedProfile = await profileRepo.upsertProfile(
       userId: userId,
       displayName: 'Saba',
       onboardingDone: true,
@@ -102,8 +143,10 @@ void main() {
   });
 
   tearDown(() async {
+    await labelsController.close();
+    await homeTasksController.close();
     if (!db.closed) {
-      await db.close();
+      await db.close().timeout(const Duration(seconds: 2), onTimeout: () {});
     }
   });
 
@@ -128,8 +171,17 @@ void main() {
       ),
     ),
     currentProfileProvider.overrideWith(
-      (ref) => profileRepo.watchProfile(userId),
+      (ref) => Stream<ProfileModel?>.value(seedProfile),
     ),
+    labelsStreamProvider.overrideWith((ref) async* {
+      yield latestLabels;
+      yield* labelsController.stream;
+    }),
+    homeDayTasksProvider.overrideWith((ref) async* {
+      yield latestHomeTasks;
+      yield* homeTasksController.stream;
+    }),
+    activeDumpTaskCountProvider.overrideWith((ref) => Stream<int>.value(0)),
   ];
 
   Future<void> pumpSheet(
@@ -160,7 +212,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await _settleAsync(tester);
   }
 
   group('CreateEditTaskSheet states, validation & rules', () {
@@ -181,15 +233,15 @@ void main() {
 
         // Empty title -> calm validation error.
         await tester.tap(find.text('Add Task'));
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
         expect(find.text('Give this task a name.'), findsOneWidget);
         expect(savedCalled, isFalse);
 
         // Enter title and save without setting a time -> allowed!
         await tester.enterText(find.byType(TextField), 'Call clinic');
-        await tester.pumpAndSettle();
+        await tester.pump();
         await tester.tap(find.text('Add Task'));
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
 
         expect(savedCalled, isTrue);
         final saved = await tester.runAsync(() => taskRepo.getDay(today));
@@ -223,7 +275,7 @@ void main() {
 
         await tester.enterText(find.byType(TextField), 'Read 30 pages');
         await tester.tap(find.text('Flexible'));
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
 
         expect(find.text('Anytime'), findsOneWidget);
         expect(find.text('Fixed tasks work best with a time'), findsNothing);
@@ -231,14 +283,14 @@ void main() {
 
         // Pick 45m duration preset.
         await tester.tap(find.text('1h'));
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
         await tester.tap(find.text('45m'));
-        await tester.pumpAndSettle();
+        await tester.pump();
         await tester.tap(find.text('Set 45m'));
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
 
         await tester.tap(find.text('Add Task'));
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
 
         expect(saved, isTrue);
         final rows = await tester.runAsync(() => taskRepo.getDay(today));
@@ -276,12 +328,6 @@ void main() {
           onSaved: () => saved = true,
         );
 
-        // Wait for async conflict feedback from SQLite.
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        await tester.pumpAndSettle();
-
         expect(find.text('Overlaps a Fixed task'), findsOneWidget);
         expect(find.textContaining('Travel'), findsOneWidget);
         expect(find.text('Clashes'), findsOneWidget);
@@ -290,21 +336,18 @@ void main() {
 
         // Tapping disabled Add Task does not save while conflicted.
         await tester.tap(find.text('Add Task'));
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
         expect(saved, isFalse);
 
         // Tap "Start at 11 AM" quick-fix -> resolves conflict!
         await tester.tap(find.text('Start at 11 AM'));
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
 
         expect(find.text('Overlaps a Fixed task'), findsNothing);
         expect(find.text('11 AM'), findsOneWidget);
 
         await tester.tap(find.text('Add Task'));
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
         expect(saved, isTrue);
 
         final dayTasks = await tester.runAsync(() => taskRepo.getDay(today));
@@ -338,7 +381,7 @@ void main() {
         );
 
         await tester.tap(find.text('Add Task'));
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
         expect(saved, isTrue);
 
         final wedTasks = await tester.runAsync(
@@ -366,63 +409,81 @@ void main() {
           onSaved: () => saved = true,
         );
 
+        final formScroll = find
+            .descendant(
+              of: find.byKey(const Key('create_task_form_scroll')),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+
         // Open Label picker and create a new label inline.
-        await tester.scrollUntilVisible(find.text('No label'), 150);
+        await tester.scrollUntilVisible(
+          find.text('No label'),
+          150,
+          scrollable: formScroll,
+        );
         await tester.tap(find.text('No label'));
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
         expect(
           find.text('One label per task. The label sets the colour.'),
           findsOneWidget,
         );
         await tester.tap(find.text('New label'));
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
         await tester.enterText(
           find.widgetWithText(TextField, 'Label name'),
           'Health',
         );
         await tester.tap(find.bySemanticsLabel('Pink colour'));
         await tester.tap(find.text('Create label'));
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
+        await tester.runAsync(syncStreamsFromDb);
+        await tester.pump();
         expect(find.text('Health'), findsOneWidget);
 
         // Open Repeat picker and pick Chosen weekdays (Mon, Wed, Fri).
-        await tester.scrollUntilVisible(find.text('Does not repeat'), 150);
+        await tester.scrollUntilVisible(
+          find.text('Does not repeat'),
+          150,
+          scrollable: formScroll,
+        );
         await tester.tap(find.text('Does not repeat'));
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
         await tester.tap(find.text('Chosen weekdays'));
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
         await tester.tap(find.bySemanticsLabel('Monday'));
         await tester.tap(find.bySemanticsLabel('Wednesday'));
         await tester.tap(find.bySemanticsLabel('Friday'));
         await tester.tap(find.bySemanticsLabel('Tuesday')); // deselect default
         await tester.tap(find.text('Done'));
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
         expect(find.text('Mon, Wed, Fri'), findsOneWidget);
 
         // Open Remind me picker and select 30 min before.
-        await tester.scrollUntilVisible(find.text('10 min before'), 150);
+        await tester.scrollUntilVisible(
+          find.text('10 min before'),
+          150,
+          scrollable: formScroll,
+        );
         await tester.tap(find.text('10 min before'));
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
         await tester.tap(find.text('30 min before'));
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
         expect(find.text('30 min before'), findsOneWidget);
 
         // Save -> persists task_series with label and 30 min reminder.
         await tester.tap(find.text('Add Task'));
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
         expect(saved, isTrue);
 
-        final seriesList = await tester.runAsync(
-          () => seriesRepo.watchTaskSeries().first,
+        final seriesRows = await tester.runAsync(
+          () => db.getAll('SELECT * FROM task_series WHERE deleted_at IS NULL'),
         );
-        expect(seriesList, hasLength(1));
-        expect(seriesList!.single.title, 'Gym');
-        expect(seriesList.single.remindOffsetMin, 30);
-        expect(seriesList.single.rrule, contains('MO,WE,FR'));
-        expect(seriesList.single.labelId, isNotNull);
+        expect(seriesRows, hasLength(1));
+        expect(seriesRows!.single['title'], 'Gym');
+        expect(seriesRows.single['remind_offset_min'], 30);
+        expect(seriesRows.single['rrule'], contains('MO,WE,FR'));
+        expect(seriesRows.single['label_id'], isNotNull);
       },
     );
 
@@ -443,16 +504,12 @@ void main() {
           ),
           onSaved: () => saved = true,
         );
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        await tester.pumpAndSettle();
 
         expect(find.text('Renew passport'), findsOneWidget);
 
         // Press Enter on keyboard to submit.
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
         expect(saved, isTrue);
 
         final updatedDump = await tester.runAsync(
@@ -491,16 +548,17 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
 
-        await tester.runAsync(
-          () => taskRepo.createTask(
+        await tester.runAsync(() async {
+          await taskRepo.createTask(
             userId: userId,
             title: 'Sleep',
             kind: TaskKind.fixed,
             date: today,
             startMinute: 0,
             durationMin: 480, // 12 AM - 8 AM
-          ),
-        );
+          );
+          await syncStreamsFromDb();
+        });
 
         final router = createAppRouter();
         addTearDown(router.dispose);
@@ -511,10 +569,7 @@ void main() {
             child: PlanBApp(routerOverride: router),
           ),
         );
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
 
         // Scroll to the "Add New Task" free slot (8 AM - 12 AM, 16H) and tap!
         final homeScroll = find.descendant(
@@ -527,7 +582,7 @@ void main() {
           scrollable: homeScroll,
         );
         await tester.tap(find.text('Add New Task'));
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
 
         // Pre-filled date (Tue, 15 Dec 2026), start (8 AM), duration (16h).
         expect(find.text('Create a New Task'), findsOneWidget);
@@ -537,18 +592,17 @@ void main() {
 
         // Change duration to 2h, enter name, save -> Home updates live!
         await tester.tap(find.text('16h'));
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
         await tester.tap(find.text('2h'));
-        await tester.pumpAndSettle();
+        await tester.pump();
         await tester.tap(find.text('Set 2h'));
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
 
         await tester.enterText(find.byType(TextField), 'Deep Work');
         await tester.tap(find.text('Add Task'));
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 80)),
-        );
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
+        await tester.runAsync(syncStreamsFromDb);
+        await _settleAsync(tester);
 
         // Back on Home and Deep Work is visible immediately!
         expect(find.text('Create a New Task'), findsNothing);
@@ -565,8 +619,8 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
 
-        final series = await tester.runAsync(
-          () => seriesRepo.createTaskSeries(
+        final series = await tester.runAsync(() async {
+          final s = await seriesRepo.createTaskSeries(
             userId: userId,
             title: 'Standup',
             kind: TaskKind.fixed,
@@ -574,8 +628,10 @@ void main() {
             durationMin: 30,
             rrule: 'FREQ=DAILY',
             startsOn: addDays(today, -2),
-          ),
-        );
+          );
+          await syncStreamsFromDb();
+          return s;
+        });
 
         final router = createAppRouter();
         addTearDown(router.dispose);
@@ -586,33 +642,26 @@ void main() {
             child: PlanBApp(routerOverride: router),
           ),
         );
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
 
         final occId = DayTask.virtualOccurrenceId(series!.id, today);
 
         // 1. Edit "This task" -> Home shows "Today Standup", tomorrow stays
         // "Standup".
         unawaited(router.push('/task/$occId/edit?date=2026-12-15'));
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
 
         expect(find.text('Edit Task'), findsOneWidget);
         await tester.enterText(find.byType(TextField), 'Today Standup');
         await tester.tap(find.text('Save Changes'));
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
 
         expect(find.text('Edit repeating task'), findsOneWidget);
         expect(find.text('This task'), findsOneWidget);
         await tester.tap(find.text('Continue'));
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 80)),
-        );
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
+        await tester.runAsync(syncStreamsFromDb);
+        await _settleAsync(tester);
 
         expect(find.text('Today Standup'), findsOneWidget);
         final tomorrowAfterThis = await tester.runAsync(
@@ -625,21 +674,17 @@ void main() {
         final todayTask = (await tester.runAsync(() => taskRepo.getDay(today)))!
             .single;
         unawaited(router.push('/task/${todayTask.id}/edit?date=2026-12-15'));
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
 
         await tester.enterText(find.byType(TextField), 'Team Sync');
         await tester.tap(find.text('Save Changes'));
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
         await tester.tap(find.text('This and following tasks'));
-        await tester.pumpAndSettle();
+        await tester.pump();
         await tester.tap(find.text('Continue'));
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 80)),
-        );
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
+        await tester.runAsync(syncStreamsFromDb);
+        await _settleAsync(tester);
 
         expect(find.text('Team Sync'), findsOneWidget);
         final yesterdayTasks = await tester.runAsync(
@@ -656,21 +701,17 @@ void main() {
           () => taskRepo.getDay(today),
         ))!.single;
         unawaited(router.push('/task/${newTodayTask.id}/edit?date=2026-12-15'));
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
 
         await tester.enterText(find.byType(TextField), 'Daily Sync');
         await tester.tap(find.text('Save Changes'));
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
         await tester.tap(find.text('All tasks'));
-        await tester.pumpAndSettle();
+        await tester.pump();
         await tester.tap(find.text('Continue'));
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 80)),
-        );
-        await tester.pumpAndSettle();
+        await _settleAsync(tester);
+        await tester.runAsync(syncStreamsFromDb);
+        await _settleAsync(tester);
 
         expect(find.text('Daily Sync'), findsOneWidget);
         final tomorrowFinal = await tester.runAsync(

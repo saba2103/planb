@@ -106,10 +106,14 @@ void main() {
         ),
       ),
     );
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 40)),
-    );
-    await tester.pumpAndSettle();
+    for (var i = 0; i < 4; i++) {
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+    }
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
   }
 
   for (final brightness in Brightness.values) {
@@ -224,7 +228,12 @@ void main() {
     testWidgets('Fixed conflict state · $mode', (tester) async {
       final db = await tester.runAsync(_openInMemoryDb);
       addTearDown(() async {
-        if (db != null && !db.closed) await db.close();
+        if (db != null && !db.closed) {
+          await db.close().timeout(
+            const Duration(seconds: 2),
+            onTimeout: () {},
+          );
+        }
       });
       final repo = TaskRepository(database: db, clock: goldenClock);
       await tester.runAsync(

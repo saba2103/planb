@@ -109,7 +109,9 @@ class TaskFormController extends _$TaskFormController {
     final parsedDate = _tryParseIsoDate(args.date) ?? today;
 
     if (args.isEdit) {
-      unawaited(_loadEditTarget(args, parsedDate));
+      unawaited(
+        Future<void>.microtask(() => _loadEditTarget(args, parsedDate)),
+      );
       return TaskFormState(
         date: parsedDate,
         fixedScope: args.initialScope,
@@ -144,11 +146,12 @@ class TaskFormController extends _$TaskFormController {
       fromDumpId: args.fromDumpId,
     );
 
-    unawaited(_initializeCreate(args));
+    unawaited(Future<void>.microtask(() => _initializeCreate(args)));
     return initialState;
   }
 
   Future<void> _initializeCreate(TaskFormLaunchArgs args) async {
+    if (!ref.mounted) return;
     if (args.fromDumpId != null &&
         args.fromDumpId!.isNotEmpty &&
         state.title.trim().isEmpty) {
@@ -172,6 +175,7 @@ class TaskFormController extends _$TaskFormController {
     TaskFormLaunchArgs args,
     DateTime fallbackDate,
   ) async {
+    if (!ref.mounted) return;
     try {
       final occDate = _tryParseIsoDate(args.date);
       final target = await ref

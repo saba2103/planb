@@ -485,7 +485,15 @@ List<DayTask> _excludeSelfForConflictCheck({
   final occDate = editTarget.occurrenceDate!;
   final selfId = editTarget.currentOccurrenceId;
 
-  switch (editScope ?? SeriesEditScope.thisTask) {
+  if (editScope == null) {
+    // Live preview before the user chooses an edit scope: never self-conflict
+    // with other occurrences of the same series being edited.
+    return existingTasks
+        .where((t) => t.seriesId != seriesId && t.id != selfId)
+        .toList(growable: false);
+  }
+
+  switch (editScope) {
     case SeriesEditScope.thisTask:
       return existingTasks.where((t) => t.id != selfId).toList(growable: false);
     case SeriesEditScope.thisAndFollowing:

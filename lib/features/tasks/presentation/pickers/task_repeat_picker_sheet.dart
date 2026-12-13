@@ -328,6 +328,7 @@ class _WeekdayPill extends StatelessWidget {
     return Semantics(
       button: true,
       selected: isSelected,
+      excludeSemantics: true,
       label: weekdayFullName(day.dateTimeWeekday),
       child: InkWell(
         onTap: onTap,

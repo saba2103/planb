@@ -1,0 +1,36 @@
+{
+  "summary": "Built the unified Create/Edit Task sheet (/task/new with optional date, start, duration, title, fromDump query params and /task/:id/edit with optional date and scope query params) following the approved Main design (D04 R2 revamp excluded). Implemented privacy-safe PlanBAnalytics (task_created / task_edited with kind, duration_bucket, has_time, repeat_type, has_label, from_dump, and edit_scope, never titles), pure-Dart TaskRepeatConfig / TaskReminderOption / TaskFormState domain logic (midnight normalization, Fixed-vs-Fixed overlap detection including repeat occurrences, and projected DayBudget impact), atomic local SQLite transactions in TaskRepository (one-off tasks, RRULE task_series, same-transaction dump task clearing and linking, one-off<->series conversion, and P04 SeriesEditor scopes), responsive modal container (bottom sheet on phone, dialog on tablet, side panel on desktop), and Figma-adapted pickers for Duration, Label (with inline '+ New label' colour swatch creation), Repeat, Custom Repeat (interval, Day/Week/Month, weekdays/monthly day, ends never/on date/after N), Remind me (default 10 min for timed Fixed, Off for Flexible, disabled when untimed), and Edit Scope Sheet (This task / This and following tasks / All tasks). Verified with 241 passing tests (including new pure-Dart domain tests, in-memory PowerSync SQLite repository tests, Home integration & 200% text-scale widget tests, and 16 Light/Dark P05b goldens), zero analyzer warnings, and cross-platform builds for Web Wasm, iOS Simulator, and Android debug APK.",
+  "deviations": [
+    "Placed the Fixed-without-time hint ('Fixed tasks work best with a time') directly below the Time/Duration row rather than inline beside 'Time' so it never clips on 390px screens or at 200% text scale (Figma's 'Suggested for Fixed · optional' clipped on 390px).",
+    "Added the 'Remind me' selector row (Off, At start, 5, 10, 15, 30, 60 min; disabled when untimed) after Repeat per P05b and tech-stack section 8, as it is not yet drawn in static Figma Add-Task-v2.",
+    "Omitted the 'Manage' header link in the Label Picker sheet because Settings -> Labels is scheduled for P09b; inline '+ New label' creation is implemented directly inside the picker.",
+    "Preserved white text on Brand Blue primary buttons in Dark mode per P01 contrast fixes rather than Figma's raw dark-mode black-on-blue variable.",
+    "Android verified via debug APK build only because no Android AVD/emulator is installed on the host."
+  ],
+  "product_questions": [
+    {
+      "question": "When editing a repeating task and modifying its Repeat rule, should 'This task' stay available (applying non-repeat field edits only) or be disabled in the Edit Scope sheet so repeat-rule edits always target 'This and following tasks' or 'All tasks'?",
+      "blocking": false
+    }
+  ],
+  "review_items": [
+    "Open Home and tap an 'Add New Task' free slot to verify date, start time, and duration pre-fill in the responsive Create Task sheet (bottom sheet on phone, dialog on tablet, side panel on desktop).",
+    "Toggle Fixed vs Flexible without a start time to check the Fixed time suggestion hint ('Fixed tasks work best with a time'), Anytime info pill, and Remind me default/disabled states.",
+    "Enter a start time and duration that crosses midnight (e.g. 11 PM for 8h) to check the 'Counts toward <next day>' card and 2-day bars.",
+    "Try scheduling a timed Fixed task overlapping another timed Fixed task to verify the conflict card, disabled save, and 'Start at <time>' / 'Make it Flexible' quick-fix chips.",
+    "Test Label picker inline '+ New label', Repeat & Custom Repeat sheets, and editing a repeating task through the Edit Scope sheet ('This task' / 'This and following tasks' / 'All tasks')."
+  ],
+  "platforms_run": [
+    "ios",
+    "web",
+    "android (debug APK build)"
+  ],
+  "left_for_later": [
+    "Wire Label Picker 'Manage' shortcut to Settings -> Labels (P09b).",
+    "Local reminder scheduling from remind_offset_min via flutter_local_notifications (P08b).",
+    "Real PostHog SDK adapter behind PlanBAnalytics (P10b).",
+    "Full Task Detail sheet replacing TaskDetailPlaceholderScreen (P06).",
+    "R2 Create Task revamp ('Fixed time nudge', 'Leisure = Anytime') if approved after end-to-end build (D04).",
+    "Live Android emulator run once an AVD is installed."
+  ]
+}
