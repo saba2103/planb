@@ -1,0 +1,27 @@
+{
+  "summary": "Defined PlanB's complete PostgreSQL backend in supabase/ with versioned SQL migrations for all six tables (profiles, labels, task_series, tasks, todos, dump_tasks), per-table updated_at triggers, an auth.users sign-up trigger that auto-creates profiles, strict Row Level Security policies (user_id = auth.uid() for authenticated users, zero access for anon), and a powersync logical replication publication. Added 92 pgTAP assertions in supabase/tests/ covering schema, constraints, forbidden calculated/hex columns, triggers, and cross-user SELECT/INSERT/UPDATE/DELETE isolation across every table. Created a relative-date supabase/seed.sql with a realistic demo day (midnight-crossing sleep, daily routine, weekday-repeating series with edited and cancelled occurrences, untimed flexible task, overdue todo, and cleared dump task), configured powersync/sync-rules.yaml (per-user bucket including soft-deleted rows), added GitHub Actions workflows for PR DB CI (db-ci.yml), staging migration deploy on merge to main (db-deploy.yml), and nightly 02:00 IST gzipped backups (db-backup.yml) with restore documentation in supabase/README.md, and implemented pure-Dart Freezed data models mapping exact snake_case columns across the matching feature data/ folders with unit tests. Verified local supabase db reset, all 92 pgTAP tests, local dump-and-restore into a clean database, dart format, flutter analyze (0 issues), flutter test (69/69 passing), and Android/iOS/Web Wasm builds.",
+  "deviations": [
+    "Honoured deferred decision D02: omitted revamp R2 check-in and R4 by-when fields from P02 migrations; they can be added in a follow-up migration if approved.",
+    "Added both id and user_id columns (with check id = user_id) on public.profiles so RLS policies and PowerSync sync rules uniformly filter every table on user_id = auth.uid() / bucket.user_id while preserving id = auth.users.id.",
+    "Supabase CLI v3.6.0 generated supabase/config.jsonc (instead of v2 config.toml) and requires explicit --remote=<ref> on db push and db dump; GitHub Actions workflows pin Supabase CLI v3.6.0 to match local behaviour.",
+    "No UI changes were in scope for P02; cross-platform compilation was verified via flutter build web --wasm, flutter build ios --simulator --no-codesign, and flutter build apk --debug rather than interactive app launches. Remote staging push and GitHub Actions manual backup trigger could not be executed offline/unmerged and should be verified after merging to main and setting repo secrets."
+  ],
+  "product_questions": [
+    {
+      "question": "In public.profiles, notify_task_default_min is nullable (default 10, check >= 0) so null can represent 'off globally' matching per-task remind_offset_min. Confirm whether Settings should disable task reminders globally via null notify_task_default_min or a separate boolean toggle (e.g. notify_task_enabled) in P08b/P09b.",
+      "blocking": false
+    }
+  ],
+  "review_items": [
+    "Review supabase/migrations/20261213000001_initial_schema.sql and 20261213000002_rls_and_powersync.sql (especially constraints, partial unique indexes, and handle_new_user trigger).",
+    "Review powersync/sync-rules.yaml to confirm single-bucket per-user sync (including soft-deleted rows) matches your PowerSync Cloud instance setup.",
+    "Configure GitHub Actions repository secrets (SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD, STAGING_PROJECT_REF, and later PROD_PROJECT_REF / PROD_DB_PASSWORD) so db-deploy.yml pushes migrations on merge to main and db-backup.yml runs on manual dispatch and nightly at 02:00 IST.",
+    "After merging P02 to main, trigger DB Nightly Backup via workflow_dispatch once to confirm the staging dump artifact uploads cleanly."
+  ],
+  "platforms_run": [],
+  "left_for_later": [
+    "Verify .github/workflows/db-ci.yml on a GitHub pull request, db-deploy.yml on merge to main against the hosted staging Supabase project, and db-backup.yml via workflow_dispatch once repository secrets are configured.",
+    "Wire the PowerSync Flutter SDK, local SQLite schema, and Supabase Auth connector (P03).",
+    "Add follow-up migration for revamp R2 check-in or R4 by-when fields only if Saba approves them after end-to-end review (D02)."
+  ]
+}
