@@ -1,5 +1,6 @@
 import 'package:meta/meta.dart';
 import 'package:planb/core/recurrence/series_editor.dart';
+import 'package:planb/features/task_dump/domain/dump_task_source.dart';
 import 'package:planb/features/tasks/domain/task_kind.dart';
 
 /// Privacy-safe analytics interface for PlanB.
@@ -158,6 +159,33 @@ extension PlanBTodoAnalytics on PlanBAnalytics {
   void trackTodoMoved({required String targetDateBucket}) {
     track('todo_moved', <String, Object?>{
       'target_date_bucket': targetDateBucket,
+    });
+  }
+}
+
+/// Typed, privacy-safe Task Dump analytics helpers.
+///
+/// Intentionally omits any `title` or transcript parameter so dump titles can
+/// never be logged.
+extension PlanBDumpAnalytics on PlanBAnalytics {
+  void trackDumpCreated({required DumpTaskSource source}) {
+    track('dump_created', <String, Object?>{'source': source.name});
+  }
+
+  void trackDumpConverted({required bool isRepeating, required TaskKind kind}) {
+    track('dump_converted', <String, Object?>{
+      'is_repeating': isRepeating,
+      'kind': kind.name,
+    });
+  }
+
+  void trackDumpDeleted({
+    required DumpTaskSource source,
+    required bool wasCleared,
+  }) {
+    track('dump_deleted', <String, Object?>{
+      'source': source.name,
+      'was_cleared': wasCleared,
     });
   }
 }

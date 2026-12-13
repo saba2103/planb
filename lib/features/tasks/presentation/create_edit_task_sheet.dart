@@ -64,16 +64,16 @@ class _CreateEditTaskSheetState extends ConsumerState<CreateEditTaskSheet> {
     super.dispose();
   }
 
-  void _dismiss() {
+  void _dismiss([DateTime? scheduledDate]) {
     final router = GoRouter.maybeOf(context);
     if (router != null) {
       if (router.canPop()) {
-        router.pop();
+        router.pop(scheduledDate);
       } else {
         router.go('/home');
       }
     } else if (Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
+      Navigator.of(context).pop(scheduledDate);
     }
   }
 
@@ -192,8 +192,11 @@ class _CreateEditTaskSheetState extends ConsumerState<CreateEditTaskSheet> {
     }
 
     if (outcome.status == TaskSaveStatus.saved) {
+      final savedState = ref.read(
+        taskFormControllerProvider(widget.launchArgs),
+      );
       widget.onSaved?.call();
-      _dismiss();
+      _dismiss(savedState.storageSchedule.date);
     }
   }
 
@@ -240,13 +243,21 @@ class _CreateEditTaskSheetState extends ConsumerState<CreateEditTaskSheet> {
       }
     }
 
+    final isFromDump =
+        !widget.launchArgs.isEdit &&
+        widget.launchArgs.fromDumpId != null &&
+        widget.launchArgs.fromDumpId!.isNotEmpty;
     final headerTitle = widget.launchArgs.isEdit
         ? 'Edit Task'
+        : isFromDump
+        ? 'Schedule Dump Task'
         : 'Create a New Task';
     final primaryCtaLabel = state.isSaving
         ? 'Saving\u2026'
         : widget.launchArgs.isEdit
         ? 'Save Changes'
+        : isFromDump
+        ? 'Add to Calendar'
         : 'Add Task';
     final canSubmit =
         !state.isLoading && !state.isSaving && state.conflict == null;
@@ -295,6 +306,10 @@ class _CreateEditTaskSheetState extends ConsumerState<CreateEditTaskSheet> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            if (isFromDump) ...[
+                              _FromDumpBanner(isDark: theme.isDark),
+                              const SizedBox(height: PlanBPrimitives.spacing4),
+                            ],
                             // 1. Task Name
                             FocusTraversalOrder(
                               order: const NumericFocusOrder(1),
@@ -461,6 +476,12 @@ class _CreateEditTaskSheetState extends ConsumerState<CreateEditTaskSheet> {
                                 !state.crossesMidnight) ...[
                               const SizedBox(height: PlanBPrimitives.spacing4),
                               _StatusInfoBanner(state: state, today: today),
+                            ],
+
+                            // 9b. Dump conversion info notice
+                            if (isFromDump) ...[
+                              const SizedBox(height: PlanBPrimitives.spacing4),
+                              _DumpClearedInfoNotice(isDark: theme.isDark),
                             ],
 
                             // 10. General error banner
@@ -1575,6 +1596,91 @@ class _InfoPill extends StatelessWidget {
             child: Text(
               text,
               style: PlanBTypography.paragraphSmMedium.copyWith(
+                color: colors.textDefault,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FromDumpBanner extends StatelessWidget {
+  const _FromDumpBanner({required this.isDark});
+
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.planBColors;
+    return Container(
+      key: const Key('create_task_from_dump_banner'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: PlanBPrimitives.spacing3,
+        vertical: PlanBPrimitives.spacing2,
+      ),
+      decoration: BoxDecoration(
+        color: colors.sectionTaskDump.withValues(alpha: isDark ? 0.18 : 0.12),
+        borderRadius: BorderRadius.circular(PlanBMetrics.taskListBorderRadius),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.schedule_rounded,
+            size: PlanBPrimitives.size7,
+            color: colors.sectionTaskDump,
+          ),
+          const SizedBox(width: PlanBPrimitives.spacing2),
+          Expanded(
+            child: Text(
+              'From Task Dump',
+              style: PlanBTypography.captionsMedium.copyWith(
+                color: colors.sectionTaskDump,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DumpClearedInfoNotice extends StatelessWidget {
+  const _DumpClearedInfoNotice({required this.isDark});
+
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.planBColors;
+    return Container(
+      key: const Key('create_task_dump_cleared_notice'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: PlanBPrimitives.spacing3,
+        vertical: PlanBPrimitives.spacing3,
+      ),
+      decoration: BoxDecoration(
+        color: isDark
+            ? colors.surfaceTertiaryDark
+            : colors.surfaceTertiaryLight,
+        borderRadius: BorderRadius.circular(PlanBMetrics.taskListBorderRadius),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.info_outline_rounded,
+            size: PlanBPrimitives.size7,
+            color: colors.textSecondary,
+          ),
+          const SizedBox(width: PlanBPrimitives.spacing2),
+          Expanded(
+            child: Text(
+              'Once scheduled, this dump task moves to Cleared and stays '
+              'linked to the calendar task.',
+              style: PlanBTypography.captionsMedium.copyWith(
                 color: colors.textDefault,
               ),
             ),

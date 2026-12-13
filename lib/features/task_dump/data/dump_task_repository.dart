@@ -3,7 +3,10 @@ import 'package:planb/core/db/id_generator.dart';
 import 'package:planb/core/time/clock.dart';
 import 'package:planb/core/time/clock_provider.dart';
 import 'package:planb/features/task_dump/data/dump_task_model.dart';
+import 'package:planb/features/task_dump/domain/dump_list_snapshot.dart';
 import 'package:planb/features/task_dump/domain/dump_task_source.dart';
+import 'package:planb/features/tasks/data/task_model.dart';
+import 'package:planb/features/tasks/data/task_series_model.dart';
 import 'package:powersync/powersync.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -60,6 +63,121 @@ class DumpTaskRepository {
         );
   }
 
+  /// Watches active and cleared dump tasks together with the linked calendar
+  /// tasks and repeating series that cleared items became.
+  Stream<DumpListSnapshot> watchDumpListSnapshot() {
+    final db = _db;
+    if (db == null || db.closed) {
+      return Stream<DumpListSnapshot>.value(DumpListSnapshot.empty);
+    }
+    return db
+        .watch(
+          'SELECT 1',
+          triggerOnTables: const <String>['dump_tasks', 'tasks', 'task_series'],
+        )
+        .asyncMap((_) => getDumpListSnapshot());
+  }
+
+  /// Reads active and cleared dump tasks plus linked schedule rows in a single
+  /// atomic read transaction.
+  Future<DumpListSnapshot> getDumpListSnapshot() async {
+    final db = _db;
+    if (db == null || db.closed) return DumpListSnapshot.empty;
+
+    return await db.readTransaction((tx) async {
+      final dumpRows = await tx.getAll(
+        'SELECT * FROM dump_tasks '
+        'WHERE deleted_at IS NULL '
+        'ORDER BY sort_order ASC, created_at DESC',
+      );
+      final dumpTasks = dumpRows
+          .map((r) => DumpTaskModel.fromJson(Map<String, Object?>.from(r)))
+          .toList(growable: false);
+
+      final taskIds = <String>{};
+      final seriesIds = <String>{};
+      for (final item in dumpTasks) {
+        if (!item.isCleared) continue;
+        if (item.clearedTaskId != null && item.clearedTaskId!.isNotEmpty) {
+          taskIds.add(item.clearedTaskId!);
+        }
+        if (item.clearedSeriesId != null && item.clearedSeriesId!.isNotEmpty) {
+          seriesIds.add(item.clearedSeriesId!);
+        }
+      }
+
+      final tasksById = <String, TaskModel>{};
+      if (taskIds.isNotEmpty) {
+        final placeholders = List<String>.filled(taskIds.length, '?').join(',');
+        final taskRows = await tx.getAll(
+          'SELECT * FROM tasks '
+          'WHERE deleted_at IS NULL AND id IN ($placeholders)',
+          taskIds.toList(growable: false),
+        );
+        for (final row in taskRows) {
+          final task = TaskModel.fromJson(Map<String, Object?>.from(row));
+          tasksById[task.id] = task;
+        }
+      }
+
+      final seriesById = <String, TaskSeriesModel>{};
+      if (seriesIds.isNotEmpty) {
+        final placeholders = List<String>.filled(
+          seriesIds.length,
+          '?',
+        ).join(',');
+        final seriesRows = await tx.getAll(
+          'SELECT * FROM task_series '
+          'WHERE deleted_at IS NULL AND id IN ($placeholders)',
+          seriesIds.toList(growable: false),
+        );
+        for (final row in seriesRows) {
+          final series = TaskSeriesModel.fromJson(
+            Map<String, Object?>.from(row),
+          );
+          seriesById[series.id] = series;
+        }
+      }
+
+      return DumpListSnapshot.fromModels(
+        dumpTasks: dumpTasks,
+        tasksById: tasksById,
+        seriesById: seriesById,
+      );
+    });
+  }
+
+  /// Counts non-deleted dump tasks that have been cleared (converted to a
+  /// calendar task or repeating series).
+  Future<int> countClearedDumpTasks() async {
+    final db = _db;
+    if (db == null || db.closed) return 0;
+    final row = await db.getOptional(
+      'SELECT COUNT(*) AS count FROM dump_tasks '
+      'WHERE deleted_at IS NULL AND cleared_at IS NOT NULL',
+    );
+    final raw = row?['count'];
+    return raw is int ? raw : int.tryParse('$raw') ?? 0;
+  }
+
+  /// Watches the count of cleared dump tasks.
+  Stream<int> watchClearedDumpTaskCount() {
+    final db = _db;
+    if (db == null || db.closed) {
+      return Stream<int>.value(0);
+    }
+    return db
+        .watch(
+          'SELECT COUNT(*) AS count FROM dump_tasks '
+          'WHERE deleted_at IS NULL AND cleared_at IS NOT NULL',
+        )
+        .map((rows) {
+          if (rows.isEmpty) return 0;
+          final raw = rows.first['count'];
+          return raw is int ? raw : int.tryParse('$raw') ?? 0;
+        });
+  }
+
   Future<DumpTaskModel?> getDumpTask(String id) async {
     final db = _db;
     if (db == null || db.closed) return null;
@@ -81,6 +199,7 @@ class DumpTaskRepository {
     final id = idGenerator.nextId();
     final now = clock.nowUtc();
     final nowIso = now.toIso8601String();
+    final trimmed = title.trim();
 
     await db.execute(
       '''
@@ -90,21 +209,61 @@ class DumpTaskRepository {
         created_at, updated_at, deleted_at
       ) VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, NULL)
       ''',
-      <Object?>[
-        id,
-        userId,
-        title.trim(),
-        source.name,
-        sortOrder,
-        nowIso,
-        nowIso,
-      ],
+      <Object?>[id, userId, trimmed, source.name, sortOrder, nowIso, nowIso],
     );
 
     return DumpTaskModel(
       id: id,
       userId: userId,
-      title: title.trim(),
+      title: trimmed,
+      source: source,
+      sortOrder: sortOrder,
+      createdAt: now,
+      updatedAt: now,
+    );
+  }
+
+  /// Creates a new dump task placed at the top of the active list (`sort_order`
+  /// strictly smaller than the current minimum active `sort_order`).
+  Future<DumpTaskModel> createDumpTaskAtTop({
+    required String userId,
+    required String title,
+    DumpTaskSource source = DumpTaskSource.typed,
+  }) async {
+    final db = _requireDb;
+    final id = idGenerator.nextId();
+    final now = clock.nowUtc();
+    final nowIso = now.toIso8601String();
+    final trimmed = title.trim();
+
+    late final int sortOrder;
+    await db.writeTransaction((tx) async {
+      final row = await tx.getOptional(
+        'SELECT MIN(sort_order) AS min_order FROM dump_tasks '
+        'WHERE deleted_at IS NULL AND cleared_at IS NULL',
+      );
+      final rawMin = row?['min_order'];
+      final currentMin = rawMin is int
+          ? rawMin
+          : (rawMin == null ? null : int.tryParse('$rawMin'));
+      sortOrder = currentMin == null ? 0 : currentMin - 1;
+
+      await tx.execute(
+        '''
+        INSERT INTO dump_tasks (
+          id, user_id, title, source, sort_order,
+          cleared_at, cleared_task_id, cleared_series_id,
+          created_at, updated_at, deleted_at
+        ) VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, NULL)
+        ''',
+        <Object?>[id, userId, trimmed, source.name, sortOrder, nowIso, nowIso],
+      );
+    });
+
+    return DumpTaskModel(
+      id: id,
+      userId: userId,
+      title: trimmed,
       source: source,
       sortOrder: sortOrder,
       createdAt: now,
@@ -133,6 +292,35 @@ class DumpTaskRepository {
     );
 
     return dumpTask.copyWith(title: dumpTask.title.trim(), updatedAt: now);
+  }
+
+  /// Updates only the title of an active dump task.
+  Future<void> updateDumpTaskTitle(String id, String title) async {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty) return;
+    final db = _requireDb;
+    final nowIso = clock.nowUtc().toIso8601String();
+    await db.execute(
+      'UPDATE dump_tasks SET title = ?, updated_at = ? '
+      'WHERE id = ? AND deleted_at IS NULL',
+      <Object?>[trimmed, nowIso, id],
+    );
+  }
+
+  /// Persists the user's drag-reordered active list order into `sort_order`.
+  Future<void> reorderActiveDumpTasks(List<String> orderedIds) async {
+    if (orderedIds.isEmpty) return;
+    final db = _requireDb;
+    final nowIso = clock.nowUtc().toIso8601String();
+    await db.writeTransaction((tx) async {
+      for (var i = 0; i < orderedIds.length; i++) {
+        await tx.execute(
+          'UPDATE dump_tasks SET sort_order = ?, updated_at = ? '
+          'WHERE id = ? AND deleted_at IS NULL AND cleared_at IS NULL',
+          <Object?>[i, nowIso, orderedIds[i]],
+        );
+      }
+    });
   }
 
   /// Marks a dump task as cleared when scheduled as a task or series (never
@@ -169,6 +357,16 @@ class DumpTaskRepository {
     await db.execute(
       'UPDATE dump_tasks SET deleted_at = ?, updated_at = ? WHERE id = ?',
       <Object?>[nowIso, nowIso, id],
+    );
+  }
+
+  /// Restores a soft-deleted dump task (used for Delete / Voice Save Undo).
+  Future<void> restoreDumpTask(String id) async {
+    final db = _requireDb;
+    final nowIso = clock.nowUtc().toIso8601String();
+    await db.execute(
+      'UPDATE dump_tasks SET deleted_at = NULL, updated_at = ? WHERE id = ?',
+      <Object?>[nowIso, id],
     );
   }
 }
