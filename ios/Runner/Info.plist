@@ -39,6 +39,10 @@
 	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>PlanB uses your microphone so you can speak tasks into your Task Dump. Only the resulting text is saved; no audio is stored.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>PlanB uses Apple's speech recognition to turn your spoken tasks into text for your Task Dump. PlanB never stores audio.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

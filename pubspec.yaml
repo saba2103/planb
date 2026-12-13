@@ -26,6 +26,7 @@ dependencies:
   rrule: ^0.2.18
   sentry_flutter: ^10.8.0
   sign_in_with_apple: ^8.2.0
+  speech_to_text: ^7.5.0
   supabase_flutter: ^2.18.5
   timezone: ^0.11.2
   uuid: ^4.7.0
