@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:planb/core/router/app_shortcuts_provider.dart';
 import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
 import 'package:planb/core/time/date_math.dart';
@@ -10,11 +11,13 @@ import 'package:planb/core/time/day_task.dart';
 import 'package:planb/core/widgets/widgets.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
 import 'package:planb/features/calendar/domain/calendar_day_snapshot.dart';
+import 'package:planb/features/calendar/domain/calendar_week_snapshot.dart';
 import 'package:planb/features/calendar/presentation/calendar_anytime_strip.dart';
 import 'package:planb/features/calendar/presentation/calendar_date_strip.dart';
 import 'package:planb/features/calendar/presentation/calendar_hour_grid.dart';
 import 'package:planb/features/calendar/presentation/calendar_month_header.dart';
 import 'package:planb/features/calendar/presentation/calendar_providers.dart';
+import 'package:planb/features/calendar/presentation/calendar_responsive_views.dart';
 import 'package:planb/features/home/presentation/home_mini_timeline.dart';
 import 'package:planb/features/home/presentation/home_providers.dart';
 
@@ -36,6 +39,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   ScrollController? _gridScrollController;
   String? _scrolledForIsoDate;
   DateTime? _localSelectedDate;
+  CalendarDesktopViewMode _desktopViewMode = CalendarDesktopViewMode.week;
 
   DateTime _resolveSelectedDate(DateTime today) {
     final paramDate = parseIsoDateOrNull(widget.initialDateParam);
@@ -45,12 +49,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
   void _selectDate(DateTime nextDate) {
     final normalized = dateOnly(nextDate);
+    final nextIso = formatIsoDate(normalized);
     setState(() {
       _localSelectedDate = normalized;
     });
+    ref.read(activeCalendarDateProvider.notifier).dateIso = nextIso;
     final router = GoRouter.maybeOf(context);
     if (router != null) {
-      router.go('/calendar/${formatIsoDate(normalized)}');
+      router.go('/calendar/$nextIso');
     }
   }
 
@@ -114,9 +120,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final clockSnapshot = ref.watch(homeClockProvider);
     final today = clockSnapshot.date;
     final nowMinute = clockSnapshot.minuteOfDay;
+    final nowWallClock = wallClockDateTime(today, nowMinute);
     final selectedDate = _resolveSelectedDate(today);
     final isoDate = formatIsoDate(selectedDate);
     final isToday = isSameCalendarDate(selectedDate, today);
+    final windowClass = context.planBWindowClass;
 
     final snapshotAsync = ref.watch(calendarDaySnapshotProvider(isoDate));
     final snapshot = snapshotAsync.asData?.value;
@@ -126,6 +134,27 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       isToday,
       nowMinute,
     );
+
+    if (windowClass != PlanBWindowClass.phone) {
+      final monday = mondayOfWeek(selectedDate);
+      final mondayIso = formatIsoDate(monday);
+      final weekAsync = ref.watch(calendarWeekSnapshotProvider(mondayIso));
+      return _buildWideCalendar(
+        context: context,
+        isDesktop: windowClass == PlanBWindowClass.desktop,
+        today: today,
+        selectedDate: selectedDate,
+        isoDate: isoDate,
+        monday: monday,
+        mondayIso: mondayIso,
+        isToday: isToday,
+        nowMinute: nowMinute,
+        nowWallClock: nowWallClock,
+        daySnapshotAsync: snapshotAsync,
+        weekSnapshotAsync: weekAsync,
+        scrollController: scrollController,
+      );
+    }
 
     return ColoredBox(
       color: colors.surfaceDefault,
@@ -236,6 +265,256 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildWideCalendar({
+    required BuildContext context,
+    required bool isDesktop,
+    required DateTime today,
+    required DateTime selectedDate,
+    required String isoDate,
+    required DateTime monday,
+    required String mondayIso,
+    required bool isToday,
+    required int nowMinute,
+    required DateTime nowWallClock,
+    required AsyncValue<CalendarDaySnapshot> daySnapshotAsync,
+    required AsyncValue<CalendarWeekSnapshot> weekSnapshotAsync,
+    required ScrollController scrollController,
+  }) {
+    final theme = context.planB;
+    final colors = theme.colors;
+    final horizontalPad = isDesktop
+        ? PlanBPrimitives.spacing8
+        : PlanBPrimitives.spacing7;
+
+    void stepRange(int delta) {
+      if (isDesktop && _desktopViewMode == CalendarDesktopViewMode.week) {
+        _selectDate(addDays(selectedDate, delta * 7));
+      } else if (isDesktop &&
+          _desktopViewMode == CalendarDesktopViewMode.month) {
+        _selectDate(shiftMonthClampingDay(selectedDate, delta));
+      } else {
+        _selectDate(addDays(selectedDate, delta));
+      }
+    }
+
+    final subtitle =
+        isDesktop && _desktopViewMode == CalendarDesktopViewMode.week
+        ? formatCalendarWeekRange(monday)
+        : formatCalendarMonthYear(selectedDate);
+
+    return ColoredBox(
+      color: planBResponsiveCanvasColor(theme),
+      child: SafeArea(
+        left: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: isDesktop
+                  ? PlanBContentWidth.desktopDashboard
+                  : PlanBContentWidth.tabletContent,
+            ),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                horizontalPad,
+                PlanBPrimitives.spacing6,
+                horizontalPad,
+                PlanBPrimitives.spacing5,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  PlanBPageTopBar(
+                    title: 'Calendar',
+                    subtitle: subtitle,
+                    primaryActionLabel: 'New Task',
+                    onPrimaryAction: () =>
+                        _openCreateTask(context, selectedDate),
+                    onNotificationsTap: () =>
+                        unawaited(context.push('/settings')),
+                  ),
+                  const SizedBox(height: PlanBPrimitives.spacing4),
+                  if (isDesktop) ...[
+                    Row(
+                      children: [
+                        _DesktopViewModeSegmented(
+                          selected: _desktopViewMode,
+                          onChanged: (mode) => setState(() {
+                            _desktopViewMode = mode;
+                          }),
+                        ),
+                        const Spacer(),
+                        _CalendarNavControls(
+                          onJumpToday: () => _selectDate(today),
+                          onPrevious: () => stepRange(-1),
+                          onNext: () => stepRange(1),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: PlanBPrimitives.spacing4),
+                    Expanded(
+                      child: switch (_desktopViewMode) {
+                        CalendarDesktopViewMode.week => weekSnapshotAsync.when(
+                          loading: () => const _CalendarLoadingState(),
+                          error: (_, _) => _CalendarErrorState(
+                            onRetry: () => ref.invalidate(
+                              calendarWeekTasksProvider(mondayIso),
+                            ),
+                          ),
+                          data: (week) => CalendarDesktopWeekGrid(
+                            week: week,
+                            selectedDate: selectedDate,
+                            today: today,
+                            nowMinuteOfDay: nowMinute,
+                            nowLocalWallClock: nowWallClock,
+                            scrollController: scrollController,
+                            onSelectDate: _selectDate,
+                            onEmptyHourTap: (date, hour) => _openCreateTask(
+                              context,
+                              date,
+                              startMinute: hour * minutesPerHour,
+                            ),
+                            onTaskTap: (task) => _openTaskDetail(context, task),
+                          ),
+                        ),
+                        CalendarDesktopViewMode.day => _buildDaySplitPane(
+                          context: context,
+                          daySnapshotAsync: daySnapshotAsync,
+                          selectedDate: selectedDate,
+                          isoDate: isoDate,
+                          isToday: isToday,
+                          nowMinute: nowMinute,
+                          nowWallClock: nowWallClock,
+                          scrollController: scrollController,
+                        ),
+                        CalendarDesktopViewMode.month =>
+                          CalendarDesktopMonthGrid(
+                            selectedDate: selectedDate,
+                            today: today,
+                            onSelectDate: (date) {
+                              _selectDate(date);
+                              setState(() {
+                                _desktopViewMode = CalendarDesktopViewMode.day;
+                              });
+                            },
+                          ),
+                      },
+                    ),
+                  ] else ...[
+                    // Tablet: 7-day card strip + 2-column grid & agenda pane.
+                    weekSnapshotAsync.when(
+                      loading: () => const SizedBox(height: 76),
+                      error: (_, _) => const SizedBox.shrink(),
+                      data: (week) => CalendarTabletWeekStrip(
+                        week: week,
+                        selectedDate: selectedDate,
+                        today: today,
+                        onSelectDate: _selectDate,
+                      ),
+                    ),
+                    const SizedBox(height: PlanBPrimitives.spacing4),
+                    Expanded(
+                      child: _buildDaySplitPane(
+                        context: context,
+                        daySnapshotAsync: daySnapshotAsync,
+                        selectedDate: selectedDate,
+                        isoDate: isoDate,
+                        isToday: isToday,
+                        nowMinute: nowMinute,
+                        nowWallClock: nowWallClock,
+                        scrollController: scrollController,
+                      ),
+                    ),
+                  ],
+                  if (colors.surfaceDefault == Colors.transparent)
+                    const SizedBox.shrink(),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDaySplitPane({
+    required BuildContext context,
+    required AsyncValue<CalendarDaySnapshot> daySnapshotAsync,
+    required DateTime selectedDate,
+    required String isoDate,
+    required bool isToday,
+    required int nowMinute,
+    required DateTime nowWallClock,
+    required ScrollController scrollController,
+  }) {
+    return daySnapshotAsync.when(
+      loading: () => const _CalendarLoadingState(),
+      error: (_, _) => _CalendarErrorState(
+        onRetry: () => ref.invalidate(calendarDayTasksProvider(isoDate)),
+      ),
+      data: (dayData) => LayoutBuilder(
+        builder: (context, constraints) {
+          final showSideAgenda = constraints.maxWidth >= 560;
+          final gridCard = PlanBResponsiveCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (dayData.hasUntimedTasks)
+                  CalendarAnytimeStrip(
+                    tasks: dayData.untimedTasks,
+                    untimedTotalMin: dayData.budget.untimedMin,
+                    onTaskTap: (task) => _openTaskDetail(context, task),
+                  ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    key: const PageStorageKey<String>('calendar_tab_scroll'),
+                    controller: scrollController,
+                    padding: const EdgeInsets.symmetric(
+                      vertical: PlanBPrimitives.spacing3,
+                    ),
+                    child: CalendarHourGrid(
+                      blocks: dayData.gridBlocks,
+                      nowMinuteOfDay: isToday ? nowMinute : null,
+                      onEmptyHourTap: (hour) => _openCreateTask(
+                        context,
+                        selectedDate,
+                        startMinute: hour * minutesPerHour,
+                      ),
+                      onTaskTap: (task) => _openTaskDetail(context, task),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+
+          if (!showSideAgenda) {
+            return gridCard;
+          }
+
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 6, child: gridCard),
+              const SizedBox(width: PlanBPrimitives.spacing5),
+              Expanded(
+                flex: 4,
+                child: SingleChildScrollView(
+                  child: CalendarDayAgendaCard(
+                    snapshot: dayData,
+                    nowLocalWallClock: nowWallClock,
+                    onTaskTap: (task) => _openTaskDetail(context, task),
+                    onCreateTask: () => _openCreateTask(context, selectedDate),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -485,6 +764,221 @@ class _CalendarErrorState extends StatelessWidget {
                 onPressed: onRetry,
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DesktopViewModeSegmented extends StatelessWidget {
+  const _DesktopViewModeSegmented({
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final CalendarDesktopViewMode selected;
+  final ValueChanged<CalendarDesktopViewMode> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.planB;
+    final colors = theme.colors;
+    return Container(
+      padding: const EdgeInsets.all(PlanBPrimitives.spacing1),
+      decoration: BoxDecoration(
+        color: colors.surfaceSecondary,
+        borderRadius: BorderRadius.circular(PlanBPrimitives.border9),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final mode in CalendarDesktopViewMode.values)
+            _ModeSegmentButton(
+              key: Key('calendar_mode_${mode.name}'),
+              label: switch (mode) {
+                CalendarDesktopViewMode.day => 'Day',
+                CalendarDesktopViewMode.week => 'Week',
+                CalendarDesktopViewMode.month => 'Month',
+              },
+              selected: mode == selected,
+              onTap: () => onChanged(mode),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ModeSegmentButton extends StatelessWidget {
+  const _ModeSegmentButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.planB;
+    final colors = theme.colors;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$label view',
+      child: Material(
+        color: selected
+            ? planBResponsiveCardSurface(theme)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(PlanBPrimitives.border8),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: 80,
+              minHeight: PlanBMetrics.layoutMinTapTarget,
+            ),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: PlanBPrimitives.spacing4,
+                ),
+                child: Text(
+                  label,
+                  style:
+                      (selected
+                              ? PlanBTypography.captionsMedium.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                )
+                              : PlanBTypography.captionsMedium)
+                          .copyWith(
+                            color: selected
+                                ? colors.textDefault
+                                : colors.textSecondary,
+                          ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CalendarNavControls extends StatelessWidget {
+  const _CalendarNavControls({
+    required this.onJumpToday,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final VoidCallback onJumpToday;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.planB;
+    final colors = theme.colors;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          button: true,
+          label: 'Jump to today',
+          child: Material(
+            color: planBResponsiveCardSurface(theme),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(PlanBPrimitives.border100),
+              side: BorderSide(color: colors.borderInvert),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: const Key('calendar_wide_today_button'),
+              onTap: onJumpToday,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: PlanBMetrics.layoutMinTapTarget,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: PlanBPrimitives.spacing4,
+                  ),
+                  child: Center(
+                    child: Text(
+                      'Today',
+                      style: PlanBTypography.captionsMedium.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: colors.textDefault,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: PlanBPrimitives.spacing2),
+        _SmallSquareIconButton(
+          key: const Key('calendar_wide_prev_button'),
+          icon: Icons.chevron_left_rounded,
+          semanticLabel: 'Previous',
+          onTap: onPrevious,
+        ),
+        const SizedBox(width: PlanBPrimitives.spacing2),
+        _SmallSquareIconButton(
+          key: const Key('calendar_wide_next_button'),
+          icon: Icons.chevron_right_rounded,
+          semanticLabel: 'Next',
+          onTap: onNext,
+        ),
+      ],
+    );
+  }
+}
+
+class _SmallSquareIconButton extends StatelessWidget {
+  const _SmallSquareIconButton({
+    required this.icon,
+    required this.semanticLabel,
+    required this.onTap,
+    super.key,
+  });
+
+  final IconData icon;
+  final String semanticLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.planB;
+    final colors = theme.colors;
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: Material(
+        color: planBResponsiveCardSurface(theme),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(PlanBPrimitives.border8),
+          side: BorderSide(color: planBResponsiveCardBorder(theme)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: PlanBMetrics.layoutMinTapTarget,
+            height: PlanBMetrics.layoutMinTapTarget,
+            child: Icon(
+              icon,
+              size: PlanBPrimitives.size9,
+              color: colors.iconDefault,
+            ),
           ),
         ),
       ),

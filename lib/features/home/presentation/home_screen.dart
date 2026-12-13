@@ -6,8 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:planb/core/theme/label_colour.dart';
 import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
+import 'package:planb/core/time/clock.dart';
 import 'package:planb/core/time/clock_provider.dart';
 import 'package:planb/core/time/date_math.dart';
+import 'package:planb/core/time/day_policy.dart';
 import 'package:planb/core/time/day_task.dart';
 import 'package:planb/core/time/duration_formatting.dart';
 import 'package:planb/core/time/free_slots.dart';
@@ -21,17 +23,34 @@ import 'package:planb/features/home/presentation/home_greetings_bar.dart';
 import 'package:planb/features/home/presentation/home_mini_timeline.dart';
 import 'package:planb/features/home/presentation/home_over_budget_banner.dart';
 import 'package:planb/features/home/presentation/home_providers.dart';
+import 'package:planb/features/home/presentation/home_responsive_views.dart';
 import 'package:planb/features/tasks/domain/task_kind.dart';
 
 /// Home tab (`/home`): PlanB's daily 24-hour time console.
 ///
-/// Driven entirely by reactive local PowerSync streams and P04 pure-Dart time
-/// calculations.
-class HomeScreen extends ConsumerWidget {
+/// Adapts across Phone (`< 600 px`), Tablet (`600..1024 px`), and Desktop
+/// (`> 1024 px`) while sharing a single [ScrollController] so resizing across
+/// breakpoints never loses scroll position or selection state.
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.planB;
+    final windowClass = context.planBWindowClass;
     final profile = ref.watch(currentProfileProvider).asData?.value;
     final authUser = ref.watch(authUserStreamProvider).asData?.value;
     final displayName = _resolveDisplayName(
@@ -43,82 +62,207 @@ class HomeScreen extends ConsumerWidget {
     final clock = ref.watch(clockProvider);
     final policy = ref.watch(homeDayPolicyProvider);
     final tickEnabled = ref.watch(homeLiveTickerEnabledProvider);
-    final nowMinute = ref.watch(homeClockProvider.select((s) => s.minuteOfDay));
+    final clockSnap = ref.watch(homeClockProvider);
+    final today = clockSnap.date;
+    final nowMinute = clockSnap.minuteOfDay;
     final snapshotAsync = ref.watch(homeDaySnapshotProvider);
     final selection = ref.watch(homeDonutSelectionControllerProvider);
 
-    return Column(
-      children: [
-        PlanBTitleBar.brand(
-          avatarInitials: initials,
-          onCtaPressed: () => unawaited(context.push('/task/new')),
-          onAvatarTap: () => unawaited(context.push('/settings')),
-        ),
-        Expanded(
-          child: ListView(
-            key: const PageStorageKey<String>('home_tab_scroll'),
-            padding: const EdgeInsets.symmetric(
-              horizontal: PlanBPrimitives.spacing5,
-              vertical: PlanBPrimitives.spacing4,
-            ),
-            children: [
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 640),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      HomeGreetingsBar(
-                        displayName: displayName,
-                        clock: clock,
-                        policy: policy,
-                        tickEnabled: tickEnabled,
-                        onMidnightCrossed: () {
-                          ref.read(homeClockProvider.notifier).syncWithClock();
-                        },
-                      ),
-                      const SizedBox(height: PlanBPrimitives.spacing6),
-                      snapshotAsync.when(
-                        data: (snapshot) => _HomeBody(
-                          snapshot: snapshot,
-                          nowMinuteOfDay: nowMinute,
-                          selection: selection,
-                          onCenterTap: () => ref
-                              .read(
-                                homeDonutSelectionControllerProvider.notifier,
-                              )
-                              .onCenterTap(),
-                          onTaskArcTap: (task) => ref
-                              .read(
-                                homeDonutSelectionControllerProvider.notifier,
-                              )
-                              .onTaskArcTap(task),
-                          onFreeArcTap: (slot) => ref
-                              .read(
-                                homeDonutSelectionControllerProvider.notifier,
-                              )
-                              .onFreeArcTap(slot),
-                          onDumpCountTap: () => context.go('/dump'),
-                          onOpenTaskDetail: (task) =>
-                              _openTaskDetail(context, task),
-                          onOpenCreateForSlot: (slot) =>
-                              _openCreateForSlot(context, snapshot.date, slot),
+    void onCenterTap() => ref
+        .read(homeDonutSelectionControllerProvider.notifier)
+        .onCenterTap();
+    void onMidnightCrossed() =>
+        ref.read(homeClockProvider.notifier).syncWithClock();
+
+    if (windowClass == PlanBWindowClass.phone) {
+      return Column(
+        children: [
+          PlanBTitleBar.brand(
+            avatarInitials: initials,
+            onCtaPressed: () => unawaited(context.push('/task/new')),
+            onAvatarTap: () => unawaited(context.push('/settings')),
+          ),
+          Expanded(
+            child: ListView(
+              key: const PageStorageKey<String>('home_tab_scroll'),
+              controller: _scrollController,
+              padding: const EdgeInsets.symmetric(
+                horizontal: PlanBPrimitives.spacing5,
+                vertical: PlanBPrimitives.spacing4,
+              ),
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        HomeGreetingsBar(
+                          displayName: displayName,
+                          clock: clock,
+                          policy: policy,
+                          tickEnabled: tickEnabled,
+                          onMidnightCrossed: onMidnightCrossed,
                         ),
-                        loading: () => const _HomeLoadingSection(),
-                        error: (error, _) => _HomeErrorSection(
-                          onRetry: () => ref.invalidate(homeDayTasksProvider),
+                        const SizedBox(height: PlanBPrimitives.spacing6),
+                        snapshotAsync.when(
+                          data: (snapshot) => _HomeBody(
+                            snapshot: snapshot,
+                            nowMinuteOfDay: nowMinute,
+                            selection: selection,
+                            onCenterTap: onCenterTap,
+                            onTaskArcTap: (task) => ref
+                                .read(
+                                  homeDonutSelectionControllerProvider.notifier,
+                                )
+                                .onTaskArcTap(task),
+                            onFreeArcTap: (slot) => ref
+                                .read(
+                                  homeDonutSelectionControllerProvider.notifier,
+                                )
+                                .onFreeArcTap(slot),
+                            onDumpCountTap: () => context.go('/dump'),
+                            onOpenTaskDetail: (task) =>
+                                _openTaskDetail(context, task),
+                            onOpenCreateForSlot: (slot) => _openCreateForSlot(
+                              context,
+                              snapshot.date,
+                              slot,
+                            ),
+                          ),
+                          loading: () => const _HomeLoadingSection(),
+                          error: (error, _) => _HomeErrorSection(
+                            onRetry: () => ref.invalidate(homeDayTasksProvider),
+                          ),
                         ),
-                      ),
-                      const PlanBFooter(tagline: PlanBFooter.homeTagline),
-                    ],
+                        const PlanBFooter(tagline: PlanBFooter.homeTagline),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
+        ],
+      );
+    }
+
+    // Tablet (600..1024 px) & Desktop (> 1024 px) layouts matching Figma
+    // `PlanB/Tablet-Home` (2184:75150) & `PlanB/Desktop-Home` (2185:75170).
+    // PRODUCT-QUESTION: Desktop Figma frames show a "Search tasks & todos" box
+    // in the top bar; global search is not in MVP scope, so it is omitted.
+    final isDesktop = windowClass == PlanBWindowClass.desktop;
+    final horizontalPad = isDesktop
+        ? PlanBPrimitives.spacing8
+        : PlanBPrimitives.spacing7;
+
+    return ColoredBox(
+      color: planBResponsiveCanvasColor(theme),
+      child: SafeArea(
+        left: false,
+        child: ListView(
+          key: const PageStorageKey<String>('home_tab_scroll'),
+          controller: _scrollController,
+          padding: EdgeInsets.symmetric(
+            horizontal: horizontalPad,
+            vertical: PlanBPrimitives.spacing6,
+          ),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: isDesktop
+                      ? PlanBContentWidth.desktopDashboard
+                      : PlanBContentWidth.tabletContent,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    PlanBPageTopBar(
+                      title: isDesktop
+                          ? formatTimeOfDayGreeting(nowMinute, displayName)
+                          : 'Today',
+                      subtitle: formatFullLongDate(today),
+                      primaryActionLabel: 'New Task',
+                      onPrimaryAction: () =>
+                          unawaited(context.push('/task/new')),
+                      onNotificationsTap: () =>
+                          unawaited(context.push('/settings')),
+                    ),
+                    const SizedBox(height: PlanBPrimitives.spacing5),
+                    snapshotAsync.when(
+                      loading: () => const _HomeLoadingSection(),
+                      error: (_, _) => _HomeErrorSection(
+                        onRetry: () => ref.invalidate(homeDayTasksProvider),
+                      ),
+                      data: (snapshot) {
+                        if (isDesktop) {
+                          return _DesktopHomeDashboard(
+                            displayName: displayName,
+                            today: today,
+                            clock: clock,
+                            policy: policy,
+                            tickEnabled: tickEnabled,
+                            nowMinute: nowMinute,
+                            snapshot: snapshot,
+                            selection: selection,
+                            onMidnightCrossed: onMidnightCrossed,
+                            onCenterTap: onCenterTap,
+                            onOpenTaskDetail: (task) =>
+                                _openTaskDetail(context, task),
+                            onEmptyHourTap: (hour) => _openCreateForHour(
+                              context,
+                              snapshot.date,
+                              hour,
+                            ),
+                            onOpenTodosTab: () => context.go('/todo'),
+                          );
+                        }
+                        return _TabletHomeDashboard(
+                          displayName: displayName,
+                          today: today,
+                          clock: clock,
+                          policy: policy,
+                          tickEnabled: tickEnabled,
+                          nowMinute: nowMinute,
+                          snapshot: snapshot,
+                          selection: selection,
+                          onMidnightCrossed: onMidnightCrossed,
+                          onCenterTap: onCenterTap,
+                          onOpenTaskDetail: (task) =>
+                              _openTaskDetail(context, task),
+                          onCreateTask: () =>
+                              unawaited(context.push('/task/new')),
+                          onEmptyHourTap: (hour) =>
+                              _openCreateForHour(context, snapshot.date, hour),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: PlanBPrimitives.spacing4),
+                    const PlanBFooter(tagline: PlanBFooter.homeTagline),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
+  }
+
+  static void _openCreateForHour(
+    BuildContext context,
+    DateTime date,
+    int hour,
+  ) {
+    final uri = Uri(
+      path: '/task/new',
+      queryParameters: <String, String>{
+        'date': formatIsoDate(date),
+        'start': '${hour * minutesPerHour}',
+      },
+    );
+    unawaited(context.push(uri.toString()));
   }
 
   static String _resolveDisplayName(String? profileName, String? authName) {
@@ -564,6 +708,200 @@ class _HomeErrorSection extends StatelessWidget {
           PlanBButton(label: 'Try again', compact: true, onPressed: onRetry),
         ],
       ),
+    );
+  }
+}
+
+class _TabletHomeDashboard extends StatelessWidget {
+  const _TabletHomeDashboard({
+    required this.displayName,
+    required this.today,
+    required this.clock,
+    required this.policy,
+    required this.tickEnabled,
+    required this.nowMinute,
+    required this.snapshot,
+    required this.selection,
+    required this.onMidnightCrossed,
+    required this.onCenterTap,
+    required this.onOpenTaskDetail,
+    required this.onCreateTask,
+    required this.onEmptyHourTap,
+  });
+
+  final String displayName;
+  final DateTime today;
+  final Clock clock;
+  final DayPolicy policy;
+  final bool tickEnabled;
+  final int nowMinute;
+  final HomeDaySnapshot snapshot;
+  final HomeDonutSelection selection;
+  final VoidCallback onMidnightCrossed;
+  final VoidCallback onCenterTap;
+  final ValueChanged<DayTask> onOpenTaskDetail;
+  final VoidCallback onCreateTask;
+  final ValueChanged<int> onEmptyHourTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        HomeResponsiveCountdownCard(
+          displayName: displayName,
+          today: today,
+          clock: clock,
+          policy: policy,
+          tickEnabled: tickEnabled,
+          onMidnightCrossed: onMidnightCrossed,
+          snapshot: snapshot,
+          onOpenTaskDetail: onOpenTaskDetail,
+        ),
+        const SizedBox(height: PlanBPrimitives.spacing5),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final sideBySide = constraints.maxWidth >= 520;
+            final plannedCard = HomeResponsivePlannedCard(
+              snapshot: snapshot,
+              selection: selection,
+              onCenterTap: onCenterTap,
+            );
+            final upNextCard = HomeResponsiveUpNextCard(
+              snapshot: snapshot,
+              nowMinuteOfDay: nowMinute,
+              onOpenTaskDetail: onOpenTaskDetail,
+              onCreateTask: onCreateTask,
+            );
+            if (!sideBySide) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  plannedCard,
+                  const SizedBox(height: PlanBPrimitives.spacing4),
+                  upNextCard,
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: plannedCard),
+                const SizedBox(width: PlanBPrimitives.spacing5),
+                Expanded(child: upNextCard),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: PlanBPrimitives.spacing5),
+        HomeResponsiveDayGridCard(
+          snapshot: snapshot,
+          nowMinuteOfDay: nowMinute,
+          onEmptyHourTap: onEmptyHourTap,
+          onTaskTap: onOpenTaskDetail,
+          viewportHeight: 540,
+        ),
+        if (snapshot.hasCountsTomorrow) ...[
+          const SizedBox(height: PlanBPrimitives.spacing5),
+          _CountsTomorrowSection(
+            snapshot: snapshot,
+            onOpenTaskDetail: onOpenTaskDetail,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _DesktopHomeDashboard extends StatelessWidget {
+  const _DesktopHomeDashboard({
+    required this.displayName,
+    required this.today,
+    required this.clock,
+    required this.policy,
+    required this.tickEnabled,
+    required this.nowMinute,
+    required this.snapshot,
+    required this.selection,
+    required this.onMidnightCrossed,
+    required this.onCenterTap,
+    required this.onOpenTaskDetail,
+    required this.onEmptyHourTap,
+    required this.onOpenTodosTab,
+  });
+
+  final String displayName;
+  final DateTime today;
+  final Clock clock;
+  final DayPolicy policy;
+  final bool tickEnabled;
+  final int nowMinute;
+  final HomeDaySnapshot snapshot;
+  final HomeDonutSelection selection;
+  final VoidCallback onMidnightCrossed;
+  final VoidCallback onCenterTap;
+  final ValueChanged<DayTask> onOpenTaskDetail;
+  final ValueChanged<int> onEmptyHourTap;
+  final VoidCallback onOpenTodosTab;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          flex: 7,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              HomeResponsiveCountdownCard(
+                displayName: displayName,
+                today: today,
+                clock: clock,
+                policy: policy,
+                tickEnabled: tickEnabled,
+                onMidnightCrossed: onMidnightCrossed,
+                snapshot: snapshot,
+                onOpenTaskDetail: onOpenTaskDetail,
+              ),
+              const SizedBox(height: PlanBPrimitives.spacing5),
+              HomeResponsiveDayGridCard(
+                snapshot: snapshot,
+                nowMinuteOfDay: nowMinute,
+                onEmptyHourTap: onEmptyHourTap,
+                onTaskTap: onOpenTaskDetail,
+                viewportHeight: 620,
+              ),
+              if (snapshot.hasCountsTomorrow) ...[
+                const SizedBox(height: PlanBPrimitives.spacing5),
+                _CountsTomorrowSection(
+                  snapshot: snapshot,
+                  onOpenTaskDetail: onOpenTaskDetail,
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: PlanBPrimitives.spacing6),
+        Expanded(
+          flex: 4,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              HomeResponsivePlannedCard(
+                snapshot: snapshot,
+                selection: selection,
+                onCenterTap: onCenterTap,
+              ),
+              const SizedBox(height: PlanBPrimitives.spacing5),
+              HomeResponsiveTodosCard(
+                today: today,
+                onOpenTodosTab: onOpenTodosTab,
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
