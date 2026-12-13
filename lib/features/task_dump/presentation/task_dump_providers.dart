@@ -109,13 +109,12 @@ class VoiceDumpController extends _$VoiceDumpController {
 
   @override
   VoiceDumpState build() {
-    ref.onDispose(_cleanup);
+    final service = ref.read(voiceDumpServiceProvider);
+    ref.onDispose(() {
+      _stopTimer();
+      unawaited(service.cancelListening());
+    });
     return const VoiceDumpState();
-  }
-
-  void _cleanup() {
-    _stopTimer();
-    unawaited(ref.read(voiceDumpServiceProvider).cancelListening());
   }
 
   void _stopTimer() {

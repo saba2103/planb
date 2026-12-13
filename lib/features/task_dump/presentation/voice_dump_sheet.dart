@@ -697,9 +697,7 @@ class _VoiceWaveformBars extends StatelessWidget {
                 height: (8 + (_baseProfile[i] * 40 * boost)).clamp(8.0, 48.0),
                 decoration: BoxDecoration(
                   color: barColor,
-                  borderRadius: BorderRadius.circular(
-                    PlanBPrimitives.spacing1,
-                  ),
+                  borderRadius: BorderRadius.circular(PlanBPrimitives.spacing1),
                 ),
               ),
             ),
@@ -783,7 +781,7 @@ class _VoiceOrangeButton extends StatelessWidget {
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(
-              horizontal: PlanBPrimitives.spacing4,
+              horizontal: PlanBPrimitives.spacing3,
               vertical: PlanBPrimitives.spacing3,
             ),
             child: Row(
@@ -846,7 +844,7 @@ class _VoiceOutlineButton extends StatelessWidget {
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(
-              horizontal: PlanBPrimitives.spacing4,
+              horizontal: PlanBPrimitives.spacing3,
               vertical: PlanBPrimitives.spacing3,
             ),
             child: Row(

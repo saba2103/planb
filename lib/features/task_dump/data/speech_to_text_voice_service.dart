@@ -150,10 +150,10 @@ class SpeechToTextVoiceService implements VoiceDumpService {
         onSoundLevelChange: onSoundLevelChange == null
             ? null
             : (level) => onSoundLevelChange(normalizeSoundLevel(level)),
-        listenFor: const Duration(seconds: 60),
-        pauseFor: const Duration(seconds: 4),
         listenOptions: SpeechListenOptions(
           cancelOnError: true,
+          listenFor: const Duration(seconds: 60),
+          pauseFor: const Duration(seconds: 4),
         ),
       );
       return true;

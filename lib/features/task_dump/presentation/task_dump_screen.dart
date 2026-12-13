@@ -494,85 +494,96 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
         }
 
         return [
+          if (snapshot.isActiveEmpty)
+            SliverToBoxAdapter(
+              child: _CenteredDumpBody(
+                maxWidth: _maxContentWidth,
+                child: PlanBEmptyState(
+                  message: 'Nothing logged yet',
+                  actionLabel: 'Dump a task',
+                  onAction: _focusInput,
+                ),
+              ),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.only(top: PlanBPrimitives.spacing6),
+              sliver: SliverReorderableList(
+                key: const Key('dump_active_list'),
+                itemCount: snapshot.activeItems.length,
+                onReorderItem: (oldIndex, newIndex) => unawaited(
+                  _handleReorder(snapshot.activeItems, oldIndex, newIndex),
+                ),
+                proxyDecorator: (child, index, animation) {
+                  return Material(
+                    elevation: 4,
+                    color: colors.surfaceDefault,
+                    borderRadius: BorderRadius.circular(
+                      PlanBMetrics.taskListBorderRadius,
+                    ),
+                    child: child,
+                  );
+                },
+                itemBuilder: (context, index) {
+                  final item = snapshot.activeItems[index];
+                  final subtitle = formatDumpAddedSubtitle(
+                    item,
+                    nowUtc: nowUtc,
+                    timeZone: timeZone,
+                  );
+                  return ReorderableDelayedDragStartListener(
+                    key: ValueKey<String>('dump_drag_${item.id}'),
+                    index: index,
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: _maxContentWidth,
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            PlanBPrimitives.spacing5,
+                            0,
+                            PlanBPrimitives.spacing5,
+                            index < snapshot.activeItems.length - 1
+                                ? PlanBPrimitives.spacing2
+                                : 0,
+                          ),
+                          child: DumpItemRow(
+                            item: item,
+                            addedSubtitle: subtitle,
+                            isHighlighted: _highlightedVoiceDumpId == item.id,
+                            isEditing: _editingDumpId == item.id,
+                            onAddToCalendar: () =>
+                                unawaited(_handleAddToCalendar(item)),
+                            onStartEdit: () {
+                              setState(() {
+                                _editingDumpId = item.id;
+                              });
+                            },
+                            onCommitEdit: (nextTitle) =>
+                                unawaited(_handleCommitEdit(item, nextTitle)),
+                            onCancelEdit: () {
+                              setState(() {
+                                _editingDumpId = null;
+                              });
+                            },
+                            onDelete: () => unawaited(_handleDelete(item)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
           SliverToBoxAdapter(
             child: _CenteredDumpBody(
               maxWidth: _maxContentWidth,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (snapshot.isActiveEmpty)
-                    PlanBEmptyState(
-                      message: 'Nothing logged yet',
-                      actionLabel: 'Dump a task',
-                      onAction: _focusInput,
-                    )
-                  else
-                    ReorderableListView.builder(
-                      key: const Key('dump_active_list'),
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      buildDefaultDragHandles: false,
-                      itemCount: snapshot.activeItems.length,
-                      onReorderItem: (oldIndex, newIndex) => unawaited(
-                        _handleReorder(
-                          snapshot.activeItems,
-                          oldIndex,
-                          newIndex,
-                        ),
-                      ),
-                      proxyDecorator: (child, index, animation) {
-                        return Material(
-                          elevation: 4,
-                          color: colors.surfaceDefault,
-                          borderRadius: BorderRadius.circular(
-                            PlanBMetrics.taskListBorderRadius,
-                          ),
-                          child: child,
-                        );
-                      },
-                      itemBuilder: (context, index) {
-                        final item = snapshot.activeItems[index];
-                        final subtitle = formatDumpAddedSubtitle(
-                          item,
-                          nowUtc: nowUtc,
-                          timeZone: timeZone,
-                        );
-                        return ReorderableDelayedDragStartListener(
-                          key: ValueKey<String>('dump_drag_${item.id}'),
-                          index: index,
-                          child: Padding(
-                            padding: EdgeInsets.only(
-                              bottom: index < snapshot.activeItems.length - 1
-                                  ? PlanBPrimitives.spacing2
-                                  : 0,
-                            ),
-                            child: DumpItemRow(
-                              item: item,
-                              addedSubtitle: subtitle,
-                              isHighlighted: _highlightedVoiceDumpId == item.id,
-                              isEditing: _editingDumpId == item.id,
-                              onAddToCalendar: () =>
-                                  unawaited(_handleAddToCalendar(item)),
-                              onStartEdit: () {
-                                setState(() {
-                                  _editingDumpId = item.id;
-                                });
-                              },
-                              onCommitEdit: (nextTitle) =>
-                                  unawaited(_handleCommitEdit(item, nextTitle)),
-                              onCancelEdit: () {
-                                setState(() {
-                                  _editingDumpId = null;
-                                });
-                              },
-                              onDelete: () => unawaited(_handleDelete(item)),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
                   if (snapshot.hasCleared) ...[
-                    const SizedBox(height: PlanBPrimitives.spacing6),
                     KeyedSubtree(
                       key: _clearedSectionKey,
                       child: ClearedDumpSection(
@@ -588,8 +599,8 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
                         onTapEntry: _handleOpenClearedTarget,
                       ),
                     ),
+                    const SizedBox(height: PlanBPrimitives.spacing6),
                   ],
-                  const SizedBox(height: PlanBPrimitives.spacing6),
                   const PlanBFooter(tagline: PlanBFooter.taskDumpTagline),
                 ],
               ),

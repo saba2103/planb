@@ -517,7 +517,11 @@ void main() {
         );
         expect(updatedDump!.isCleared, isTrue);
         expect(updatedDump.clearedTaskId, isNotNull);
-        expect(analytics.events.single.properties['from_dump'], isTrue);
+        expect(analytics.events.map((e) => e.event).toList(), [
+          'task_created',
+          'dump_converted',
+        ]);
+        expect(analytics.events.first.properties['from_dump'], isTrue);
       },
     );
 
