@@ -64,9 +64,7 @@ void main() {
       expect(available.isSubtitleEmphasized, isTrue);
     });
 
-    test(
-      'seed-like weekday matches DayBudget, FreeSlots, and donut states',
-      () {
+    test('seed weekday matches DayBudget, FreeSlots, and donut states', () {
       final tasks = <DayTask>[
         // Sleep ending today (11 PM yesterday - 7 AM today, counts on today).
         DayTask(

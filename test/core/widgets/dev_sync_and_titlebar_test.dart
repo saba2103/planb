@@ -13,6 +13,7 @@ import 'package:planb/core/widgets/planb_title_bar.dart';
 import 'package:planb/features/auth/domain/auth_models.dart';
 import 'package:planb/features/auth/domain/auth_route_state.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
+import 'package:planb/features/home/presentation/home_providers.dart';
 import 'package:planb/features/settings/data/label_model.dart';
 import 'package:planb/features/settings/data/label_repository.dart';
 
@@ -190,6 +191,7 @@ void main() {
           authRouteStateProvider.overrideWithValue(
             const AuthRouteState.signedIn(user: testUser, onboardingDone: true),
           ),
+          homeLiveTickerEnabledProvider.overrideWithValue(false),
         ],
       );
       addTearDown(container.dispose);
