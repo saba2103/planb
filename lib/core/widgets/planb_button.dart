@@ -41,6 +41,7 @@ class PlanBButton extends StatefulWidget {
 class _PlanBButtonState extends State<PlanBButton> {
   bool _isHovered = false;
   bool _isPressed = false;
+  bool _isFocused = false;
 
   bool get _isDisabled => widget.onPressed == null;
 
@@ -69,6 +70,10 @@ class _PlanBButtonState extends State<PlanBButton> {
         ? PlanBPrimitives.size8
         : PlanBPrimitives.size9;
 
+    final focusRingColor = theme.isDark
+        ? colors.textBrand
+        : colors.surfaceBrand;
+
     final child = ConstrainedBox(
       constraints: BoxConstraints(
         minHeight: PlanBMetrics.layoutMinTapTarget,
@@ -86,6 +91,14 @@ class _PlanBButtonState extends State<PlanBButton> {
           color: backgroundColor,
           borderRadius: BorderRadius.circular(PlanBMetrics.buttonBorderRadius),
           border: border,
+          boxShadow: _isFocused && !_isDisabled
+              ? <BoxShadow>[
+                  BoxShadow(
+                    color: focusRingColor.withValues(alpha: 0.45),
+                    spreadRadius: PlanBPrimitives.border4,
+                  ),
+                ]
+              : null,
         ),
         child: Row(
           mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
@@ -116,16 +129,36 @@ class _PlanBButtonState extends State<PlanBButton> {
     return Semantics(
       button: true,
       enabled: !_isDisabled,
+      focused: _isFocused,
       label: widget.semanticLabel ?? widget.label,
-      child: MouseRegion(
-        cursor: _isDisabled
+      child: FocusableActionDetector(
+        enabled: !_isDisabled,
+        mouseCursor: _isDisabled
             ? SystemMouseCursors.basic
             : SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _isHovered = true),
-        onExit: (_) => setState(() {
-          _isHovered = false;
-          _isPressed = false;
-        }),
+        onShowHoverHighlight: (hovered) {
+          if (_isHovered != hovered) {
+            setState(() {
+              _isHovered = hovered;
+              if (!hovered) _isPressed = false;
+            });
+          }
+        },
+        onShowFocusHighlight: (focused) {
+          if (_isFocused != focused) {
+            setState(() => _isFocused = focused);
+          }
+        },
+        actions: _isDisabled
+            ? const <Type, Action<Intent>>{}
+            : <Type, Action<Intent>>{
+                ActivateIntent: CallbackAction<ActivateIntent>(
+                  onInvoke: (_) {
+                    widget.onPressed?.call();
+                    return null;
+                  },
+                ),
+              },
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: _isDisabled ? null : widget.onPressed,

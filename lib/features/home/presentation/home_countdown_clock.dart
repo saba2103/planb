@@ -20,6 +20,10 @@ class HomeCountdownClock extends StatefulWidget {
     this.tickEnabled = true,
     this.onMidnightCrossed,
     this.textAlign = TextAlign.right,
+    this.textColor,
+    this.textStyle,
+    this.boundaryKey = const Key('home_countdown_repaint_boundary'),
+    this.valueKey = const Key('home_countdown_value'),
   });
 
   final Clock clock;
@@ -27,6 +31,10 @@ class HomeCountdownClock extends StatefulWidget {
   final bool tickEnabled;
   final VoidCallback? onMidnightCrossed;
   final TextAlign textAlign;
+  final Color? textColor;
+  final TextStyle? textStyle;
+  final Key boundaryKey;
+  final Key valueKey;
 
   @override
   State<HomeCountdownClock> createState() => _HomeCountdownClockState();
@@ -117,8 +125,8 @@ class _HomeCountdownClockState extends State<HomeCountdownClock>
     final colors = context.planBColors;
     final textScaler = MediaQuery.textScalerOf(context);
     final textDirection = Directionality.of(context);
-    final style = PlanBTypography.h5.copyWith(
-      color: colors.textDefault,
+    final style = (widget.textStyle ?? PlanBTypography.h5).copyWith(
+      color: widget.textColor ?? colors.textDefault,
       fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
     );
 
@@ -140,7 +148,7 @@ class _HomeCountdownClockState extends State<HomeCountdownClock>
       width: tightWidth,
       height: tightHeight,
       child: RepaintBoundary(
-        key: const Key('home_countdown_repaint_boundary'),
+        key: widget.boundaryKey,
         child: ValueListenableBuilder<String>(
           valueListenable: _formattedHours,
           builder: (context, value, _) {
@@ -153,7 +161,7 @@ class _HomeCountdownClockState extends State<HomeCountdownClock>
                     : Alignment.centerRight,
                 child: Text(
                   value,
-                  key: const Key('home_countdown_value'),
+                  key: widget.valueKey,
                   style: style,
                   textAlign: widget.textAlign,
                   maxLines: 1,
