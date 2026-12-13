@@ -33,3 +33,6 @@ class FixedClock implements Clock {
   @override
   DateTime nowUtc() => current.toUtc();
 }
+
+/// Alias for [FixedClock] used in tests and domain specs.
+typedef FakeClock = FixedClock;

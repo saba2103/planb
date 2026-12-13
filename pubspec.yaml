@@ -23,9 +23,11 @@ dependencies:
   path_provider: ^2.1.6
   powersync: ^2.6.5
   riverpod_annotation: ^4.0.8
+  rrule: ^0.2.18
   sentry_flutter: ^10.8.0
   sign_in_with_apple: ^8.2.0
   supabase_flutter: ^2.18.5
+  timezone: ^0.11.2
   uuid: ^4.7.0
 
 dev_dependencies:
@@ -35,6 +37,7 @@ dev_dependencies:
   freezed: ^4.0.3
   json_serializable: ^6.15.2
   riverpod_generator: ^4.0.10
+  sqlite_async: ^0.14.8
   very_good_analysis: ^11.1.0
 
 flutter:
