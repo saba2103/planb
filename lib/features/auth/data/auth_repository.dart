@@ -14,6 +14,16 @@ import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 /// Android). Matches `AndroidManifest.xml` and `ios/Runner/Info.plist`.
 const planBMobileOAuthRedirectUrl = 'app.planb.planb://login-callback/';
 
+/// Calm user-facing exception thrown when account deletion fails.
+class DeleteAccountException implements Exception {
+  const DeleteAccountException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 /// Repository contract for PlanB authentication.
 abstract interface class AuthRepository {
   AuthUser? get currentUser;
@@ -25,6 +35,10 @@ abstract interface class AuthRepository {
   Future<AuthResult> signInWithApple();
 
   Future<void> signOut();
+
+  /// Permanently deletes the signed-in auth user on the backend (which
+  /// cascades and removes all user rows in Supabase).
+  Future<void> deleteAccount();
 
   /// Debug-only helper for testing against local `supabase start` before
   /// staging Google/Apple OAuth credentials are provisioned.
@@ -40,11 +54,17 @@ AuthUser mapSupabaseUser(sb.User user) {
   final meta = user.userMetadata ?? const <String, dynamic>{};
   final rawName = (meta['full_name'] ?? meta['name']) as String?;
   final rawAvatar = (meta['avatar_url'] ?? meta['picture']) as String?;
+  final rawProvider =
+      user.appMetadata['provider'] as String? ??
+      (user.identities?.isNotEmpty ?? false
+          ? user.identities!.first.provider
+          : null);
   return AuthUser(
     id: user.id,
     email: user.email,
     displayName: rawName?.trim().isEmpty ?? true ? null : rawName!.trim(),
     avatarUrl: rawAvatar?.trim().isEmpty ?? true ? null : rawAvatar!.trim(),
+    provider: rawProvider?.trim().isEmpty ?? true ? null : rawProvider!.trim(),
   );
 }
 
@@ -285,6 +305,47 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> deleteAccount() async {
+    try {
+      final response = await client.functions.invoke(
+        'delete-account',
+        body: const <String, dynamic>{'confirm': 'DELETE'},
+      );
+      if (response.status >= 200 && response.status < 300) {
+        return;
+      }
+      throw const DeleteAccountException(
+        'Could not delete your account right now. Please try again.',
+      );
+    } on sb.FunctionException catch (error, stackTrace) {
+      if (error.status == 404) {
+        // Fallback to the SECURITY DEFINER RPC when running against local
+        // Supabase without `supabase functions serve`.
+        try {
+          await client.rpc<void>(
+            'delete_my_account',
+            params: const <String, dynamic>{'confirmation': 'DELETE'},
+          );
+          return;
+        } on Exception catch (rpcError, rpcStack) {
+          await reportError(rpcError, rpcStack, context: 'delete_account_rpc');
+          throw DeleteAccountException(calmAuthErrorMessage(rpcError));
+        }
+      }
+      await reportError(error, stackTrace, context: 'delete_account_fn');
+      throw const DeleteAccountException(
+        'Could not delete your account right now. Check your connection and '
+        'try again.',
+      );
+    } on DeleteAccountException {
+      rethrow;
+    } on Exception catch (error, stackTrace) {
+      await reportError(error, stackTrace, context: 'delete_account');
+      throw DeleteAccountException(calmAuthErrorMessage(error));
+    }
+  }
+
+  @override
   Future<AuthResult> signInWithEmailForDev({
     required String email,
     required String password,
@@ -352,6 +413,13 @@ class UnconfiguredAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async {}
+
+  @override
+  Future<void> deleteAccount() async {
+    throw const DeleteAccountException(
+      'Backend keys are not configured yet. Launch with env/staging.json.',
+    );
+  }
 
   @override
   Future<AuthResult> signInWithEmailForDev({

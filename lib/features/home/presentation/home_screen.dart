@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -53,11 +52,7 @@ class HomeScreen extends ConsumerWidget {
         PlanBTitleBar.brand(
           avatarInitials: initials,
           onCtaPressed: () => unawaited(context.push('/task/new')),
-          onAvatarTap: () {
-            if (kDebugMode) {
-              unawaited(context.push('/dev/sync'));
-            }
-          },
+          onAvatarTap: () => unawaited(context.push('/settings')),
         ),
         Expanded(
           child: ListView(

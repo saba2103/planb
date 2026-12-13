@@ -1,9 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planb/core/theme/tokens.dart';
 import 'package:planb/core/widgets/planb_nav_bar.dart';
+import 'package:planb/features/auth/presentation/auth_providers.dart';
+import 'package:planb/features/settings/domain/settings_models.dart';
 
 /// Responsive shell hosting PlanB's 5 tab branches via
 /// [StatefulNavigationShell].
@@ -12,7 +15,7 @@ import 'package:planb/core/widgets/planb_nav_bar.dart';
 /// - `< 600 px`: bottom [PlanBBottomNavBar]
 /// - `600 .. 1024 px`: [PlanBNavRail]
 /// - `> 1024 px`: [PlanBSideNav]
-class PlanBAppShell extends StatelessWidget {
+class PlanBAppShell extends ConsumerWidget {
   const PlanBAppShell({required this.navigationShell, super.key});
 
   final StatefulNavigationShell navigationShell;
@@ -25,8 +28,20 @@ class PlanBAppShell extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final width = MediaQuery.sizeOf(context).width;
+    final profile = ref.watch(currentProfileProvider).asData?.value;
+    final authUser = ref.watch(authUserStreamProvider).asData?.value;
+    final hasIdentity = profile != null || authUser != null;
+    final summary = hasIdentity
+        ? SettingsProfileSummary.fromSources(
+            profile: profile,
+            authUser: authUser,
+          )
+        : null;
+    final avatarInitials = summary?.initial ?? 'S';
+    final userName = summary?.displayName ?? 'Saba';
+    final accountSubtitle = summary?.providerLabel ?? 'Google account';
 
     if (width > PlanBMetrics.layoutBreakpointDesktop) {
       return Scaffold(
@@ -36,7 +51,10 @@ class PlanBAppShell extends StatelessWidget {
               currentIndex: navigationShell.currentIndex,
               onSelect: _onSelectTab,
               onNewTask: () => unawaited(context.push('/task/new')),
-              onProfileTap: () {},
+              onProfileTap: () => unawaited(context.push('/settings')),
+              userName: userName,
+              accountSubtitle: accountSubtitle,
+              avatarInitials: avatarInitials,
             ),
             Expanded(child: navigationShell),
           ],
@@ -52,7 +70,8 @@ class PlanBAppShell extends StatelessWidget {
               currentIndex: navigationShell.currentIndex,
               onSelect: _onSelectTab,
               onNewTask: () => unawaited(context.push('/task/new')),
-              onAvatarTap: () {},
+              onAvatarTap: () => unawaited(context.push('/settings')),
+              avatarInitials: avatarInitials,
             ),
             Expanded(child: navigationShell),
           ],

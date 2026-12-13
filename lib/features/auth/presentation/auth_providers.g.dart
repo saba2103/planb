@@ -257,7 +257,7 @@ final class AuthControllerProvider
         argument: null,
         retry: null,
         name: r'authControllerProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -278,7 +278,7 @@ final class AuthControllerProvider
   }
 }
 
-String _$authControllerHash() => r'c7d5b2465c157b8f06a1c0c6732549ae98726503';
+String _$authControllerHash() => r'e2de49e00d34611ab85911dca28744e7b572f50f';
 
 /// Coordinates Google/Apple sign-in, calm error/cancel handling, and sign-out
 /// with local PowerSync database clearing.

@@ -381,7 +381,12 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
                 _isHeaderCollapsed &&
                 (snapshotAsync.asData?.value.activeCount ?? 0) > 0,
             activeCount: snapshotAsync.asData?.value.activeCount ?? 0,
-            onAvatarTap: () {},
+            onAvatarTap: () {
+              final router = GoRouter.maybeOf(context);
+              if (router != null) {
+                unawaited(router.push('/settings'));
+              }
+            },
           ),
           Expanded(
             child: CustomScrollView(

@@ -82,6 +82,11 @@ class _FakeAuthRepository implements AuthRepository {
   }) async => const AuthCancelled();
 
   @override
+  Future<void> deleteAccount() async {
+    emit(null);
+  }
+
+  @override
   Future<void> signOut() async {
     emit(null);
   }

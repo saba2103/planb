@@ -16,6 +16,7 @@ class PlanBApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(profileThemeSyncProvider);
     final themeMode = ref.watch(themeModeControllerProvider);
     final router = routerOverride ?? ref.watch<GoRouter>(appRouterProvider);
 
