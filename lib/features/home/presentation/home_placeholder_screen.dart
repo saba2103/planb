@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,7 +18,14 @@ class HomePlaceholderScreen extends StatelessWidget {
     final colors = context.planBColors;
     return Column(
       children: [
-        PlanBTitleBar.brand(onCtaPressed: () {}, onAvatarTap: () {}),
+        PlanBTitleBar.brand(
+          onCtaPressed: () {},
+          onAvatarTap: () {
+            if (kDebugMode) {
+              unawaited(context.push('/dev/sync'));
+            }
+          },
+        ),
         Expanded(
           child: ListView(
             key: const PageStorageKey<String>('home_tab_scroll'),
