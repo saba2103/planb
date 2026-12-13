@@ -258,9 +258,9 @@ class AuthController extends _$AuthController {
         if (!ignoreSignOutError) rethrow;
       }
     }
-    ref.read(themeModeControllerProvider.notifier).setThemeMode(
-      ThemeMode.system,
-    );
+    ref
+        .read(themeModeControllerProvider.notifier)
+        .setThemeMode(ThemeMode.system);
   }
 
   Future<AuthResult> _runSignIn(

@@ -107,7 +107,6 @@ class _DevSyncScreenState extends ConsumerState<DevSyncScreen> {
         ref.watch(syncStatusProvider).asData?.value ??
         const SyncStatusSnapshot.offline();
     final labelsAsync = ref.watch(labelsStreamProvider);
-    final authAction = ref.watch(authControllerProvider);
 
     return Scaffold(
       backgroundColor: colors.surfaceDefault,
@@ -131,7 +130,7 @@ class _DevSyncScreenState extends ConsumerState<DevSyncScreen> {
               children: [
                 _buildSyncStatusCard(colors, syncSnapshot),
                 const SizedBox(height: PlanBPrimitives.spacing5),
-                _buildAuthCard(colors, user?.id, user?.email, authAction),
+                _buildAuthCard(colors, user?.id, user?.email),
                 if (user != null) ...[
                   const SizedBox(height: PlanBPrimitives.spacing5),
                   _buildAddLabelCard(colors, user.id),
@@ -238,7 +237,6 @@ class _DevSyncScreenState extends ConsumerState<DevSyncScreen> {
     PlanBColorTokens colors,
     String? userId,
     String? email,
-    AuthActionState authAction,
   ) {
     final controller = ref.read(authControllerProvider.notifier);
     return Container(
@@ -271,15 +269,12 @@ class _DevSyncScreenState extends ConsumerState<DevSyncScreen> {
                 color: colors.textSecondary,
               ),
             ),
-            const SizedBox(height: PlanBPrimitives.spacing3),
-            PlanBButton(
-              key: const Key('dev_sync_sign_out_button'),
-              label: authAction.isSigningOut
-                  ? 'Signing out...'
-                  : 'Sign Out & Clear Local DB',
-              variant: PlanBButtonVariant.outline,
-              compact: true,
-              onPressed: authAction.isSigningOut ? null : controller.signOut,
+            const SizedBox(height: PlanBPrimitives.spacing2),
+            Text(
+              'Sign out from Profile & Settings.',
+              style: PlanBTypography.captionsRegular.copyWith(
+                color: colors.textSecondary,
+              ),
             ),
           ] else ...[
             Text(

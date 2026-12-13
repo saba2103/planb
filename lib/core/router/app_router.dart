@@ -12,7 +12,13 @@ import 'package:planb/features/calendar/presentation/calendar_screen.dart';
 import 'package:planb/features/charts/presentation/charts_screen.dart';
 import 'package:planb/features/home/presentation/home_screen.dart';
 import 'package:planb/features/onboarding/presentation/onboarding_screen.dart';
+import 'package:planb/features/settings/presentation/appearance_settings_screen.dart';
+import 'package:planb/features/settings/presentation/delete_account_screen.dart';
+import 'package:planb/features/settings/presentation/labels_settings_screen.dart';
+import 'package:planb/features/settings/presentation/routine_settings_screen.dart';
+import 'package:planb/features/settings/presentation/settings_screen.dart';
 import 'package:planb/features/task_dump/presentation/task_dump_screen.dart';
+import 'package:planb/features/tasks/domain/task_repeat_option.dart';
 import 'package:planb/features/tasks/presentation/create_edit_task_sheet.dart';
 import 'package:planb/features/tasks/presentation/task_detail_sheet.dart';
 import 'package:planb/features/tasks/presentation/task_form_controller.dart';
@@ -137,6 +143,7 @@ GoRouter createAppRouter({
             durationMin: int.tryParse(q['duration'] ?? ''),
             title: q['title'],
             fromDumpId: q['fromDump'],
+            initialRepeatPreset: _parseRepeatPreset(q['repeat']),
           );
           return PlanBTaskSheetPage<DateTime?>(
             key: state.pageKey,
@@ -177,6 +184,38 @@ GoRouter createAppRouter({
             child: TaskDetailSheet(taskId: taskId, occurrenceDate: date),
           );
         },
+      ),
+      GoRoute(
+        path: '/settings',
+        name: 'settings',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const SettingsScreen(),
+        routes: <RouteBase>[
+          GoRoute(
+            path: 'labels',
+            name: 'settings-labels',
+            parentNavigatorKey: rootNavigatorKey,
+            builder: (context, state) => const LabelsSettingsScreen(),
+          ),
+          GoRoute(
+            path: 'routine',
+            name: 'settings-routine',
+            parentNavigatorKey: rootNavigatorKey,
+            builder: (context, state) => const RoutineSettingsScreen(),
+          ),
+          GoRoute(
+            path: 'appearance',
+            name: 'settings-appearance',
+            parentNavigatorKey: rootNavigatorKey,
+            builder: (context, state) => const AppearanceSettingsScreen(),
+          ),
+          GoRoute(
+            path: 'delete-account',
+            name: 'settings-delete-account',
+            parentNavigatorKey: rootNavigatorKey,
+            builder: (context, state) => const DeleteAccountScreen(),
+          ),
+        ],
       ),
       if (enableDevGallery)
         GoRoute(
@@ -224,6 +263,15 @@ SeriesEditScope? _parseEditScope(String? raw) {
     'thisTask' => SeriesEditScope.thisTask,
     'thisAndFollowing' => SeriesEditScope.thisAndFollowing,
     'allTasks' => SeriesEditScope.allTasks,
+    _ => null,
+  };
+}
+
+TaskRepeatPreset? _parseRepeatPreset(String? raw) {
+  return switch (raw) {
+    'daily' => TaskRepeatPreset.daily,
+    'weekly' => TaskRepeatPreset.weekly,
+    'weekdays' => TaskRepeatPreset.weekdays,
     _ => null,
   };
 }
