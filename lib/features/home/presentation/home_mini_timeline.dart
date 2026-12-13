@@ -11,12 +11,12 @@ import 'package:planb/features/home/domain/home_day_snapshot.dart';
 class HomeMiniTimeline extends StatelessWidget {
   const HomeMiniTimeline({
     required this.segments,
-    required this.nowMinuteOfDay,
+    this.nowMinuteOfDay,
     super.key,
   });
 
   final List<HomeTimelineSegment> segments;
-  final int nowMinuteOfDay;
+  final int? nowMinuteOfDay;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +54,7 @@ class _HomeMiniTimelinePainter extends CustomPainter {
   });
 
   final List<HomeTimelineSegment> segments;
-  final int nowMinuteOfDay;
+  final int? nowMinuteOfDay;
   final Brightness brightness;
   final Color trackColor;
   final Color nowMarkerColor;
@@ -94,8 +94,11 @@ class _HomeMiniTimelinePainter extends CustomPainter {
       );
     }
 
+    final nowMin = nowMinuteOfDay;
+    if (nowMin == null) return;
+
     const markerWidth = PlanBPrimitives.border4;
-    final clampedX = ((nowMinuteOfDay / minutesPerDay) * size.width).clamp(
+    final clampedX = ((nowMin / minutesPerDay) * size.width).clamp(
       markerWidth / 2,
       size.width - markerWidth / 2,
     );

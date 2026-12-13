@@ -8,13 +8,13 @@ import 'package:planb/core/widgets/dev_sync_screen.dart';
 import 'package:planb/features/auth/domain/auth_route_state.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
 import 'package:planb/features/auth/presentation/auth_screen.dart';
-import 'package:planb/features/calendar/presentation/calendar_placeholder_screen.dart';
+import 'package:planb/features/calendar/presentation/calendar_screen.dart';
 import 'package:planb/features/charts/presentation/charts_placeholder_screen.dart';
 import 'package:planb/features/home/presentation/home_screen.dart';
 import 'package:planb/features/onboarding/presentation/onboarding_placeholder_screen.dart';
 import 'package:planb/features/task_dump/presentation/task_dump_placeholder_screen.dart';
 import 'package:planb/features/tasks/presentation/create_edit_task_sheet.dart';
-import 'package:planb/features/tasks/presentation/task_detail_placeholder_screen.dart';
+import 'package:planb/features/tasks/presentation/task_detail_sheet.dart';
 import 'package:planb/features/tasks/presentation/task_form_controller.dart';
 import 'package:planb/features/tasks/presentation/task_sheet_page.dart';
 import 'package:planb/features/todo/presentation/todo_placeholder_screen.dart';
@@ -80,7 +80,16 @@ GoRouter createAppRouter({
               GoRoute(
                 path: '/calendar',
                 name: 'calendar',
-                builder: (context, state) => const CalendarPlaceholderScreen(),
+                builder: (context, state) => const CalendarScreen(),
+                routes: <RouteBase>[
+                  GoRoute(
+                    path: ':date',
+                    name: 'calendar-date',
+                    builder: (context, state) => CalendarScreen(
+                      initialDateParam: state.pathParameters['date'],
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -159,12 +168,13 @@ GoRouter createAppRouter({
         path: '/task/:id',
         name: 'task-detail',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final taskId = state.pathParameters['id'] ?? '';
           final date = state.uri.queryParameters['date'];
-          return TaskDetailPlaceholderScreen(
-            taskId: taskId,
-            occurrenceDate: date,
+          return PlanBTaskSheetPage<void>(
+            key: state.pageKey,
+            name: state.name,
+            child: TaskDetailSheet(taskId: taskId, occurrenceDate: date),
           );
         },
       ),
