@@ -17,7 +17,7 @@ import 'package:planb/features/tasks/presentation/create_edit_task_sheet.dart';
 import 'package:planb/features/tasks/presentation/task_detail_sheet.dart';
 import 'package:planb/features/tasks/presentation/task_form_controller.dart';
 import 'package:planb/features/tasks/presentation/task_sheet_page.dart';
-import 'package:planb/features/todo/presentation/todo_placeholder_screen.dart';
+import 'package:planb/features/todo/presentation/todo_screen.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'app_router.g.dart';
@@ -109,7 +109,7 @@ GoRouter createAppRouter({
               GoRoute(
                 path: '/todo',
                 name: 'todo',
-                builder: (context, state) => const TodoPlaceholderScreen(),
+                builder: (context, state) => const TodoScreen(),
               ),
             ],
           ),

@@ -116,7 +116,7 @@ class TodoDateGroup {
 
 /// Pure-Dart derived view model for the Todo tab as of [today].
 ///
-/// Overdue counts and indicators are always derived from [todos] and [today]
+/// Overdue counts and indicators are always derived from `todos` and `today`
 /// via [overdueTodos] / [overdueTodoCount] and never persisted.
 @immutable
 class TodoListSnapshot {
