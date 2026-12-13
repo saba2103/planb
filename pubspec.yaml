@@ -37,6 +37,7 @@ dev_dependencies:
   freezed: ^4.0.3
   json_serializable: ^6.15.2
   riverpod_generator: ^4.0.10
+  sqlite_async: ^0.14.8
   very_good_analysis: ^11.1.0
 
 flutter:
