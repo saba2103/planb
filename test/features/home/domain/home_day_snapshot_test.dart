@@ -64,7 +64,9 @@ void main() {
       expect(available.isSubtitleEmphasized, isTrue);
     });
 
-    test('seed-like weekday matches DayBudget, FreeSlots, and donut states', () {
+    test(
+      'seed-like weekday matches DayBudget, FreeSlots, and donut states',
+      () {
       final tasks = <DayTask>[
         // Sleep ending today (11 PM yesterday - 7 AM today, counts on today).
         DayTask(
@@ -163,11 +165,11 @@ void main() {
 
       // Free slots stop at 11 PM because tonight's Sleep blocks 11 PM - 12 AM.
       expect(snapshot.freeSlots, const <FreeSlot>[
-        FreeSlot(startMinute: 465, endMinute: 570), // 7:45 AM - 9:30 AM (1h 45m)
-        FreeSlot(startMinute: 750, endMinute: 780), // 12:30 PM - 1 PM (30m)
-        FreeSlot(startMinute: 825, endMinute: 900), // 1:45 PM - 3 PM (1h 15m)
-        FreeSlot(startMinute: 960, endMinute: 1080), // 4 PM - 6 PM (2h)
-        FreeSlot(startMinute: 1140, endMinute: 1380), // 7 PM - 11 PM (4h)
+        FreeSlot(startMinute: 465, endMinute: 570), // 7:45 AM - 9:30 AM
+        FreeSlot(startMinute: 750, endMinute: 780), // 12:30 PM - 1 PM
+        FreeSlot(startMinute: 825, endMinute: 900), // 1:45 PM - 3 PM
+        FreeSlot(startMinute: 960, endMinute: 1080), // 4 PM - 6 PM
+        FreeSlot(startMinute: 1140, endMinute: 1380), // 7 PM - 11 PM
       ]);
 
       // Timeline segments include clamped today sleep (0..420) and faded

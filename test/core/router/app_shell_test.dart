@@ -4,9 +4,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:planb/app.dart';
 import 'package:planb/core/router/app_router.dart';
 import 'package:planb/core/theme/tokens.dart';
+import 'package:planb/core/time/clock.dart';
+import 'package:planb/core/time/clock_provider.dart';
 import 'package:planb/core/widgets/planb_nav_bar.dart';
+import 'package:planb/features/home/presentation/home_providers.dart';
 
 void main() {
+  final testOverrides = [
+    clockProvider.overrideWithValue(
+      FixedClock(DateTime.utc(2026, 12, 15, 7, 12, 49)),
+    ),
+    homeLiveTickerEnabledProvider.overrideWithValue(false),
+  ];
+
   group('5-tab AppShell & GoRouter', () {
     testWidgets(
       'switches between all 5 tabs, updates URLs, and preserves scroll offset',
@@ -20,7 +30,10 @@ void main() {
         addTearDown(router.dispose);
 
         await tester.pumpWidget(
-          ProviderScope(child: PlanBApp(routerOverride: router)),
+          ProviderScope(
+            overrides: testOverrides,
+            child: PlanBApp(routerOverride: router),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -109,7 +122,10 @@ void main() {
       // Phone: 599 px -> BottomNavBar
       tester.view.physicalSize = const Size(599, 850);
       await tester.pumpWidget(
-        ProviderScope(child: PlanBApp(routerOverride: router)),
+        ProviderScope(
+          overrides: testOverrides,
+          child: PlanBApp(routerOverride: router),
+        ),
       );
       await tester.pumpAndSettle();
       expect(find.byType(PlanBBottomNavBar), findsOneWidget);

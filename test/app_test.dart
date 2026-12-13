@@ -5,8 +5,18 @@ import 'package:planb/app.dart';
 import 'package:planb/core/router/app_router.dart';
 import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/theme_mode_provider.dart';
+import 'package:planb/core/time/clock.dart';
+import 'package:planb/core/time/clock_provider.dart';
+import 'package:planb/features/home/presentation/home_providers.dart';
 
 void main() {
+  final testOverrides = [
+    clockProvider.overrideWithValue(
+      FixedClock(DateTime.utc(2026, 12, 15, 7, 12, 49)),
+    ),
+    homeLiveTickerEnabledProvider.overrideWithValue(false),
+  ];
+
   group('PlanBApp', () {
     testWidgets('launches on /home with Plan B brand TitleBar in Montserrat', (
       tester,
@@ -15,7 +25,10 @@ void main() {
       addTearDown(router.dispose);
 
       await tester.pumpWidget(
-        ProviderScope(child: PlanBApp(routerOverride: router)),
+        ProviderScope(
+          overrides: testOverrides,
+          child: PlanBApp(routerOverride: router),
+        ),
       );
       await tester.pumpAndSettle();
 
@@ -40,6 +53,7 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
+          overrides: testOverrides,
           child: MediaQuery(
             data: const MediaQueryData(
               size: Size(390, 850),
@@ -67,7 +81,7 @@ void main() {
     testWidgets('respects themeModeControllerProvider changes', (tester) async {
       final router = createAppRouter();
       addTearDown(router.dispose);
-      final container = ProviderContainer();
+      final container = ProviderContainer(overrides: testOverrides);
       addTearDown(container.dispose);
 
       await tester.pumpWidget(

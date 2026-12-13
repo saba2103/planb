@@ -46,7 +46,12 @@ def save(b):
 
 
 def sh(cmd, check=False, timeout=None, cwd=ROOT):
-    r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+    try:
+        r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as e:
+        out = e.stdout.decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
+        err = e.stderr.decode() if isinstance(e.stderr, bytes) else (e.stderr or "")
+        r = subprocess.CompletedProcess(cmd, 124, out, err + f"\n[runner] {' '.join(cmd[:3])} timed out after {timeout}s (a test probably hangs)")
     if check and r.returncode != 0:
         raise RuntimeError(f"{' '.join(cmd)} failed:\n{r.stdout}\n{r.stderr}")
     return r
@@ -166,6 +171,7 @@ You are running unattended under the PlanB build runner, so:
 - Do not wait for plan approval. First write your implementation plan to plan/runner/reports/{id}-plan.md, then build it.
 - Do not stop to ask me anything. Where the docs don't decide something, follow AGENTS.md: pick the simplest option and record a PRODUCT-QUESTION.
 - You are on git branch {branch}. Commit in small steps with messages starting "{id}:". Do not merge, push, or switch branches.
+- Always run tests with a per-test timeout: `fvm flutter test --timeout 120s` (never a bare `flutter test`), and never `flutter run` without ending it. In widget tests, don't pumpAndSettle on endless streams or timers; pump fixed durations instead.
 - Do not edit plan/runner/build.json. Never apply migrations to a hosted Supabase project.
 - When the definition of done passes, write plan/runner/reports/{id}.json exactly in this shape:
   {{"summary": "...", "deviations": ["..."], "product_questions": [{{"question": "...", "blocking": false}}],
@@ -175,6 +181,7 @@ You are running unattended under the PlanB build runner, so:
 """
 
 FIX = """The runner's verification failed after your work on {id}. Fix the cause (don't skip or delete tests), commit, and update plan/runner/reports/{id}.json if anything in it changed.
+Remember: run tests as `fvm flutter test --timeout 120s`. A test that times out usually waits on a stream or timer that never settles.
 Output (last lines):
 {tail}
 """
@@ -253,7 +260,7 @@ def verify(p):
     out.append(a.stdout[-3000:])
     passed = failed = 0
     if (ROOT / "test").exists():
-        tr = sh(flutter_cmd() + ["test", "--coverage", "--reporter", "json"], timeout=3600)
+        tr = sh(flutter_cmd() + ["test", "--coverage", "--reporter", "json", "--timeout", "120s"], timeout=2400)
         for line in tr.stdout.splitlines():
             try:
                 e = json.loads(line)

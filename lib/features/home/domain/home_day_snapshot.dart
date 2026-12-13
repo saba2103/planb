@@ -40,12 +40,14 @@ String formatHomeDate(DateTime date) {
 }
 
 /// Returns the English weekday name for [date] (e.g. `"Wednesday"`).
-String homeWeekdayName(DateTime date) => _weekdayNames[dateOnly(date).weekday - 1];
+String homeWeekdayName(DateTime date) =>
+    _weekdayNames[dateOnly(date).weekday - 1];
 
 /// Formats a task count label (`"0 Tasks"`, `"1 Task"`, `"12 Tasks"`).
 String formatTaskCount(int count) => count == 1 ? '1 Task' : '$count Tasks';
 
-/// A visual segment on the 24-hour mini timeline bar and Today donut (`0..1440`).
+/// A visual segment on the 24-hour mini timeline bar and Today donut
+/// (`0..1440`).
 @immutable
 class HomeTimelineSegment {
   const HomeTimelineSegment({
@@ -53,8 +55,14 @@ class HomeTimelineSegment {
     required this.endMinute,
     required this.task,
     required this.isCountsTomorrow,
-  }) : assert(startMinute >= 0 && startMinute < minutesPerDay),
-       assert(endMinute > startMinute && endMinute <= minutesPerDay);
+  }) : assert(
+         startMinute >= 0 && startMinute < minutesPerDay,
+         'startMinute must be in 0..1439',
+       ),
+       assert(
+         endMinute > startMinute && endMinute <= minutesPerDay,
+         'endMinute must be in (startMinute..1440]',
+       );
 
   final int startMinute;
   final int endMinute;
@@ -140,7 +148,7 @@ final class HomeFreeSlotListEntry extends HomeListEntry {
 /// on Home are guaranteed to agree with each other and with P04's domain core.
 @immutable
 class HomeDaySnapshot {
-  HomeDaySnapshot._({
+  const HomeDaySnapshot._({
     required this.date,
     required this.budget,
     required this.timedTasks,
@@ -199,7 +207,7 @@ class HomeDaySnapshot {
     );
 
     // Interleave timed tasks and free slots in chronological order.
-    // Tasks at a given minute appear before a free slot starting at that minute.
+    // Tasks at a given minute appear before a free slot starting there.
     final entries = <HomeListEntry>[
       for (final task in timedTasks) HomeTaskListEntry(task),
       for (final slot in freeSlots) HomeFreeSlotListEntry(slot),
