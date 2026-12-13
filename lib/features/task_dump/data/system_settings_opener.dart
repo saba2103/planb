@@ -2,10 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:planb/features/task_dump/domain/voice_dump_models.dart';
 
-/// Opens the native app settings page on iOS (`UIApplication.openSettingsURLString`)
-/// and Android (`ACTION_APPLICATION_DETAILS_SETTINGS`) via a lightweight
-/// [MethodChannel]. Returns `false` on web/desktop where browsers manage mic
-/// permissions in the address bar.
+/// Opens the native app settings page on iOS
+/// (`UIApplication.openSettingsURLString`) and Android
+/// (`ACTION_APPLICATION_DETAILS_SETTINGS`) via a lightweight [MethodChannel].
+/// Returns `false` on web/desktop where browsers manage mic permissions in the
+/// address bar.
 class MethodChannelSystemSettingsOpener implements SystemSettingsOpener {
   const MethodChannelSystemSettingsOpener();
 

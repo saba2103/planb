@@ -172,10 +172,7 @@ extension PlanBDumpAnalytics on PlanBAnalytics {
     track('dump_created', <String, Object?>{'source': source.name});
   }
 
-  void trackDumpConverted({
-    required bool isRepeating,
-    required TaskKind kind,
-  }) {
+  void trackDumpConverted({required bool isRepeating, required TaskKind kind}) {
     track('dump_converted', <String, Object?>{
       'is_repeating': isRepeating,
       'kind': kind.name,

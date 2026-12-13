@@ -72,7 +72,7 @@ final class TaskDetailResolvedDateProvider
 }
 
 String _$taskDetailResolvedDateHash() =>
-    r'eaf01bedf9d373a3b4f1747fdaa9e18d8dec9e82';
+    r'76003c59d26163e0074580f6c86533d14daf2385';
 
 /// Resolves the calendar date for a `/task/:id` route when the `date` query
 /// parameter wasn't supplied (e.g. a deep link).
@@ -237,4 +237,4 @@ final class TaskDetailActionsProvider
   }
 }
 
-String _$taskDetailActionsHash() => r'2de8cd38c7eb2c95032275e267ca19fd9f20e251';
+String _$taskDetailActionsHash() => r'991b95385fc03a3498aab1b511588fe92c79294f';
