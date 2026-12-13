@@ -397,7 +397,7 @@ final class SettingsActionsControllerProvider
 }
 
 String _$settingsActionsControllerHash() =>
-    r'fe027606f48a8c8fa1f027d8c2e92cd1b800192e';
+    r'39c0e1d6101c0c388cddba45f6bfa1efc56582b1';
 
 /// Coordinates local-first Settings mutations (profile display name, theme
 /// preference, and label create / rename / recolour / delete).

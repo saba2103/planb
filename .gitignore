@@ -26,6 +26,11 @@ migrate_working_dir/
 env/*.json
 !env/*.example.json
 
+# Release signing credentials (never commit)
+android/key.properties
+*.jks
+*.keystore
+
 # Flutter / Dart / Pub related
 **/doc/api/
 **/ios/Flutter/.last_build_id
