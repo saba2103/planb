@@ -12,6 +12,7 @@ import 'package:planb/core/time/day_task.dart';
 import 'package:planb/features/settings/data/label_model.dart';
 import 'package:planb/features/tasks/data/task_model.dart';
 import 'package:planb/features/tasks/data/task_series_model.dart';
+import 'package:planb/features/tasks/domain/task_form_state.dart';
 import 'package:planb/features/tasks/domain/task_kind.dart';
 import 'package:powersync/powersync.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -308,138 +309,557 @@ class TaskRepository {
     final nowIso = clock.nowUtc().toIso8601String();
 
     await db.writeTransaction((tx) async {
-      for (final series in plan.seriesToUpdate) {
+      await _applySeriesMutationPlanInTx(tx.execute, plan, nowIso);
+    });
+  }
+
+  /// Fetches all active exception rows belonging to [seriesId].
+  Future<List<TaskModel>> getExceptionsForSeries(String seriesId) async {
+    final db = _db;
+    if (db == null || db.closed) return const <TaskModel>[];
+    final rows = await db.getAll(
+      'SELECT * FROM tasks '
+      'WHERE series_id = ? AND deleted_at IS NULL '
+      'ORDER BY occurrence_date ASC',
+      <Object?>[seriesId],
+    );
+    return rows
+        .map((r) => TaskModel.fromJson(Map<String, Object?>.from(r)))
+        .toList(growable: false);
+  }
+
+  /// Resolves an edit route target from a one-off `tasks.id`, a
+  /// `task_series.id`, or a virtual occurrence ID `<seriesId>_YYYY-MM-DD`.
+  Future<TaskEditTarget?> resolveEditTarget({
+    required String id,
+    DateTime? occurrenceDate,
+  }) async {
+    final db = _db;
+    if (db == null || db.closed || id.isEmpty) return null;
+
+    return await db.readTransaction((tx) async {
+      final taskRow = await tx.getOptional(
+        'SELECT * FROM tasks WHERE id = ? AND deleted_at IS NULL LIMIT 1',
+        <Object?>[id],
+      );
+      if (taskRow != null) {
+        final task = TaskModel.fromJson(Map<String, Object?>.from(taskRow));
+        if (task.isSeriesException) {
+          final seriesRow = await tx.getOptional(
+            'SELECT * FROM task_series '
+            'WHERE id = ? AND deleted_at IS NULL LIMIT 1',
+            <Object?>[task.seriesId],
+          );
+          if (seriesRow != null) {
+            final series = TaskSeriesModel.fromJson(
+              Map<String, Object?>.from(seriesRow),
+            );
+            return TaskEditTarget.repeating(
+              series: series,
+              occurrenceDate: task.occurrenceDate!,
+              existingException: task,
+            );
+          }
+        }
+        return TaskEditTarget.oneOff(task);
+      }
+
+      var candidateSeriesId = id;
+      DateTime? parsedVirtualDate;
+      final splitIndex = id.lastIndexOf('_');
+      if (splitIndex > 0 && splitIndex < id.length - 1) {
+        final suffix = id.substring(splitIndex + 1);
+        final parsed = _tryParseIsoDate(suffix);
+        if (parsed != null) {
+          candidateSeriesId = id.substring(0, splitIndex);
+          parsedVirtualDate = parsed;
+        }
+      }
+
+      final seriesRow = await tx.getOptional(
+        'SELECT * FROM task_series WHERE id = ? AND deleted_at IS NULL LIMIT 1',
+        <Object?>[candidateSeriesId],
+      );
+      if (seriesRow == null) return null;
+      final series = TaskSeriesModel.fromJson(
+        Map<String, Object?>.from(seriesRow),
+      );
+
+      final resolvedOccDate = dateOnly(
+        occurrenceDate ?? parsedVirtualDate ?? series.startsOn,
+      );
+      final excRow = await tx.getOptional(
+        'SELECT * FROM tasks '
+        'WHERE series_id = ? AND occurrence_date = ? AND deleted_at IS NULL '
+        'LIMIT 1',
+        <Object?>[series.id, DateOnlyConverter.formatDateOnly(resolvedOccDate)],
+      );
+      final existingException = excRow == null
+          ? null
+          : TaskModel.fromJson(Map<String, Object?>.from(excRow));
+
+      return TaskEditTarget.repeating(
+        series: series,
+        occurrenceDate: resolvedOccDate,
+        existingException: existingException,
+      );
+    });
+  }
+
+  /// Creates a one-off task and, when [fromDumpId] is provided, clears and
+  /// links that dump task in the same local SQLite transaction.
+  Future<TaskModel> createTaskAndClearDump({
+    required String userId,
+    required String title,
+    required TaskKind kind,
+    required DateTime date,
+    required int durationMin,
+    String? labelId,
+    int? startMinute,
+    int? remindOffsetMin,
+    String? fromDumpId,
+  }) async {
+    final db = _requireDb;
+    final id = idGenerator.nextId();
+    final now = clock.nowUtc();
+    final nowIso = now.toIso8601String();
+    final dateStr = DateOnlyConverter.formatDateOnly(date);
+    final trimmedTitle = title.trim();
+
+    await db.writeTransaction((tx) async {
+      await tx.execute(
+        '''
+        INSERT INTO tasks (
+          id, user_id, title, label_id, kind, date, start_minute, duration_min,
+          remind_offset_min, series_id, occurrence_date, is_cancelled,
+          created_at, updated_at, deleted_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 0, ?, ?, NULL)
+        ''',
+        <Object?>[
+          id,
+          userId,
+          trimmedTitle,
+          labelId,
+          kind.name,
+          dateStr,
+          startMinute,
+          durationMin,
+          remindOffsetMin,
+          nowIso,
+          nowIso,
+        ],
+      );
+
+      if (fromDumpId != null && fromDumpId.isNotEmpty) {
         await tx.execute(
           '''
-          UPDATE task_series
-          SET title = ?, label_id = ?, kind = ?, start_minute = ?,
-              duration_min = ?, rrule = ?, starts_on = ?, ends_on = ?,
-              remind_offset_min = ?, updated_at = ?
+          UPDATE dump_tasks
+          SET cleared_at = ?,
+              cleared_task_id = ?,
+              cleared_series_id = NULL,
+              updated_at = ?
           WHERE id = ? AND deleted_at IS NULL
           ''',
-          <Object?>[
-            series.title.trim(),
-            series.labelId,
-            series.kind.name,
-            series.startMinute,
-            series.durationMin,
-            series.rrule.trim(),
-            DateOnlyConverter.formatDateOnly(series.startsOn),
-            if (series.endsOn == null)
-              null
-            else
-              DateOnlyConverter.formatDateOnly(series.endsOn!),
-            series.remindOffsetMin,
-            series.updatedAt.toUtc().toIso8601String(),
-            series.id,
-          ],
-        );
-      }
-
-      for (final series in plan.seriesToInsert) {
-        await tx.execute(
-          '''
-          INSERT INTO task_series (
-            id, user_id, title, label_id, kind, start_minute, duration_min,
-            rrule, starts_on, ends_on, remind_offset_min,
-            created_at, updated_at, deleted_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
-          ''',
-          <Object?>[
-            series.id,
-            series.userId,
-            series.title.trim(),
-            series.labelId,
-            series.kind.name,
-            series.startMinute,
-            series.durationMin,
-            series.rrule.trim(),
-            DateOnlyConverter.formatDateOnly(series.startsOn),
-            if (series.endsOn == null)
-              null
-            else
-              DateOnlyConverter.formatDateOnly(series.endsOn!),
-            series.remindOffsetMin,
-            series.createdAt.toUtc().toIso8601String(),
-            series.updatedAt.toUtc().toIso8601String(),
-          ],
-        );
-      }
-
-      for (final seriesId in plan.seriesIdsToSoftDelete) {
-        await tx.execute(
-          'UPDATE task_series SET deleted_at = ?, updated_at = ? WHERE id = ?',
-          <Object?>[nowIso, nowIso, seriesId],
-        );
-      }
-
-      for (final task in plan.tasksToUpdate) {
-        await tx.execute(
-          '''
-          UPDATE tasks
-          SET title = ?, label_id = ?, kind = ?, date = ?, start_minute = ?,
-              duration_min = ?, remind_offset_min = ?, series_id = ?,
-              occurrence_date = ?, is_cancelled = ?, updated_at = ?
-          WHERE id = ? AND deleted_at IS NULL
-          ''',
-          <Object?>[
-            task.title.trim(),
-            task.labelId,
-            task.kind.name,
-            DateOnlyConverter.formatDateOnly(task.date),
-            task.startMinute,
-            task.durationMin,
-            task.remindOffsetMin,
-            task.seriesId,
-            if (task.occurrenceDate == null)
-              null
-            else
-              DateOnlyConverter.formatDateOnly(task.occurrenceDate!),
-            if (task.isCancelled) 1 else 0,
-            task.updatedAt.toUtc().toIso8601String(),
-            task.id,
-          ],
-        );
-      }
-
-      for (final task in plan.tasksToInsert) {
-        await tx.execute(
-          '''
-          INSERT INTO tasks (
-            id, user_id, title, label_id, kind, date, start_minute,
-            duration_min, remind_offset_min, series_id, occurrence_date,
-            is_cancelled, created_at, updated_at, deleted_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
-          ''',
-          <Object?>[
-            task.id,
-            task.userId,
-            task.title.trim(),
-            task.labelId,
-            task.kind.name,
-            DateOnlyConverter.formatDateOnly(task.date),
-            task.startMinute,
-            task.durationMin,
-            task.remindOffsetMin,
-            task.seriesId,
-            if (task.occurrenceDate == null)
-              null
-            else
-              DateOnlyConverter.formatDateOnly(task.occurrenceDate!),
-            if (task.isCancelled) 1 else 0,
-            task.createdAt.toUtc().toIso8601String(),
-            task.updatedAt.toUtc().toIso8601String(),
-          ],
-        );
-      }
-
-      for (final taskId in plan.taskIdsToSoftDelete) {
-        await tx.execute(
-          'UPDATE tasks SET deleted_at = ?, updated_at = ? WHERE id = ?',
-          <Object?>[nowIso, nowIso, taskId],
+          <Object?>[nowIso, id, nowIso, fromDumpId],
         );
       }
     });
+
+    return TaskModel(
+      id: id,
+      userId: userId,
+      title: trimmedTitle,
+      labelId: labelId,
+      kind: kind,
+      date: DateOnlyConverter.parseDateOnly(dateStr),
+      startMinute: startMinute,
+      durationMin: durationMin,
+      remindOffsetMin: remindOffsetMin,
+      createdAt: now,
+      updatedAt: now,
+    );
+  }
+
+  /// Creates a repeating `task_series` and, when [fromDumpId] is provided,
+  /// clears and links that dump task in the same local SQLite transaction.
+  Future<TaskSeriesModel> createSeriesAndClearDump({
+    required String userId,
+    required String title,
+    required TaskKind kind,
+    required int durationMin,
+    required String rrule,
+    required DateTime startsOn,
+    String? labelId,
+    int? startMinute,
+    DateTime? endsOn,
+    int? remindOffsetMin,
+    String? fromDumpId,
+  }) async {
+    final db = _requireDb;
+    final id = idGenerator.nextId();
+    final now = clock.nowUtc();
+    final nowIso = now.toIso8601String();
+    final startsOnStr = DateOnlyConverter.formatDateOnly(startsOn);
+    final endsOnStr = endsOn == null
+        ? null
+        : DateOnlyConverter.formatDateOnly(endsOn);
+    final trimmedTitle = title.trim();
+    final trimmedRrule = rrule.trim();
+
+    await db.writeTransaction((tx) async {
+      await tx.execute(
+        '''
+        INSERT INTO task_series (
+          id, user_id, title, label_id, kind, start_minute, duration_min,
+          rrule, starts_on, ends_on, remind_offset_min,
+          created_at, updated_at, deleted_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+        ''',
+        <Object?>[
+          id,
+          userId,
+          trimmedTitle,
+          labelId,
+          kind.name,
+          startMinute,
+          durationMin,
+          trimmedRrule,
+          startsOnStr,
+          endsOnStr,
+          remindOffsetMin,
+          nowIso,
+          nowIso,
+        ],
+      );
+
+      if (fromDumpId != null && fromDumpId.isNotEmpty) {
+        await tx.execute(
+          '''
+          UPDATE dump_tasks
+          SET cleared_at = ?,
+              cleared_task_id = NULL,
+              cleared_series_id = ?,
+              updated_at = ?
+          WHERE id = ? AND deleted_at IS NULL
+          ''',
+          <Object?>[nowIso, id, nowIso, fromDumpId],
+        );
+      }
+    });
+
+    return TaskSeriesModel(
+      id: id,
+      userId: userId,
+      title: trimmedTitle,
+      labelId: labelId,
+      kind: kind,
+      startMinute: startMinute,
+      durationMin: durationMin,
+      rrule: trimmedRrule,
+      startsOn: DateOnlyConverter.parseDateOnly(startsOnStr),
+      endsOn: endsOnStr == null
+          ? null
+          : DateOnlyConverter.parseDateOnly(endsOnStr),
+      remindOffsetMin: remindOffsetMin,
+      createdAt: now,
+      updatedAt: now,
+    );
+  }
+
+  /// Atomically converts an existing one-off task into a repeating series
+  /// (soft-deletes the old `tasks` row and inserts a `task_series` row).
+  Future<TaskSeriesModel> convertOneOffTaskToSeries({
+    required String existingTaskId,
+    required String userId,
+    required String title,
+    required TaskKind kind,
+    required int durationMin,
+    required String rrule,
+    required DateTime startsOn,
+    String? labelId,
+    int? startMinute,
+    DateTime? endsOn,
+    int? remindOffsetMin,
+  }) async {
+    final db = _requireDb;
+    final id = idGenerator.nextId();
+    final now = clock.nowUtc();
+    final nowIso = now.toIso8601String();
+    final startsOnStr = DateOnlyConverter.formatDateOnly(startsOn);
+    final endsOnStr = endsOn == null
+        ? null
+        : DateOnlyConverter.formatDateOnly(endsOn);
+    final trimmedTitle = title.trim();
+    final trimmedRrule = rrule.trim();
+
+    await db.writeTransaction((tx) async {
+      await tx.execute(
+        'UPDATE tasks SET deleted_at = ?, updated_at = ? WHERE id = ?',
+        <Object?>[nowIso, nowIso, existingTaskId],
+      );
+      await tx.execute(
+        '''
+        INSERT INTO task_series (
+          id, user_id, title, label_id, kind, start_minute, duration_min,
+          rrule, starts_on, ends_on, remind_offset_min,
+          created_at, updated_at, deleted_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+        ''',
+        <Object?>[
+          id,
+          userId,
+          trimmedTitle,
+          labelId,
+          kind.name,
+          startMinute,
+          durationMin,
+          trimmedRrule,
+          startsOnStr,
+          endsOnStr,
+          remindOffsetMin,
+          nowIso,
+          nowIso,
+        ],
+      );
+    });
+
+    return TaskSeriesModel(
+      id: id,
+      userId: userId,
+      title: trimmedTitle,
+      labelId: labelId,
+      kind: kind,
+      startMinute: startMinute,
+      durationMin: durationMin,
+      rrule: trimmedRrule,
+      startsOn: DateOnlyConverter.parseDateOnly(startsOnStr),
+      endsOn: endsOnStr == null
+          ? null
+          : DateOnlyConverter.parseDateOnly(endsOnStr),
+      remindOffsetMin: remindOffsetMin,
+      createdAt: now,
+      updatedAt: now,
+    );
+  }
+
+  /// Atomically turns a repeating series (under [scope]) into a single one-off
+  /// task by ending/soft-deleting the series and inserting the replacement row.
+  Future<TaskModel> convertSeriesToOneOffTask({
+    required TaskSeriesModel series,
+    required DateTime occurrenceDate,
+    required SeriesEditScope scope,
+    required List<TaskModel> existingExceptions,
+    required String title,
+    required TaskKind kind,
+    required DateTime date,
+    required int durationMin,
+    String? labelId,
+    int? startMinute,
+    int? remindOffsetMin,
+  }) async {
+    final db = _requireDb;
+    final now = clock.nowUtc();
+    final nowIso = now.toIso8601String();
+    final deletePlan = SeriesEditor.planDelete(
+      series: series,
+      occurrenceDate: occurrenceDate,
+      scope: scope,
+      clock: clock,
+      idGenerator: idGenerator,
+      existingExceptions: existingExceptions,
+    );
+    final newTaskId = idGenerator.nextId();
+    final dateStr = DateOnlyConverter.formatDateOnly(date);
+    final trimmedTitle = title.trim();
+
+    await db.writeTransaction((tx) async {
+      await _applySeriesMutationPlanInTx(tx.execute, deletePlan, nowIso);
+      await tx.execute(
+        '''
+        INSERT INTO tasks (
+          id, user_id, title, label_id, kind, date, start_minute, duration_min,
+          remind_offset_min, series_id, occurrence_date, is_cancelled,
+          created_at, updated_at, deleted_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 0, ?, ?, NULL)
+        ''',
+        <Object?>[
+          newTaskId,
+          series.userId,
+          trimmedTitle,
+          labelId,
+          kind.name,
+          dateStr,
+          startMinute,
+          durationMin,
+          remindOffsetMin,
+          nowIso,
+          nowIso,
+        ],
+      );
+    });
+
+    return TaskModel(
+      id: newTaskId,
+      userId: series.userId,
+      title: trimmedTitle,
+      labelId: labelId,
+      kind: kind,
+      date: DateOnlyConverter.parseDateOnly(dateStr),
+      startMinute: startMinute,
+      durationMin: durationMin,
+      remindOffsetMin: remindOffsetMin,
+      createdAt: now,
+      updatedAt: now,
+    );
+  }
+
+  Future<void> _applySeriesMutationPlanInTx(
+    Future<dynamic> Function(String sql, [List<Object?> parameters]) execute,
+    SeriesMutationPlan plan,
+    String nowIso,
+  ) async {
+    for (final series in plan.seriesToUpdate) {
+      await execute(
+        '''
+        UPDATE task_series
+        SET title = ?, label_id = ?, kind = ?, start_minute = ?,
+            duration_min = ?, rrule = ?, starts_on = ?, ends_on = ?,
+            remind_offset_min = ?, updated_at = ?
+        WHERE id = ? AND deleted_at IS NULL
+        ''',
+        <Object?>[
+          series.title.trim(),
+          series.labelId,
+          series.kind.name,
+          series.startMinute,
+          series.durationMin,
+          series.rrule.trim(),
+          DateOnlyConverter.formatDateOnly(series.startsOn),
+          if (series.endsOn == null)
+            null
+          else
+            DateOnlyConverter.formatDateOnly(series.endsOn!),
+          series.remindOffsetMin,
+          series.updatedAt.toUtc().toIso8601String(),
+          series.id,
+        ],
+      );
+    }
+
+    for (final series in plan.seriesToInsert) {
+      await execute(
+        '''
+        INSERT INTO task_series (
+          id, user_id, title, label_id, kind, start_minute, duration_min,
+          rrule, starts_on, ends_on, remind_offset_min,
+          created_at, updated_at, deleted_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+        ''',
+        <Object?>[
+          series.id,
+          series.userId,
+          series.title.trim(),
+          series.labelId,
+          series.kind.name,
+          series.startMinute,
+          series.durationMin,
+          series.rrule.trim(),
+          DateOnlyConverter.formatDateOnly(series.startsOn),
+          if (series.endsOn == null)
+            null
+          else
+            DateOnlyConverter.formatDateOnly(series.endsOn!),
+          series.remindOffsetMin,
+          series.createdAt.toUtc().toIso8601String(),
+          series.updatedAt.toUtc().toIso8601String(),
+        ],
+      );
+    }
+
+    for (final seriesId in plan.seriesIdsToSoftDelete) {
+      await execute(
+        'UPDATE task_series SET deleted_at = ?, updated_at = ? WHERE id = ?',
+        <Object?>[nowIso, nowIso, seriesId],
+      );
+    }
+
+    for (final task in plan.tasksToUpdate) {
+      await execute(
+        '''
+        UPDATE tasks
+        SET title = ?, label_id = ?, kind = ?, date = ?, start_minute = ?,
+            duration_min = ?, remind_offset_min = ?, series_id = ?,
+            occurrence_date = ?, is_cancelled = ?, updated_at = ?
+        WHERE id = ? AND deleted_at IS NULL
+        ''',
+        <Object?>[
+          task.title.trim(),
+          task.labelId,
+          task.kind.name,
+          DateOnlyConverter.formatDateOnly(task.date),
+          task.startMinute,
+          task.durationMin,
+          task.remindOffsetMin,
+          task.seriesId,
+          if (task.occurrenceDate == null)
+            null
+          else
+            DateOnlyConverter.formatDateOnly(task.occurrenceDate!),
+          if (task.isCancelled) 1 else 0,
+          task.updatedAt.toUtc().toIso8601String(),
+          task.id,
+        ],
+      );
+    }
+
+    for (final task in plan.tasksToInsert) {
+      await execute(
+        '''
+        INSERT INTO tasks (
+          id, user_id, title, label_id, kind, date, start_minute,
+          duration_min, remind_offset_min, series_id, occurrence_date,
+          is_cancelled, created_at, updated_at, deleted_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+        ''',
+        <Object?>[
+          task.id,
+          task.userId,
+          task.title.trim(),
+          task.labelId,
+          task.kind.name,
+          DateOnlyConverter.formatDateOnly(task.date),
+          task.startMinute,
+          task.durationMin,
+          task.remindOffsetMin,
+          task.seriesId,
+          if (task.occurrenceDate == null)
+            null
+          else
+            DateOnlyConverter.formatDateOnly(task.occurrenceDate!),
+          if (task.isCancelled) 1 else 0,
+          task.createdAt.toUtc().toIso8601String(),
+          task.updatedAt.toUtc().toIso8601String(),
+        ],
+      );
+    }
+
+    for (final taskId in plan.taskIdsToSoftDelete) {
+      await execute(
+        'UPDATE tasks SET deleted_at = ?, updated_at = ? WHERE id = ?',
+        <Object?>[nowIso, nowIso, taskId],
+      );
+    }
+  }
+
+  static DateTime? _tryParseIsoDate(String raw) {
+    final parts = raw.split('-');
+    if (parts.length != 3) return null;
+    final y = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    final d = int.tryParse(parts[2]);
+    if (y == null || m == null || d == null) return null;
+    if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+    return DateTime.utc(y, m, d);
   }
 
   Future<void> softDeleteTask(String id) async {
