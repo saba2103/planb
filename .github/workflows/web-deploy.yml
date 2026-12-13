@@ -1,0 +1,206 @@
+name: Web Deploy (Cloudflare Pages)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Deployment environment'
+        required: true
+        default: staging
+        type: choice
+        options:
+          - staging
+          - prod
+
+permissions:
+  contents: read
+  deployments: write
+  pull-requests: write
+
+concurrency:
+  group: web-deploy-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build-and-deploy-web:
+    name: Build Wasm web app and deploy to Cloudflare Pages
+    runs-on: ubuntu-latest
+    environment: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.target == 'prod') && 'production' || 'staging' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine deployment target and release metadata
+        id: meta
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/v* ]] || [[ "${{ inputs.target }}" == "prod" ]]; then
+            TARGET="prod"
+            CF_BRANCH="main"
+          elif [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            TARGET="preview"
+            CF_BRANCH="pr-${{ github.event.number }}"
+          else
+            TARGET="staging"
+            CF_BRANCH="staging"
+          fi
+
+          PUBSPEC_VERSION="$(grep -E '^version:' pubspec.yaml | awk '{print $2}' | tr -d '\r')"
+          APP_VERSION="${PUBSPEC_VERSION%%+*}"
+          APP_BUILD_NUMBER="${PUBSPEC_VERSION##*+}"
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            TAG_VERSION="${GITHUB_REF_NAME#v}"
+            APP_VERSION="$TAG_VERSION"
+          fi
+
+          echo "target=$TARGET" >> "$GITHUB_OUTPUT"
+          echo "cf_branch=$CF_BRANCH" >> "$GITHUB_OUTPUT"
+          echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
+          echo "app_build_number=$APP_BUILD_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "sentry_release=planb@${APP_VERSION}+${APP_BUILD_NUMBER}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Flutter from .fvmrc
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+
+      - name: Cache pub dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: ${{ runner.os }}-pub-${{ hashFiles('pubspec.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-pub-
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Materialize environment config JSON
+        env:
+          TARGET: ${{ steps.meta.outputs.target }}
+          STAGING_ENV_JSON: ${{ secrets.STAGING_ENV_JSON }}
+          PROD_ENV_JSON: ${{ secrets.PROD_ENV_JSON }}
+        run: |
+          if [ "$TARGET" = "prod" ]; then
+            if [ -z "$PROD_ENV_JSON" ]; then
+              echo "Missing PROD_ENV_JSON secret for production web deploy" >&2
+              exit 1
+            fi
+            printf '%s' "$PROD_ENV_JSON" > env/prod.json
+            echo "ENV_FILE=env/prod.json" >> "$GITHUB_ENV"
+          else
+            if [ -n "$STAGING_ENV_JSON" ]; then
+              printf '%s' "$STAGING_ENV_JSON" > env/staging.json
+              echo "ENV_FILE=env/staging.json" >> "$GITHUB_ENV"
+            else
+              echo "STAGING_ENV_JSON not set; falling back to env/staging.example.json for build verification."
+              echo "ENV_FILE=env/staging.example.json" >> "$GITHUB_ENV"
+            fi
+          fi
+
+      - name: Build Flutter Web (Wasm + Release + Source Maps)
+        run: |
+          flutter build web \
+            --wasm \
+            --release \
+            --source-maps \
+            --dart-define-from-file="$ENV_FILE" \
+            --dart-define="APP_VERSION=${{ steps.meta.outputs.app_version }}" \
+            --dart-define="APP_BUILD_NUMBER=${{ steps.meta.outputs.app_build_number }}" \
+            --dart-define="SENTRY_RELEASE=${{ steps.meta.outputs.sentry_release }}"
+
+      - name: Verify Wasm, PowerSync web assets, and COOP/COEP headers
+        run: |
+          test -f build/web/_headers
+          test -f build/web/sqlite3.wasm
+          test -f build/web/powersync_db.worker.js
+          grep -q "Cross-Origin-Opener-Policy: same-origin" build/web/_headers
+          grep -q "Cross-Origin-Embedder-Policy: credentialless" build/web/_headers
+
+      - name: Upload Web source maps to Sentry
+        if: ${{ steps.meta.outputs.target != 'preview' && secrets.SENTRY_AUTH_TOKEN != '' && secrets.SENTRY_ORG != '' && secrets.SENTRY_PROJECT != '' }}
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+          SENTRY_RELEASE: ${{ steps.meta.outputs.sentry_release }}
+        run: |
+          dart run sentry_dart_plugin \
+            --sentry-define=release="$SENTRY_RELEASE" \
+            --sentry-define=dist="${{ steps.meta.outputs.app_build_number }}" \
+            --sentry-define=upload_debug_symbols=false \
+            --sentry-define=upload_source_maps=true \
+            --sentry-define=upload_sources=true
+
+      - name: Strip source maps before public deploy
+        # Source maps are uploaded to Sentry above; do not expose raw .map files publicly.
+        run: find build/web -name '*.map' -delete
+
+      - name: Deploy to Cloudflare Pages
+        id: deploy
+        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: >-
+            pages deploy build/web
+            --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT || 'planb-web' }}
+            --branch=${{ steps.meta.outputs.cf_branch }}
+            --commit-dirty=true
+
+      - name: Extract Cloudflare Pages deployment URL
+        id: url
+        if: ${{ steps.deploy.outcome == 'success' && secrets.CLOUDFLARE_API_TOKEN != '' }}
+        env:
+          DEPLOY_OUT: ${{ steps.deploy.outputs.command-output }}
+        run: |
+          DEPLOY_URL="$(printf '%s\n' "$DEPLOY_OUT" | grep -Eo 'https://[a-zA-Z0-9.-]+\.pages\.dev' | tail -n 1 || true)"
+          echo "preview_url=$DEPLOY_URL" >> "$GITHUB_OUTPUT"
+          echo "Deployed (${{ steps.meta.outputs.target }}): ${DEPLOY_URL:-<check Cloudflare Pages dashboard>}"
+
+      - name: Comment preview URL on Pull Request
+        if: ${{ github.event_name == 'pull_request' && steps.url.outputs.preview_url != '' }}
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const url = '${{ steps.url.outputs.preview_url }}';
+            const marker = '<!-- planb-web-preview -->';
+            const body = [
+              marker,
+              '### PlanB Web Preview (Wasm)',
+              '',
+              `- Preview URL: ${url}`,
+              `- Branch: \`${context.payload.pull_request.head.ref}\``,
+              `- Commit: \`${context.payload.pull_request.head.sha.slice(0, 7)}\``,
+            ].join('\n');
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }

@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>planb</string>
+	<string>PlanB</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -37,8 +37,12 @@
 			</array>
 		</dict>
 	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>com.posthog.posthog.AUTO_INIT</key>
+	<false/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>PlanB uses your microphone so you can speak tasks into your Task Dump. Only the resulting text is saved; no audio is stored.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
