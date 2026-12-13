@@ -472,6 +472,12 @@ class TaskFormController extends _$TaskFormController {
           hasLabel: state.labelId != null,
           fromDump: state.fromDumpId != null,
         );
+        if (state.fromDumpId != null && state.fromDumpId!.isNotEmpty) {
+          analytics.trackDumpConverted(
+            isRepeating: state.repeat.isRepeating,
+            kind: state.kind,
+          );
+        }
       }
 
       if (ref.mounted) {
