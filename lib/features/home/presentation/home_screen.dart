@@ -1,0 +1,574 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:planb/core/theme/label_colour.dart';
+import 'package:planb/core/theme/planb_theme.dart';
+import 'package:planb/core/theme/tokens.dart';
+import 'package:planb/core/time/clock_provider.dart';
+import 'package:planb/core/time/date_math.dart';
+import 'package:planb/core/time/day_task.dart';
+import 'package:planb/core/time/duration_formatting.dart';
+import 'package:planb/core/time/free_slots.dart';
+import 'package:planb/core/widgets/widgets.dart';
+import 'package:planb/features/auth/presentation/auth_providers.dart';
+import 'package:planb/features/home/domain/home_day_snapshot.dart';
+import 'package:planb/features/home/domain/home_donut_selection.dart';
+import 'package:planb/features/home/presentation/home_donut_chart.dart';
+import 'package:planb/features/home/presentation/home_duration_strip.dart';
+import 'package:planb/features/home/presentation/home_greetings_bar.dart';
+import 'package:planb/features/home/presentation/home_mini_timeline.dart';
+import 'package:planb/features/home/presentation/home_over_budget_banner.dart';
+import 'package:planb/features/home/presentation/home_providers.dart';
+import 'package:planb/features/tasks/domain/task_kind.dart';
+
+/// Home tab (`/home`): PlanB's daily 24-hour time console.
+///
+/// Driven entirely by reactive local PowerSync streams and P04 pure-Dart time
+/// calculations.
+class HomeScreen extends ConsumerWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(currentProfileProvider).asData?.value;
+    final authUser = ref.watch(authUserStreamProvider).asData?.value;
+    final displayName = _resolveDisplayName(
+      profile?.displayName,
+      authUser?.displayName,
+    );
+    final initials = _resolveInitials(displayName, authUser?.email);
+
+    final clock = ref.watch(clockProvider);
+    final policy = ref.watch(homeDayPolicyProvider);
+    final tickEnabled = ref.watch(homeLiveTickerEnabledProvider);
+    final nowMinute = ref.watch(homeClockProvider.select((s) => s.minuteOfDay));
+    final snapshotAsync = ref.watch(homeDaySnapshotProvider);
+    final selection = ref.watch(homeDonutSelectionControllerProvider);
+
+    return Column(
+      children: [
+        PlanBTitleBar.brand(
+          avatarInitials: initials,
+          onCtaPressed: () => unawaited(context.push('/task/new')),
+          onAvatarTap: () {
+            if (kDebugMode) {
+              unawaited(context.push('/dev/sync'));
+            }
+          },
+        ),
+        Expanded(
+          child: ListView(
+            key: const PageStorageKey<String>('home_tab_scroll'),
+            padding: const EdgeInsets.symmetric(
+              horizontal: PlanBPrimitives.spacing5,
+              vertical: PlanBPrimitives.spacing4,
+            ),
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      HomeGreetingsBar(
+                        displayName: displayName,
+                        clock: clock,
+                        policy: policy,
+                        tickEnabled: tickEnabled,
+                        onMidnightCrossed: () {
+                          ref.read(homeClockProvider.notifier).syncWithClock();
+                        },
+                      ),
+                      const SizedBox(height: PlanBPrimitives.spacing6),
+                      snapshotAsync.when(
+                        data: (snapshot) => _HomeBody(
+                          snapshot: snapshot,
+                          nowMinuteOfDay: nowMinute,
+                          selection: selection,
+                          onCenterTap: () => ref
+                              .read(
+                                homeDonutSelectionControllerProvider.notifier,
+                              )
+                              .onCenterTap(),
+                          onTaskArcTap: (task) => ref
+                              .read(
+                                homeDonutSelectionControllerProvider.notifier,
+                              )
+                              .onTaskArcTap(task),
+                          onFreeArcTap: (slot) => ref
+                              .read(
+                                homeDonutSelectionControllerProvider.notifier,
+                              )
+                              .onFreeArcTap(slot),
+                          onDumpCountTap: () => context.go('/dump'),
+                          onOpenTaskDetail: (task) =>
+                              _openTaskDetail(context, task),
+                          onOpenCreateForSlot: (slot) =>
+                              _openCreateForSlot(context, snapshot.date, slot),
+                        ),
+                        loading: () => const _HomeLoadingSection(),
+                        error: (error, _) => _HomeErrorSection(
+                          onRetry: () => ref.invalidate(homeDayTasksProvider),
+                        ),
+                      ),
+                      const PlanBFooter(tagline: PlanBFooter.homeTagline),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  static String _resolveDisplayName(String? profileName, String? authName) {
+    final p = profileName?.trim();
+    if (p != null && p.isNotEmpty) return p;
+    final a = authName?.trim();
+    if (a != null && a.isNotEmpty) return a;
+    return '';
+  }
+
+  static String _resolveInitials(String displayName, String? email) {
+    if (displayName.isNotEmpty) {
+      return displayName[0].toUpperCase();
+    }
+    final e = email?.trim();
+    if (e != null && e.isNotEmpty) {
+      return e[0].toUpperCase();
+    }
+    return 'S';
+  }
+
+  static void _openCreateForSlot(
+    BuildContext context,
+    DateTime date,
+    FreeSlot slot,
+  ) {
+    final uri = Uri(
+      path: '/task/new',
+      queryParameters: <String, String>{
+        'date': formatIsoDate(date),
+        'start': '${slot.startMinute}',
+        'duration': '${slot.durationMin}',
+      },
+    );
+    unawaited(context.push(uri.toString()));
+  }
+
+  static void _openTaskDetail(BuildContext context, DayTask task) {
+    final uri = Uri(
+      path: '/task/${Uri.encodeComponent(task.id)}',
+      queryParameters: <String, String>{'date': formatIsoDate(task.date)},
+    );
+    unawaited(context.push(uri.toString()));
+  }
+}
+
+class _HomeBody extends StatelessWidget {
+  const _HomeBody({
+    required this.snapshot,
+    required this.nowMinuteOfDay,
+    required this.selection,
+    required this.onCenterTap,
+    required this.onTaskArcTap,
+    required this.onFreeArcTap,
+    required this.onDumpCountTap,
+    required this.onOpenTaskDetail,
+    required this.onOpenCreateForSlot,
+  });
+
+  final HomeDaySnapshot snapshot;
+  final int nowMinuteOfDay;
+  final HomeDonutSelection selection;
+  final VoidCallback onCenterTap;
+  final ValueChanged<DayTask> onTaskArcTap;
+  final ValueChanged<FreeSlot> onFreeArcTap;
+  final VoidCallback onDumpCountTap;
+  final ValueChanged<DayTask> onOpenTaskDetail;
+  final ValueChanged<FreeSlot> onOpenCreateForSlot;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        HomeDurationStrip(budget: snapshot.budget),
+        const SizedBox(height: PlanBPrimitives.spacing3),
+        HomeMiniTimeline(
+          segments: snapshot.timelineSegments,
+          nowMinuteOfDay: nowMinuteOfDay,
+        ),
+        if (snapshot.isOverBudget) ...[
+          const SizedBox(height: PlanBPrimitives.spacing5),
+          HomeOverBudgetBanner(snapshot: snapshot, onTaskTap: onOpenTaskDetail),
+        ],
+        const SizedBox(height: PlanBPrimitives.spacing6),
+        HomeDonutChart(
+          snapshot: snapshot,
+          selection: selection,
+          nowMinuteOfDay: nowMinuteOfDay,
+          onCenterTap: onCenterTap,
+          onTaskArcTap: onTaskArcTap,
+          onFreeArcTap: onFreeArcTap,
+          onDumpCountTap: onDumpCountTap,
+        ),
+        const SizedBox(height: PlanBPrimitives.spacing6),
+        _TodayScheduleList(
+          snapshot: snapshot,
+          onOpenTaskDetail: onOpenTaskDetail,
+          onOpenCreateForSlot: onOpenCreateForSlot,
+        ),
+        if (snapshot.hasUntimedTasks) ...[
+          const SizedBox(height: PlanBPrimitives.spacing5),
+          _AnytimeTodaySection(
+            snapshot: snapshot,
+            onOpenTaskDetail: onOpenTaskDetail,
+          ),
+        ],
+        if (snapshot.hasCountsTomorrow) ...[
+          const SizedBox(height: PlanBPrimitives.spacing5),
+          _CountsTomorrowSection(
+            snapshot: snapshot,
+            onOpenTaskDetail: onOpenTaskDetail,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _TodayScheduleList extends StatelessWidget {
+  const _TodayScheduleList({
+    required this.snapshot,
+    required this.onOpenTaskDetail,
+    required this.onOpenCreateForSlot,
+  });
+
+  final HomeDaySnapshot snapshot;
+  final ValueChanged<DayTask> onOpenTaskDetail;
+  final ValueChanged<FreeSlot> onOpenCreateForSlot;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      key: const Key('home_schedule_list'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < snapshot.timelineEntries.length; i++) ...[
+          if (i > 0) const SizedBox(height: PlanBPrimitives.spacing1),
+          switch (snapshot.timelineEntries[i]) {
+            HomeTaskListEntry(:final task) => PlanBTaskListItem(
+              key: ValueKey<String>('home_task_${task.id}'),
+              title: task.title,
+              kind: task.kind,
+              labelColour: LabelColour.fromKey(task.label?.colourKey),
+              durationLabel: formatDurationUpper(task.durationMin),
+              timeRangeLabel: formatTaskTimeRange(task),
+              onTap: () => onOpenTaskDetail(task),
+            ),
+            HomeFreeSlotListEntry(:final slot) => PlanBTaskListItem(
+              key: ValueKey<String>(
+                'home_slot_${slot.startMinute}_${slot.endMinute}',
+              ),
+              title: 'Add New Task',
+              kind: TaskKind.flexible,
+              durationLabel: formatDurationUpper(slot.durationMin),
+              timeRangeLabel: formatTimeRange(slot.startMinute, slot.endMinute),
+              isFreeSlot: true,
+              isHighlightedFreeSlot: snapshot.isEmpty,
+              onTap: () => onOpenCreateForSlot(slot),
+            ),
+          },
+        ],
+      ],
+    );
+  }
+}
+
+class _AnytimeTodaySection extends StatelessWidget {
+  const _AnytimeTodaySection({
+    required this.snapshot,
+    required this.onOpenTaskDetail,
+  });
+
+  final HomeDaySnapshot snapshot;
+  final ValueChanged<DayTask> onOpenTaskDetail;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.planBColors;
+    final unplacedText =
+        '${formatDurationLower(snapshot.budget.untimedMin)} unplaced';
+
+    return Column(
+      key: const Key('home_anytime_section'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: PlanBPrimitives.spacing2,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'ANYTIME TODAY',
+                  style: PlanBTypography.captionsSmBold.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ),
+              Text(
+                unplacedText,
+                style: PlanBTypography.captionsSmBold.copyWith(
+                  color: colors.textBrand,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: PlanBPrimitives.spacing2),
+        for (var i = 0; i < snapshot.untimedTasks.length; i++) ...[
+          if (i > 0) const SizedBox(height: PlanBPrimitives.spacing2),
+          PlanBTaskListItem(
+            key: ValueKey<String>(
+              'home_untimed_${snapshot.untimedTasks[i].id}',
+            ),
+            title: snapshot.untimedTasks[i].title,
+            kind: snapshot.untimedTasks[i].kind,
+            labelColour: LabelColour.fromKey(
+              snapshot.untimedTasks[i].label?.colourKey,
+            ),
+            durationLabel: formatDurationUpper(
+              snapshot.untimedTasks[i].durationMin,
+            ),
+            timeRangeLabel: 'No time set',
+            isSubtleCard: true,
+            isTimeRangeMuted: true,
+            onTap: () => onOpenTaskDetail(snapshot.untimedTasks[i]),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _CountsTomorrowSection extends StatelessWidget {
+  const _CountsTomorrowSection({
+    required this.snapshot,
+    required this.onOpenTaskDetail,
+  });
+
+  final HomeDaySnapshot snapshot;
+  final ValueChanged<DayTask> onOpenTaskDetail;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.planBColors;
+    final tomorrowWeekday = homeWeekdayName(addDays(snapshot.date, 1));
+
+    return Column(
+      key: const Key('home_counts_tomorrow_section'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: PlanBPrimitives.spacing2,
+          ),
+          child: Text(
+            'TONIGHT · COUNTS TOMORROW',
+            style: PlanBTypography.captionsSmBold.copyWith(
+              color: colors.textSecondary,
+            ),
+          ),
+        ),
+        const SizedBox(height: PlanBPrimitives.spacing2),
+        for (var i = 0; i < snapshot.countsTomorrow.length; i++) ...[
+          if (i > 0) const SizedBox(height: PlanBPrimitives.spacing2),
+          _DashedBorderContainer(
+            color: colors.borderDisabled,
+            radius: PlanBMetrics.taskListBorderRadius,
+            child: Opacity(
+              opacity: 0.45,
+              child: PlanBTaskListItem(
+                key: ValueKey<String>(
+                  'home_tomorrow_${snapshot.countsTomorrow[i].id}',
+                ),
+                title: snapshot.countsTomorrow[i].title,
+                kind: snapshot.countsTomorrow[i].kind,
+                labelColour: LabelColour.fromKey(
+                  snapshot.countsTomorrow[i].label?.colourKey,
+                ),
+                durationLabel: formatDurationUpper(
+                  snapshot.countsTomorrow[i].durationMin,
+                ),
+                timeRangeLabel: formatTaskTimeRange(snapshot.countsTomorrow[i]),
+                isTimeRangeMuted: true,
+                onTap: () => onOpenTaskDetail(snapshot.countsTomorrow[i]),
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: PlanBPrimitives.spacing2),
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: PlanBPrimitives.spacing2,
+          ),
+          child: Text(
+            "Crosses midnight, so it comes out of $tomorrowWeekday's 24h.",
+            style: PlanBTypography.captionsSmMedium.copyWith(
+              color: colors.textSecondary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DashedBorderContainer extends StatelessWidget {
+  const _DashedBorderContainer({
+    required this.color,
+    required this.radius,
+    required this.child,
+  });
+
+  final Color color;
+  final double radius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      foregroundPainter: _DashedRRectPainter(color: color, radius: radius),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _DashedRRectPainter extends CustomPainter {
+  const _DashedRRectPainter({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(
+      rect.deflate(PlanBPrimitives.border1),
+      Radius.circular(radius),
+    );
+    final path = Path()..addRRect(rrect);
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = PlanBPrimitives.border2;
+
+    const dashLength = PlanBPrimitives.spacing1;
+    const gapLength = PlanBPrimitives.spacing1;
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        final end = (distance + dashLength).clamp(0.0, metric.length);
+        canvas.drawPath(metric.extractPath(distance, end), paint);
+        distance += dashLength + gapLength;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedRRectPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.radius != radius;
+}
+
+class _HomeLoadingSection extends StatelessWidget {
+  const _HomeLoadingSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.planBColors;
+    return Padding(
+      key: const Key('home_loading_state'),
+      padding: const EdgeInsets.symmetric(vertical: PlanBPrimitives.spacing12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: PlanBPrimitives.size10,
+            height: PlanBPrimitives.size10,
+            child: CircularProgressIndicator(
+              strokeWidth: PlanBPrimitives.border4,
+              color: colors.surfaceBrand,
+            ),
+          ),
+          const SizedBox(height: PlanBPrimitives.spacing3),
+          Text(
+            'Loading your day...',
+            style: PlanBTypography.bodyRegular.copyWith(
+              color: colors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HomeErrorSection extends StatelessWidget {
+  const _HomeErrorSection({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.planBColors;
+    return Container(
+      key: const Key('home_error_state'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(PlanBPrimitives.spacing5),
+      decoration: BoxDecoration(
+        color: colors.colorsErrorLight,
+        borderRadius: BorderRadius.circular(PlanBPrimitives.border9),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.error_outline_rounded,
+            size: PlanBPrimitives.size12,
+            color: colors.colorsError,
+          ),
+          const SizedBox(height: PlanBPrimitives.spacing2),
+          Text(
+            "Couldn't load today's schedule",
+            style: PlanBTypography.displayBold.copyWith(
+              color: colors.textDefault,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: PlanBPrimitives.spacing1),
+          Text(
+            'Your local data is safe. Try refreshing.',
+            style: PlanBTypography.bodyRegular.copyWith(
+              color: colors.textSecondary,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: PlanBPrimitives.spacing4),
+          PlanBButton(label: 'Try again', compact: true, onPressed: onRetry),
+        ],
+      ),
+    );
+  }
+}

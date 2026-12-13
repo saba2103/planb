@@ -18,6 +18,9 @@ class PlanBTaskListItem extends StatelessWidget {
     this.timeRangeLabel,
     this.onTap,
     this.isFreeSlot = false,
+    this.isHighlightedFreeSlot = false,
+    this.isSubtleCard = false,
+    this.isTimeRangeMuted = false,
   });
 
   final String title;
@@ -27,6 +30,9 @@ class PlanBTaskListItem extends StatelessWidget {
   final String? timeRangeLabel;
   final VoidCallback? onTap;
   final bool isFreeSlot;
+  final bool isHighlightedFreeSlot;
+  final bool isSubtleCard;
+  final bool isTimeRangeMuted;
 
   @override
   Widget build(BuildContext context) {
@@ -36,12 +42,32 @@ class PlanBTaskListItem extends StatelessWidget {
         labelColour?.resolve(theme.brightness) ??
         LabelColour.noLabel(theme.brightness);
 
-    final surfaceColor = isFreeSlot
+    final highlightedFree = isFreeSlot && isHighlightedFreeSlot;
+    final surfaceColor = highlightedFree
+        ? colors.surfaceBrand
+        : isFreeSlot
         ? colors.surfaceTertiaryLight
+        : isSubtleCard
+        ? colors.surfaceTertiaryLight2
         : colors.surfaceDefault;
-    final pillColor = isFreeSlot
+    final pillColor = highlightedFree
+        ? colors.textOnBrand
+        : isFreeSlot
         ? colors.surfaceDefault
+        : isSubtleCard
+        ? colors.surfaceTertiaryLight
         : colors.surfaceTertiaryLight2;
+    final primaryTextColor = highlightedFree
+        ? colors.textOnBrand
+        : colors.textDefault;
+    final pillTextColor = highlightedFree
+        ? PlanBPrimitives.primaryNeutral1000
+        : colors.textDefault;
+    final timeRangeColor = highlightedFree
+        ? colors.textOnBrand
+        : isTimeRangeMuted
+        ? colors.textSecondary
+        : colors.textDefault;
 
     final metadata = Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -60,21 +86,24 @@ class PlanBTaskListItem extends StatelessWidget {
           child: Text(
             durationLabel,
             style: PlanBTypography.captionsSmMedium.copyWith(
-              color: colors.textDefault,
+              color: pillTextColor,
             ),
           ),
         ),
         if (timeRangeLabel != null && timeRangeLabel!.isNotEmpty) ...[
-          Text(
-            '·',
-            style: PlanBTypography.captionsSmMedium.copyWith(
-              color: colors.textSecondary,
+          if (!isTimeRangeMuted)
+            Text(
+              '·',
+              style: PlanBTypography.captionsSmMedium.copyWith(
+                color: highlightedFree
+                    ? colors.textOnBrand
+                    : colors.textSecondary,
+              ),
             ),
-          ),
           Text(
             timeRangeLabel!,
             style: PlanBTypography.captionsSmMedium.copyWith(
-              color: colors.textDefault,
+              color: timeRangeColor,
             ),
           ),
         ],
@@ -88,7 +117,7 @@ class PlanBTaskListItem extends StatelessWidget {
           Icon(
             Icons.add_box_outlined,
             size: PlanBPrimitives.size7,
-            color: colors.iconDefault,
+            color: highlightedFree ? colors.iconOnBrand : colors.iconDefault,
           )
         else
           Container(
@@ -103,9 +132,11 @@ class PlanBTaskListItem extends StatelessWidget {
         Flexible(
           child: Text(
             title,
-            style: PlanBTypography.displayBold.copyWith(
-              color: colors.textDefault,
-            ),
+            style:
+                (isFreeSlot
+                        ? PlanBTypography.bodySemiBold
+                        : PlanBTypography.displayBold)
+                    .copyWith(color: primaryTextColor),
             overflow: TextOverflow.ellipsis,
             maxLines: 2,
           ),

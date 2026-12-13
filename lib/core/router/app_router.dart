@@ -9,9 +9,11 @@ import 'package:planb/features/auth/presentation/auth_providers.dart';
 import 'package:planb/features/auth/presentation/auth_screen.dart';
 import 'package:planb/features/calendar/presentation/calendar_placeholder_screen.dart';
 import 'package:planb/features/charts/presentation/charts_placeholder_screen.dart';
-import 'package:planb/features/home/presentation/home_placeholder_screen.dart';
+import 'package:planb/features/home/presentation/home_screen.dart';
 import 'package:planb/features/onboarding/presentation/onboarding_placeholder_screen.dart';
 import 'package:planb/features/task_dump/presentation/task_dump_placeholder_screen.dart';
+import 'package:planb/features/tasks/presentation/create_task_placeholder_screen.dart';
+import 'package:planb/features/tasks/presentation/task_detail_placeholder_screen.dart';
 import 'package:planb/features/todo/presentation/todo_placeholder_screen.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -65,7 +67,7 @@ GoRouter createAppRouter({
               GoRoute(
                 path: '/home',
                 name: 'home',
-                builder: (context, state) => const HomePlaceholderScreen(),
+                builder: (context, state) => const HomeScreen(),
               ),
             ],
           ),
@@ -110,6 +112,34 @@ GoRouter createAppRouter({
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: '/task/new',
+        name: 'task-new',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) {
+          final q = state.uri.queryParameters;
+          return CreateTaskPlaceholderScreen(
+            date: q['date'],
+            startMinute: int.tryParse(q['start'] ?? ''),
+            durationMin: int.tryParse(q['duration'] ?? ''),
+            title: q['title'],
+            fromDumpId: q['fromDump'],
+          );
+        },
+      ),
+      GoRoute(
+        path: '/task/:id',
+        name: 'task-detail',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) {
+          final taskId = state.pathParameters['id'] ?? '';
+          final date = state.uri.queryParameters['date'];
+          return TaskDetailPlaceholderScreen(
+            taskId: taskId,
+            occurrenceDate: date,
+          );
+        },
       ),
       if (enableDevGallery)
         GoRoute(

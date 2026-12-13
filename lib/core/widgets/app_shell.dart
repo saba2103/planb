@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planb/core/theme/tokens.dart';
@@ -33,7 +35,7 @@ class PlanBAppShell extends StatelessWidget {
             PlanBSideNav(
               currentIndex: navigationShell.currentIndex,
               onSelect: _onSelectTab,
-              onNewTask: () {},
+              onNewTask: () => unawaited(context.push('/task/new')),
               onProfileTap: () {},
             ),
             Expanded(child: navigationShell),
@@ -49,7 +51,7 @@ class PlanBAppShell extends StatelessWidget {
             PlanBNavRail(
               currentIndex: navigationShell.currentIndex,
               onSelect: _onSelectTab,
-              onNewTask: () {},
+              onNewTask: () => unawaited(context.push('/task/new')),
               onAvatarTap: () {},
             ),
             Expanded(child: navigationShell),

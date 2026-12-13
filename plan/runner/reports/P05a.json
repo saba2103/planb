@@ -1,0 +1,36 @@
+{
+  "summary": "Replaced the P01 HomePlaceholderScreen with the production Home tab ('Your Daily Time Console') matching the approved Figma Main design (excluding deferred R1 revamp frames per D03), backed by reactive PowerSync SQLite streams and P04 pure-Dart domain calculations. Built pure-Dart HomeDaySnapshot and HomeDonutSelection models guaranteeing that duration strip totals, mini 24-hour timeline segments, TODAY donut arcs/centre readouts, Today's task/free-slot list, Anytime today untimed tasks, Tonight counts-tomorrow midnight-crossing spillover, and the Over-24h warning banner always agree with P04 DayBudget and FreeSlots. Built HomeCountdownClock as an isolated Ticker-driven widget inside a tightly-constrained RepaintBoundary (both a repaint and relayout boundary) that pauses on background lifecycle events, computes directly from the injected Clock via hoursLeftToday, triggers live midnight day rollover, and never repaints sibling widgets like the donut or timeline. Built HomeGreetingsBar, HomeDurationStrip, HomeMiniTimeline, HomeOverBudgetBanner, HomeDonutChart (with centre cycling Planned -> Available -> Fixed -> Flexible -> Planned, task arc label-total inspection, free arc inspection, real-clock now needle + time chip, unplaced untimed indicator, and active Task Dump count), and HomeScreen with placeholder /task/new (pre-filled query params) and /task/:id routes for P05b/P06. Verified with 201 passing tests (including a real in-memory PowerSync SQLite seed-data agreement + live update test, RepaintBoundary isolation + <8ms/frame ticking test, 200% text-scale overflow checks, and 8 new P05a Light/Dark goldens plus 6 updated P01 Home goldens), zero analyzer warnings, Android debug APK build, live iOS Simulator launch (iPhone 18 Pro), and Chrome Wasm build + run.",
+  "deviations": [
+    "Replaced Figma's stale layer labels ('Negotiable' and '6 Logs Available') with decided PlanB terminology ('Flexible' and '<N> in Task Dump') per docs/decisions.md.",
+    "Fixed Figma's empty-state time range typo ('12 AM - 12 PM') to '12 AM – 12 AM' (24H) per P05a prompt and P04 FreeSlots.",
+    "Positioned the TODAY donut's 'now' needle and floating time chip using exact 24-hour clockwise clock maths from midnight at 12 o'clock (with dynamic radial clearance so the pill never overlaps the ring or clips) rather than Figma's decorative mockup placement.",
+    "Used PlanB's P01 dark-mode contrast tokens (dark surfaceTertiaryLight2 #333333 pills, bright now marker using textDefault) instead of Figma's raw dark-mode Home frame where task-type circles and duration pills rendered with white #F7F7F7 fills and illegible white text.",
+    "Enforced >= 44 px minimum tap targets on Over-24h Flexible task suggestion chips and task/free-slot list rows, and stacked GreetingsBar and DurationStrip legend cleanly at high text scales (>= 1.35x-1.5x) so 200% text scaling renders with zero overflow.",
+    "On Tablet (834w) and Desktop (1440w), Home currently renders the centered mobile console (max-width 640 px) inside PlanBAppShell's NavRail/SideNav rather than the multi-column responsive dashboard (deferred to P10a Responsive).",
+    "Android verified via `flutter build apk --debug` only because no Android AVD/emulator is installed on the host; live runs completed on iOS Simulator (iPhone 18 Pro) and Chrome (--wasm). Real device profile-mode DevTools timeline verification awaits a physical device (automated 30-frame ticking test verified RepaintBoundary isolation and < 8 ms/frame build times)."
+  ],
+  "product_questions": [
+    {
+      "question": "When tapping an unlabeled task arc (no label_id) on the Home donut, should the centre display that individual task's title and duration (current simplest default) or group all unlabeled tasks under a 'No label' total?",
+      "blocking": false
+    }
+  ],
+  "review_items": [
+    "Inspect the 8 new P05a Home goldens in test/goldens/p05a/ (empty, normal, untimed with Tonight/Counts Tomorrow, and over24h in Light and Dark mode) against Figma.",
+    "Verify the interactive TODAY donut on a running build: tap the centre to cycle Planned -> Available -> Fixed -> Flexible, tap a task arc to inspect its label total and clock range, and tap a hatched free arc to inspect its length and range.",
+    "Verify the ticking decimal countdown in DevTools with Repaint Rainbow enabled on a physical iOS/Android device in profile mode to confirm only the countdown box flashes and frame build times stay under 8 ms.",
+    "Tap any 'Add New Task' free-slot row and any task row to confirm pre-filled /task/new and /task/:id placeholder navigation ahead of P05b and P06."
+  ],
+  "platforms_run": [
+    "ios",
+    "web"
+  ],
+  "left_for_later": [
+    "Full Create/Edit Task sheet replacing CreateTaskPlaceholderScreen at /task/new (P05b).",
+    "Full Task Detail sheet replacing TaskDetailPlaceholderScreen at /task/:id (P06).",
+    "Profile/Settings screen wired to the TitleBar avatar (P09b).",
+    "Tablet/Desktop multi-column Home dashboard layout (P10a).",
+    "R1 Home science-backed revamp frames (D03, deferred until after the end-to-end build).",
+    "Install an Android AVD to run live Android emulator checks alongside debug APK builds, and capture a physical-device profile-mode DevTools trace."
+  ]
+}
