@@ -1,0 +1,43 @@
+{
+  "summary": "Built Profile & Settings (/settings and sub-routes /settings/labels, /settings/routine, /settings/appearance, /settings/delete-account) in the approved Main design (deferred D09 R7 Science settings excluded) and wired every TitleBar avatar and responsive rail/side-nav profile control across all five tabs to /settings. Implemented editable profile display name with email and sign-in provider display, full Labels CRUD (create, rename, recolour with instant Home/Calendar/Charts updates and sync queueing, confirmed delete clearing label_id so tasks keep existing in grey), Daily Routine listing active repeating Fixed series with weekday totals and tap-to-edit in 'All tasks' scope, instant Light/Dark/System Appearance persisted to profiles.theme with cross-device sync, the Notifications section wired to P08b providers (permission status + fix button, Task reminders toggle, Fixed default reminder picker, Morning plan & Evening todo nudge toggles with time pickers, and web limitation note), Sign Out confirmation sheet clearing notifications and PowerSync SQLite, two-step Delete Account backed by supabase/functions/delete-account + delete_my_account RPC and pgTAP cascade tests (109/109 passing), removed the temporary /dev/sync sign-out button, and added app version plus Terms/Privacy placeholders. All 462 Flutter tests (including 35 new P09b unit, SQLite repo, widget, 200%-scale, and 14 Light/Dark golden tests) and flutter analyze pass with zero issues.",
+  "deviations": [
+    "Kept the Light preview card genuinely light (#FFFFFF) on Dark Appearance instead of Figma's raw dark-mode variable swap on 2183:75576.",
+    "Rendered Routine rows with a tap-to-edit chevron opening Create/Edit Task in 'All tasks' scope per P09b rather than Figma's per-row toggle since task_series has no is_paused column yet.",
+    "Shown Figma's 'Week starts on (Monday)' and 'Tasks crossing midnight (Next day)' Planning rows as read-only informational rows explaining PlanB's current rules without adding unapproved schema columns.",
+    "Added a final confirmation dialog after typing DELETE on Delete Account so account deletion is unmistakably two-step and preserves local data if the backend call fails offline.",
+    "Verified Android via debug APK build (no Android AVD installed on host) and verified Delete Account cascade against local Supabase Docker Postgres 17 rather than hosted staging (per unattended build rules)."
+  ],
+  "product_questions": [
+    {
+      "question": "Confirm final hosted Terms of Service and Privacy Policy URLs for the Settings -> About links.",
+      "blocking": false
+    },
+    {
+      "question": "Confirm whether Routine rows in Settings -> Daily Routine should stay tap-to-edit in 'All tasks' scope (current default) or gain a persisted pause toggle (requiring a task_series.is_paused migration).",
+      "blocking": false
+    },
+    {
+      "question": "Confirm whether 'Week starts on' (Monday vs Sunday) should become a persisted user preference on public.profiles in a future migration.",
+      "blocking": false
+    }
+  ],
+  "review_items": [
+    "Tap the avatar from Home, Calendar, Charts, Todo, and Task Dump to open Profile & Settings and verify profile name edit, email, and sign-in provider.",
+    "In Settings -> Labels, create, rename, recolour, and delete a label and verify Home, Calendar, and Charts update immediately (and deleted-label tasks remain grey).",
+    "In Settings -> Daily Routine, tap a repeating Fixed item to confirm Create/Edit Task opens in 'All tasks' scope.",
+    "Test Light / Dark / System in both Settings' inline Theme control and Settings -> Appearance previews, and check the Notifications section (toggles, time pickers, permission status, and web note in Chrome).",
+    "Test Sign Out -> sign in as another user to confirm zero leftover data or notifications, and test Delete Account in staging once supabase/functions/delete-account is deployed."
+  ],
+  "platforms_run": [
+    "android",
+    "ios",
+    "web"
+  ],
+  "left_for_later": [
+    "Deploy supabase/functions/delete-account and apply migration 20261213000003_delete_account_rpc.sql to staging, then verify live staging account deletion end-to-end.",
+    "Run supabase/functions/delete-account/index_test.ts with Deno in CI (deno binary not installed on host).",
+    "Verify two-device PowerSync Cloud sync of recoloured labels and theme changes once staging keys are provisioned.",
+    "Run live Android emulator smoke test once an Android AVD is installed.",
+    "Evaluate deferred D09 Revamp R7 Science settings after the end-to-end build."
+  ]
+}
