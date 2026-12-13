@@ -219,9 +219,9 @@ class CalendarDayAgendaCard extends StatelessWidget {
     final taskCountLabel = tasks.length == 1
         ? '1 task'
         : '${tasks.length} tasks';
-    final nextWeekday = formatShortDateLabel(
-      addDays(snapshot.date, 1),
-    ).split(',').first;
+    final nextWeekday = formatShortDateLabel(addDays(snapshot.date, 1))
+        .split(',')
+        .first;
 
     return PlanBResponsiveCard(
       key: const Key('calendar_day_agenda_card'),
@@ -705,11 +705,7 @@ class _WeekDayColumnTrack extends StatelessWidget {
                   ),
                 ),
               for (final block in blocks)
-                _buildBlock(
-                  theme: theme,
-                  block: block,
-                  trackWidth: trackWidth,
-                ),
+                _buildBlock(theme: theme, block: block, trackWidth: trackWidth),
               if (isToday)
                 Positioned(
                   top: (nowMinuteOfDay / minutesPerHour) * hourHeight - 3,
@@ -762,8 +758,8 @@ class _WeekDayColumnTrack extends StatelessWidget {
         !block.isCountsTomorrow && isTaskCompleted(task, nowLocalWallClock);
 
     const gap = 2.0;
-    final colWidth = (trackWidth - gap * (block.columnCount - 1)) /
-        block.columnCount;
+    final colWidth =
+        (trackWidth - gap * (block.columnCount - 1)) / block.columnCount;
     final left = 3 + block.columnIndex * (colWidth + gap);
     final width = math.max<double>(
       20,
@@ -940,9 +936,7 @@ class _MonthDayCell extends StatelessWidget {
         margin: const EdgeInsets.all(PlanBPrimitives.border4),
         padding: const EdgeInsets.all(PlanBPrimitives.spacing2),
         decoration: BoxDecoration(
-          color: isSelected
-              ? colors.surfaceBrandTint
-              : Colors.transparent,
+          color: isSelected ? colors.surfaceBrandTint : Colors.transparent,
           borderRadius: BorderRadius.circular(PlanBPrimitives.border8),
           border: Border.all(
             color: isSelected || isToday

@@ -196,12 +196,25 @@ class PlanBResponsiveTaskContainer extends StatelessWidget {
               maxWidth: isDesktop ? 560 : 520,
               maxHeight: (height - keyboardInset) * 0.9,
             ),
-            child: Material(
-              color: colors.surfaceDefault,
-              elevation: 16,
-              borderRadius: BorderRadius.circular(PlanBPrimitives.border11),
-              clipBehavior: Clip.antiAlias,
-              child: child,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.surfaceDefault,
+                borderRadius: BorderRadius.circular(PlanBPrimitives.border11),
+                border: Border.all(color: colors.borderDefault),
+                boxShadow: const <BoxShadow>[
+                  BoxShadow(
+                    color: Color(0x26000000),
+                    blurRadius: 32,
+                    offset: Offset(0, 12),
+                  ),
+                ],
+              ),
+              child: Material(
+                color: colors.surfaceDefault,
+                borderRadius: BorderRadius.circular(PlanBPrimitives.border11),
+                clipBehavior: Clip.antiAlias,
+                child: child,
+              ),
             ),
           ),
         ),

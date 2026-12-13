@@ -61,6 +61,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
   bool _isHeaderCollapsed = false;
   bool _isDraggingTodo = false;
   TodoDesktopFilter _desktopFilter = TodoDesktopFilter.all;
+  int _handledFocusSeq = 0;
 
   static const double _collapseThreshold = 156;
   static const double _maxContentWidth = 640;
@@ -79,7 +80,9 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
       text: widget.initialInputText ?? '',
     );
     _inputFocusNode = FocusNode();
-    if (widget.initialInputFocused) {
+    final pendingFocusSeq = ref.read(todoFocusRequestProvider);
+    if (widget.initialInputFocused || pendingFocusSeq > _handledFocusSeq) {
+      _handledFocusSeq = pendingFocusSeq;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _inputFocusNode.requestFocus();
@@ -306,10 +309,13 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<int>(todoFocusRequestProvider, (_, _) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _focusInput();
-      });
+    ref.listen<int>(todoFocusRequestProvider, (_, next) {
+      if (next > _handledFocusSeq) {
+        _handledFocusSeq = next;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _focusInput();
+        });
+      }
     });
 
     final theme = context.planB;
@@ -485,11 +491,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
             ),
             data: (data) {
               final groups = isDesktop
-                  ? filterTodoGroups(
-                      data,
-                      filter: _desktopFilter,
-                      today: today,
-                    )
+                  ? filterTodoGroups(data, filter: _desktopFilter, today: today)
                   : data.groups;
               if (groups.isEmpty) {
                 return PlanBEmptyState(

@@ -21,6 +21,11 @@ void main() {
     testWidgets('launches on /home with Plan B brand TitleBar in Montserrat', (
       tester,
     ) async {
+      tester.view.physicalSize = const Size(390, 850);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       final router = createAppRouter();
       addTearDown(router.dispose);
 

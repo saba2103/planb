@@ -157,9 +157,8 @@ class SettingsLabelsDetailCard extends ConsumerWidget {
         .read(settingsActionsControllerProvider.notifier)
         .deleteLabel(item.label.id);
     if (error != null && context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error)));
     }
   }
 

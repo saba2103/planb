@@ -9,9 +9,14 @@ enum _AllocationSegment { fixed, flexible, available }
 
 /// Day `"Fixed vs Flexible"` card matching Figma `2175:70180` / `2183:75187`.
 class DayFixedFlexibleCard extends StatefulWidget {
-  const DayFixedFlexibleCard({required this.budget, super.key});
+  const DayFixedFlexibleCard({
+    required this.budget,
+    this.subtitleOverride,
+    super.key,
+  });
 
   final DayBudget budget;
+  final String? subtitleOverride;
 
   @override
   State<DayFixedFlexibleCard> createState() => _DayFixedFlexibleCardState();
@@ -36,9 +41,11 @@ class _DayFixedFlexibleCardState extends State<DayFixedFlexibleCard> {
     final fixedText = formatDurationLower(budget.fixedMin);
     final flexibleText = formatDurationLower(budget.flexibleMin);
     final availableText = formatDurationLower(budget.availableMin);
-    final subtitle = budget.isOverBudget
-        ? 'Over by ${formatDurationLower(budget.overByMin)}'
-        : '${formatDurationLower(budget.budgetMin)} day';
+    final subtitle =
+        widget.subtitleOverride ??
+        (budget.isOverBudget
+            ? 'Over by ${formatDurationLower(budget.overByMin)}'
+            : '${formatDurationLower(budget.budgetMin)} day');
 
     final overSuffix = budget.isOverBudget
         ? ' Over budget by ${formatDurationLower(budget.overByMin)}.'

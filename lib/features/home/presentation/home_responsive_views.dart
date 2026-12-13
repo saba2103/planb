@@ -230,6 +230,7 @@ class _SegmentedBudgetBar extends StatelessWidget {
       child: SizedBox(
         height: PlanBPrimitives.size8,
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (segments.isEmpty)
               Expanded(child: ColoredBox(color: colors.surfaceSecondary))
@@ -340,8 +341,7 @@ class HomeResponsivePlannedCard extends StatelessWidget {
               final stack = constraints.maxWidth < 290;
               final donut = Semantics(
                 button: true,
-                label:
-                    '$headlineText $captionText. Tap to cycle summary.',
+                label: '$headlineText $captionText. Tap to cycle summary.',
                 child: InkWell(
                   onTap: onCenterTap,
                   customBorder: const CircleBorder(),

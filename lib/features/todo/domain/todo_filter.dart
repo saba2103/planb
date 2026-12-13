@@ -76,9 +76,7 @@ List<TodoDateGroup> filterTodoGroups(
     case TodoDesktopFilter.all:
       return snapshot.groups;
     case TodoDesktopFilter.today:
-      return snapshot.groups
-          .where((g) => g.isToday)
-          .toList(growable: false);
+      return snapshot.groups.where((g) => g.isToday).toList(growable: false);
     case TodoDesktopFilter.overdue:
       return snapshot.groups
           .where((g) => g.isOverdue)

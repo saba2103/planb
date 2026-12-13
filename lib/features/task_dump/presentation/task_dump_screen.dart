@@ -64,6 +64,7 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
   late bool _isClearedExpanded;
   String? _highlightedVoiceDumpId;
   bool _isHeaderCollapsed = false;
+  int _handledFocusSeq = 0;
 
   static const double _collapseThreshold = 156;
   static const double _maxContentWidth = 640;
@@ -84,7 +85,9 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
       text: widget.initialInputText ?? '',
     );
     _inputFocusNode = FocusNode();
-    if (widget.initialInputFocused) {
+    final pendingFocusSeq = ref.read(dumpFocusRequestProvider);
+    if (widget.initialInputFocused || pendingFocusSeq > _handledFocusSeq) {
+      _handledFocusSeq = pendingFocusSeq;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _inputFocusNode.requestFocus();
@@ -364,10 +367,13 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<int>(dumpFocusRequestProvider, (_, _) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _focusInput();
-      });
+    ref.listen<int>(dumpFocusRequestProvider, (_, next) {
+      if (next > _handledFocusSeq) {
+        _handledFocusSeq = next;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _focusInput();
+        });
+      }
     });
 
     final theme = context.planB;
