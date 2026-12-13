@@ -3,20 +3,28 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planb/core/widgets/app_shell.dart';
 import 'package:planb/core/widgets/dev_gallery_screen.dart';
+import 'package:planb/core/widgets/dev_sync_screen.dart';
+import 'package:planb/features/auth/domain/auth_route_state.dart';
+import 'package:planb/features/auth/presentation/auth_providers.dart';
+import 'package:planb/features/auth/presentation/auth_screen.dart';
 import 'package:planb/features/calendar/presentation/calendar_placeholder_screen.dart';
 import 'package:planb/features/charts/presentation/charts_placeholder_screen.dart';
 import 'package:planb/features/home/presentation/home_placeholder_screen.dart';
+import 'package:planb/features/onboarding/presentation/onboarding_placeholder_screen.dart';
 import 'package:planb/features/task_dump/presentation/task_dump_placeholder_screen.dart';
 import 'package:planb/features/todo/presentation/todo_placeholder_screen.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'app_router.g.dart';
 
-/// Builds a [GoRouter] configured with PlanB's 5-tab [StatefulShellRoute] and
-/// debug-only `/dev/gallery` route.
+/// Builds a [GoRouter] configured with `/auth`, `/onboarding`, PlanB's 5-tab
+/// [StatefulShellRoute], and debug-only `/dev/gallery` and `/dev/sync` routes.
 GoRouter createAppRouter({
   String initialLocation = '/home',
   bool enableDevGallery = kDebugMode,
+  bool enableDevSync = kDebugMode,
+  GoRouterRedirect? redirect,
+  Listenable? refreshListenable,
 }) {
   GoRouter.optionURLReflectsImperativeAPIs = true;
   final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
@@ -31,7 +39,21 @@ GoRouter createAppRouter({
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: initialLocation,
+    redirect: redirect,
+    refreshListenable: refreshListenable,
     routes: <RouteBase>[
+      GoRoute(
+        path: '/auth',
+        name: 'auth',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const AuthScreen(),
+      ),
+      GoRoute(
+        path: '/onboarding',
+        name: 'onboarding',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const OnboardingPlaceholderScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return PlanBAppShell(navigationShell: navigationShell);
@@ -96,13 +118,36 @@ GoRouter createAppRouter({
           parentNavigatorKey: rootNavigatorKey,
           builder: (context, state) => const DevGalleryScreen(),
         ),
+      if (enableDevSync)
+        GoRoute(
+          path: '/dev/sync',
+          name: 'dev-sync',
+          parentNavigatorKey: rootNavigatorKey,
+          builder: (context, state) => const DevSyncScreen(),
+        ),
     ],
   );
 }
 
 @Riverpod(keepAlive: true)
 GoRouter appRouter(Ref ref) {
-  final router = createAppRouter();
+  final authNotifier = ValueNotifier<AuthRouteState>(
+    ref.read(authRouteStateProvider),
+  );
+  ref
+    ..listen<AuthRouteState>(authRouteStateProvider, (_, next) {
+      authNotifier.value = next;
+    })
+    ..onDispose(authNotifier.dispose);
+
+  final router = createAppRouter(
+    refreshListenable: authNotifier,
+    redirect: (_, state) => computeAuthRedirect(
+      location: state.uri.path,
+      authState: authNotifier.value,
+      allowDevRoutes: kDebugMode,
+    ),
+  );
   ref.onDispose(router.dispose);
   return router;
 }

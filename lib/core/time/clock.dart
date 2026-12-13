@@ -19,19 +19,17 @@ class SystemClock implements Clock {
 
 /// Deterministic [Clock] for unit tests.
 class FixedClock implements Clock {
-  FixedClock(this._current);
+  FixedClock(this.current);
 
-  DateTime _current;
-
-  set current(DateTime value) => _current = value;
+  DateTime current;
 
   void advance(Duration delta) {
-    _current = _current.add(delta);
+    current = current.add(delta);
   }
 
   @override
-  DateTime now() => _current;
+  DateTime now() => current;
 
   @override
-  DateTime nowUtc() => _current.toUtc();
+  DateTime nowUtc() => current.toUtc();
 }
