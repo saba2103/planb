@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:meta/meta.dart';
 import 'package:planb/core/config/app_config_provider.dart';
 import 'package:planb/core/db/database_provider.dart';
 import 'package:planb/core/db/supabase_client_provider.dart';
+import 'package:planb/core/theme/theme_mode_provider.dart';
 import 'package:planb/features/auth/data/auth_repository.dart';
 import 'package:planb/features/auth/domain/auth_models.dart';
 import 'package:planb/features/auth/domain/auth_route_state.dart';
@@ -91,25 +93,29 @@ AuthRouteState authRouteState(Ref ref) {
   );
 }
 
-/// UI state for in-flight sign-in / sign-out actions on the Auth screen.
+/// UI state for in-flight sign-in / sign-out / account deletion actions.
 @immutable
 class AuthActionState {
   const AuthActionState({
     this.activeProvider,
     this.isSigningOut = false,
+    this.isDeletingAccount = false,
     this.errorMessage,
   });
 
   final AuthSignInProvider? activeProvider;
   final bool isSigningOut;
+  final bool isDeletingAccount;
   final String? errorMessage;
 
-  bool get isBusy => activeProvider != null || isSigningOut;
+  bool get isBusy =>
+      activeProvider != null || isSigningOut || isDeletingAccount;
 
   AuthActionState copyWith({
     AuthSignInProvider? activeProvider,
     bool clearActiveProvider = false,
     bool? isSigningOut,
+    bool? isDeletingAccount,
     String? errorMessage,
     bool clearError = false,
   }) {
@@ -118,6 +124,7 @@ class AuthActionState {
           ? null
           : (activeProvider ?? this.activeProvider),
       isSigningOut: isSigningOut ?? this.isSigningOut,
+      isDeletingAccount: isDeletingAccount ?? this.isDeletingAccount,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
   }
@@ -127,11 +134,17 @@ class AuthActionState {
     return other is AuthActionState &&
         other.activeProvider == activeProvider &&
         other.isSigningOut == isSigningOut &&
+        other.isDeletingAccount == isDeletingAccount &&
         other.errorMessage == errorMessage;
   }
 
   @override
-  int get hashCode => Object.hash(activeProvider, isSigningOut, errorMessage);
+  int get hashCode => Object.hash(
+    activeProvider,
+    isSigningOut,
+    isDeletingAccount,
+    errorMessage,
+  );
 }
 
 /// Coordinates Google/Apple sign-in, calm error/cancel handling, and sign-out
@@ -174,23 +187,80 @@ class AuthController extends _$AuthController {
   }
 
   Future<void> signOut() async {
-    if (state.isSigningOut) return;
+    if (state.isSigningOut || state.isDeletingAccount) return;
     state = state.copyWith(isSigningOut: true, clearError: true);
     try {
-      try {
-        await ref
-            .read(notificationSchedulerServiceProvider)
-            .cancelOwnedNotifications();
-      } on Object {
-        // Never block sign-out if local notification cleanup fails.
-      }
-      await ref
-          .read(activePowerSyncDatabaseProvider.notifier)
-          .disconnectAndClear();
-      await ref.read(authRepositoryProvider).signOut();
+      await _performLocalCleanup(signOutBackend: true);
     } finally {
-      state = const AuthActionState();
+      if (ref.mounted) {
+        state = const AuthActionState();
+      }
     }
+  }
+
+  /// Permanently deletes the current user on Supabase (cascade removes all
+  /// rows), then performs the same local cleanup as [signOut] (cancel
+  /// notifications, disconnect & clear PowerSync SQLite, clear auth session).
+  ///
+  /// Returns `null` on success, or a calm user-facing error message if the
+  /// server deletion failed (leaving local data intact).
+  Future<String?> deleteAccount() async {
+    if (state.isDeletingAccount || state.isSigningOut) return null;
+    state = state.copyWith(isDeletingAccount: true, clearError: true);
+    try {
+      await ref.read(authRepositoryProvider).deleteAccount();
+    } on DeleteAccountException catch (error) {
+      if (ref.mounted) {
+        state = AuthActionState(errorMessage: error.message);
+      }
+      return error.message;
+    } on Object {
+      const fallback =
+          'Could not delete your account right now. Check your connection and '
+          'try again.';
+      if (ref.mounted) {
+        state = const AuthActionState(errorMessage: fallback);
+      }
+      return fallback;
+    }
+
+    try {
+      await _performLocalCleanup(
+        signOutBackend: true,
+        ignoreSignOutError: true,
+      );
+    } finally {
+      if (ref.mounted) {
+        state = const AuthActionState();
+      }
+    }
+    return null;
+  }
+
+  Future<void> _performLocalCleanup({
+    required bool signOutBackend,
+    bool ignoreSignOutError = false,
+  }) async {
+    try {
+      await ref
+          .read(notificationSchedulerServiceProvider)
+          .cancelOwnedNotifications();
+    } on Object {
+      // Never block sign-out/delete if local notification cleanup fails.
+    }
+    await ref
+        .read(activePowerSyncDatabaseProvider.notifier)
+        .disconnectAndClear();
+    if (signOutBackend) {
+      try {
+        await ref.read(authRepositoryProvider).signOut();
+      } on Object {
+        if (!ignoreSignOutError) rethrow;
+      }
+    }
+    ref.read(themeModeControllerProvider.notifier).setThemeMode(
+      ThemeMode.system,
+    );
   }
 
   Future<AuthResult> _runSignIn(

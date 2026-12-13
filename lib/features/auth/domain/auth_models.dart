@@ -8,12 +8,31 @@ class AuthUser {
     this.email,
     this.displayName,
     this.avatarUrl,
+    this.provider,
   });
 
   final String id;
   final String? email;
   final String? displayName;
   final String? avatarUrl;
+
+  /// Raw auth provider key (e.g. `'google'`, `'apple'`, `'email'`).
+  final String? provider;
+
+  /// Human-readable sign-in provider subtitle for Profile & Settings.
+  String get signInProviderLabel {
+    final normalized = provider?.trim().toLowerCase();
+    return switch (normalized) {
+      'google' => 'Signed in with Google',
+      'apple' => 'Signed in with Apple',
+      'email' => 'Signed in with Email',
+      null || '' => 'Signed in',
+      _ =>
+        'Signed in with '
+            '${normalized.substring(0, 1).toUpperCase()}'
+            '${normalized.substring(1)}',
+    };
+  }
 
   /// First letter suitable for `PlanBAvatar`.
   String get initial {
@@ -31,11 +50,12 @@ class AuthUser {
         other.id == id &&
         other.email == email &&
         other.displayName == displayName &&
-        other.avatarUrl == avatarUrl;
+        other.avatarUrl == avatarUrl &&
+        other.provider == provider;
   }
 
   @override
-  int get hashCode => Object.hash(id, email, displayName, avatarUrl);
+  int get hashCode => Object.hash(id, email, displayName, avatarUrl, provider);
 }
 
 /// Sign-in provider options supported by PlanB.

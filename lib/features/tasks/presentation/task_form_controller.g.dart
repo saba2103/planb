@@ -65,7 +65,7 @@ final class TaskFormControllerProvider
 }
 
 String _$taskFormControllerHash() =>
-    r'796a33530e02630ab6ff756243d40acedf2267d7';
+    r'cc875f2933d5185727536707ce8928d4a9f0decd';
 
 /// Manages Create / Edit Task form state, live conflict & budget previews,
 /// inline label creation, atomic persistence, and privacy-safe analytics.

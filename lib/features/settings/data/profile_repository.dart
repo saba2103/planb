@@ -265,6 +265,55 @@ class ProfileRepository {
     );
   }
 
+  /// Updates only the user's `display_name` in local SQLite.
+  Future<ProfileModel> updateDisplayName({
+    required String userId,
+    required String displayName,
+  }) async {
+    final trimmed = displayName.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError.value(
+        displayName,
+        'displayName',
+        'Display name cannot be empty.',
+      );
+    }
+    final db = _requireDb;
+    final existing = await getProfile(userId);
+    if (existing == null) {
+      return await upsertProfile(userId: userId, displayName: trimmed);
+    }
+    final now = clock.nowUtc();
+    final nowIso = now.toIso8601String();
+    await db.execute(
+      'UPDATE profiles SET display_name = ?, updated_at = ? '
+      'WHERE id = ? AND deleted_at IS NULL',
+      <Object?>[trimmed, nowIso, userId],
+    );
+    return existing.copyWith(displayName: trimmed, updatedAt: now);
+  }
+
+  /// Updates only `profiles.theme` (`light`, `dark`, or `system`) in local
+  /// SQLite so the preference syncs across devices via PowerSync.
+  Future<ProfileModel> updateThemePreference({
+    required String userId,
+    required ThemePreference theme,
+  }) async {
+    final db = _requireDb;
+    final existing = await getProfile(userId);
+    if (existing == null) {
+      return await upsertProfile(userId: userId, theme: theme);
+    }
+    final now = clock.nowUtc();
+    final nowIso = now.toIso8601String();
+    await db.execute(
+      'UPDATE profiles SET theme = ?, updated_at = ? '
+      'WHERE id = ? AND deleted_at IS NULL',
+      <Object?>[theme.key, nowIso, userId],
+    );
+    return existing.copyWith(theme: theme, updatedAt: now);
+  }
+
   /// Soft-deletes the profile row (`deleted_at = now`).
   Future<void> softDeleteProfile(String userId) async {
     final db = _requireDb;
