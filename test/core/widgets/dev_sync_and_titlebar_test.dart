@@ -170,7 +170,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Welcome to Plan B'), findsOneWidget);
+        expect(find.text('What should we call you?'), findsOneWidget);
         expect(
           container
               .read(appRouterProvider)

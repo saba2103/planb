@@ -1,12 +1,15 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meta/meta.dart';
 import 'package:planb/core/analytics/analytics_provider.dart';
 import 'package:planb/core/analytics/planb_analytics.dart';
 import 'package:planb/core/db/database_provider.dart';
 import 'package:planb/core/db/id_generator.dart';
+import 'package:planb/core/recurrence/recurrence_engine.dart';
 import 'package:planb/core/recurrence/recurrence_provider.dart';
 import 'package:planb/core/recurrence/recurrence_spec.dart';
+import 'package:planb/core/time/day_budget.dart';
 import 'package:planb/core/time/day_policy.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
 import 'package:planb/features/onboarding/data/device_time_zone_resolver.dart';
@@ -17,7 +20,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'onboarding_providers.g.dart';
 
-/// Provides the platform device IANA time zone resolver (overrideable in tests).
+/// Provides the platform device IANA time zone resolver (overrideable in
+/// tests).
 @riverpod
 DeviceTimeZoneResolver deviceTimeZoneResolver(Ref ref) {
   return const PlatformDeviceTimeZoneResolver();
@@ -128,10 +132,7 @@ class OnboardingController extends _$OnboardingController {
       );
     }
 
-    return OnboardingUiState(
-      draft: initialDraft,
-      isHydrating: shouldHydrate,
-    );
+    return OnboardingUiState(draft: initialDraft, isHydrating: shouldHydrate);
   }
 
   Future<void> _hydrate({
@@ -142,7 +143,7 @@ class OnboardingController extends _$OnboardingController {
     final repo = ref.read(onboardingRepositoryProvider);
     final tzResolver = ref.read(deviceTimeZoneResolverProvider);
 
-    String resolvedTz = DayPolicy.defaultTimeZone;
+    var resolvedTz = DayPolicy.defaultTimeZone;
     OnboardingDraft? savedDraft;
     try {
       final results = await Future.wait<Object?>(<Future<Object?>>[
@@ -283,11 +284,11 @@ class OnboardingController extends _$OnboardingController {
 
   /// Edits an existing routine item or adds a new custom routine item.
   void upsertRoutineItem({
-    String? id,
     required String title,
     required int startMinute,
     required int durationMin,
     required Set<RecurrenceWeekday> weekdays,
+    String? id,
     String? labelKey,
     bool enabled = true,
   }) {
@@ -356,10 +357,7 @@ class OnboardingController extends _$OnboardingController {
     }
     if (!ref.mounted) return;
     _updateDraft(
-      state.draft.copyWith(
-        step: OnboardingStep.sleep,
-        skippedIntro: true,
-      ),
+      state.draft.copyWith(step: OnboardingStep.sleep, skippedIntro: true),
     );
   }
 
@@ -407,12 +405,13 @@ class OnboardingController extends _$OnboardingController {
         return true;
 
       case OnboardingStep.summary:
-        return completeOnboarding();
+        return await completeOnboarding();
     }
   }
 
   /// Atomically commits profile, starter labels, Sleep series, and enabled
-  /// Routine series to local SQLite and marks `profiles.onboarding_done = true`.
+  /// Routine series to local SQLite and marks
+  /// `profiles.onboarding_done = true`.
   Future<bool> completeOnboarding() async {
     if (state.isSaving) return false;
     final userId = _activeUserId;
@@ -432,14 +431,10 @@ class OnboardingController extends _$OnboardingController {
 
       final result = await ref
           .read(onboardingRepositoryProvider)
-          .completeOnboarding(
-            userId: userId,
-            draft: state.draft,
-            timeZone: tz,
-          );
+          .completeOnboarding(userId: userId, draft: state.draft, timeZone: tz);
 
       ref
-          .read(analyticsProvider)
+          .read(planBAnalyticsProvider)
           .trackOnboardingCompleted(
             labelCount: result.labelCount,
             routineCount: state.draft.enabledRoutineItems.length,
@@ -459,7 +454,8 @@ class OnboardingController extends _$OnboardingController {
       if (!ref.mounted) return false;
       state = state.copyWith(
         isSaving: false,
-        errorMessage: 'Could not save your routine right now. Please try again.',
+        errorMessage:
+            'Could not save your routine right now. Please try again.',
       );
       return false;
     }
@@ -484,7 +480,8 @@ class OnboardingController extends _$OnboardingController {
         state = state.copyWith(timeZone: tz);
       }
     } on Object {
-      // Final atomic commit on Step 8 will still write display_name & time_zone.
+      // Final atomic commit on Step 8 will still write display_name and
+      // time_zone.
     }
   }
 }
@@ -493,9 +490,7 @@ class OnboardingController extends _$OnboardingController {
 /// [RecurrenceEngine].
 @riverpod
 OnboardingSummary onboardingSummary(Ref ref) {
-  final draft = ref.watch(
-    onboardingControllerProvider.select((s) => s.draft),
-  );
+  final draft = ref.watch(onboardingControllerProvider.select((s) => s.draft));
   final engine = ref.watch(recurrenceEngineProvider);
   return computeOnboardingSummary(draft, engine);
 }
