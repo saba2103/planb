@@ -30,6 +30,10 @@ class ChartsCard extends StatelessWidget {
         ? colors.borderDefault
         : colors.borderTertiaryLight;
 
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final stackHeader =
+        textScale >= 1.5 && subtitle != null && subtitle!.isNotEmpty;
+
     return Semantics(
       container: true,
       label: semanticsSummary,
@@ -45,32 +49,45 @@ class ChartsCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    style: PlanBTypography.displayBold.copyWith(
-                      color: colors.textDefault,
+            if (stackHeader) ...[
+              Text(
+                title,
+                style: PlanBTypography.displayBold.copyWith(
+                  color: colors.textDefault,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle!,
+                style: PlanBTypography.captionsMedium.copyWith(
+                  color: colors.textSecondary,
+                ),
+              ),
+            ] else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: PlanBTypography.displayBold.copyWith(
+                        color: colors.textDefault,
+                      ),
                     ),
                   ),
-                ),
-                if (subtitle != null && subtitle!.isNotEmpty) ...[
-                  const SizedBox(width: PlanBPrimitives.spacing2),
-                  Flexible(
-                    child: Text(
+                  if (subtitle != null && subtitle!.isNotEmpty) ...[
+                    const SizedBox(width: PlanBPrimitives.spacing2),
+                    Text(
                       subtitle!,
                       textAlign: TextAlign.end,
                       style: PlanBTypography.captionsMedium.copyWith(
                         color: colors.textSecondary,
                       ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
-            ),
+              ),
             const SizedBox(height: PlanBPrimitives.spacing3),
             child,
           ],
@@ -127,7 +144,7 @@ class ChartsLegendChip extends StatelessWidget {
               opacity: dimmed ? 0.45 : 1.0,
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: PlanBPrimitives.spacing2,
+                  horizontal: PlanBPrimitives.spacing1,
                   vertical: PlanBPrimitives.spacing1,
                 ),
                 decoration: BoxDecoration(

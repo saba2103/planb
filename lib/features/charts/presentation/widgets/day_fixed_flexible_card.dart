@@ -128,7 +128,7 @@ class _DayFixedFlexibleCardState extends State<DayFixedFlexibleCard> {
           ),
           const SizedBox(height: PlanBPrimitives.spacing1),
           Wrap(
-            spacing: PlanBPrimitives.spacing2,
+            spacing: PlanBPrimitives.spacing1,
             children: [
               ChartsLegendChip(
                 key: const Key('charts_day_legend_fixed'),
