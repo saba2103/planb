@@ -65,10 +65,15 @@ class _CreateEditTaskSheetState extends ConsumerState<CreateEditTaskSheet> {
   }
 
   void _dismiss() {
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go('/home');
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      if (router.canPop()) {
+        router.pop();
+      } else {
+        router.go('/home');
+      }
+    } else if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
     }
   }
 
@@ -245,6 +250,8 @@ class _CreateEditTaskSheetState extends ConsumerState<CreateEditTaskSheet> {
         : 'Add Task';
     final canSubmit =
         !state.isLoading && !state.isSaving && state.conflict == null;
+    final labelName = selectedLabel?.name ?? 'No label';
+    final repeatSummary = state.repeat.summary(state.date);
     final reminderLabel = formatReminderOffset(state.effectiveRemindOffsetMin);
 
     return CallbackShortcuts(
@@ -261,249 +268,252 @@ class _CreateEditTaskSheetState extends ConsumerState<CreateEditTaskSheet> {
           }
         },
       },
-      child: FocusTraversalGroup(
-        policy: OrderedTraversalPolicy(),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _SheetHeader(title: headerTitle, onBack: _dismiss),
-            Flexible(
-              child: state.isLoading
-                  ? const Padding(
-                      padding: EdgeInsets.all(PlanBPrimitives.spacing8),
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                  : SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(
-                        PlanBPrimitives.spacing5,
-                        PlanBPrimitives.spacing2,
-                        PlanBPrimitives.spacing5,
-                        PlanBPrimitives.spacing5,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // 1. Task Name
-                          FocusTraversalOrder(
-                            order: const NumericFocusOrder(1),
-                            child: PlanBTextInput(
-                              controller: _titleController,
-                              focusNode: _titleFocusNode,
-                              title: 'Task Name',
-                              placeholder: 'e.g. Doctor\u2019s appointment',
-                              errorText: state.titleError,
-                              textInputAction: TextInputAction.done,
-                              onChanged: controller.setTitle,
-                              onSubmitted: (_) {
-                                if (canSubmit) {
-                                  unawaited(_handleSubmit());
-                                }
-                              },
+      child: Focus(
+        autofocus: true,
+        canRequestFocus: true,
+        child: FocusTraversalGroup(
+          policy: OrderedTraversalPolicy(),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _SheetHeader(title: headerTitle, onBack: _dismiss),
+              Flexible(
+                child: state.isLoading
+                    ? const Padding(
+                        padding: EdgeInsets.all(PlanBPrimitives.spacing8),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    : SingleChildScrollView(
+                        key: const Key('create_task_form_scroll'),
+                        padding: const EdgeInsets.fromLTRB(
+                          PlanBPrimitives.spacing5,
+                          PlanBPrimitives.spacing2,
+                          PlanBPrimitives.spacing5,
+                          PlanBPrimitives.spacing5,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // 1. Task Name
+                            FocusTraversalOrder(
+                              order: const NumericFocusOrder(1),
+                              child: PlanBTextInput(
+                                controller: _titleController,
+                                focusNode: _titleFocusNode,
+                                title: 'Task Name',
+                                placeholder: 'e.g. Doctor\u2019s appointment',
+                                errorText: state.titleError,
+                                textInputAction: TextInputAction.done,
+                                onChanged: controller.setTitle,
+                                onSubmitted: (_) {
+                                  if (canSubmit) {
+                                    unawaited(_handleSubmit());
+                                  }
+                                },
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: PlanBPrimitives.spacing5),
+                            const SizedBox(height: PlanBPrimitives.spacing5),
 
-                          // 2. Date + Today / Tomorrow chips
-                          FocusTraversalOrder(
-                            order: const NumericFocusOrder(2),
-                            child: _DateFieldSection(
-                              date: state.date,
-                              today: today,
-                              tomorrow: tomorrow,
-                              onPickDate: () => _pickDate(state),
-                              onSelectDate: controller.setDate,
+                            // 2. Date + Today / Tomorrow chips
+                            FocusTraversalOrder(
+                              order: const NumericFocusOrder(2),
+                              child: _DateFieldSection(
+                                date: state.date,
+                                today: today,
+                                tomorrow: tomorrow,
+                                onPickDate: () => _pickDate(state),
+                                onSelectDate: controller.setDate,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: PlanBPrimitives.spacing5),
+                            const SizedBox(height: PlanBPrimitives.spacing5),
 
-                          // 3. Task Type (Fixed / Flexible)
-                          FocusTraversalOrder(
-                            order: const NumericFocusOrder(3),
-                            child: _TaskTypeSection(
-                              selected: state.kind,
-                              onChanged: controller.setKind,
+                            // 3. Task Type (Fixed / Flexible)
+                            FocusTraversalOrder(
+                              order: const NumericFocusOrder(3),
+                              child: _TaskTypeSection(
+                                selected: state.kind,
+                                onChanged: controller.setKind,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: PlanBPrimitives.spacing5),
+                            const SizedBox(height: PlanBPrimitives.spacing5),
 
-                          // 4. Time & Duration
-                          FocusTraversalOrder(
-                            order: const NumericFocusOrder(4),
-                            child: _TimeAndDurationSection(
-                              state: state,
-                              onPickTime: () => _pickTime(state),
-                              onClearTime: () =>
-                                  controller.setStartMinute(null),
-                              onPickDuration: () => _pickDuration(state),
+                            // 4. Time & Duration
+                            FocusTraversalOrder(
+                              order: const NumericFocusOrder(4),
+                              child: _TimeAndDurationSection(
+                                state: state,
+                                onPickTime: () => _pickTime(state),
+                                onClearTime: () =>
+                                    controller.setStartMinute(null),
+                                onPickDuration: () => _pickDuration(state),
+                              ),
                             ),
-                          ),
 
-                          // 5a. Conflict card
-                          if (state.conflict != null) ...[
-                            const SizedBox(height: PlanBPrimitives.spacing4),
-                            _ConflictCard(
-                              conflict: state.conflict!,
-                              userDate: state.date,
-                              onStartAfter:
-                                  state.conflict!.suggestedStartMinute != null
-                                  ? controller.applyConflictSuggestionStartAt
-                                  : null,
-                              onMakeFlexible: controller
-                                  .applyConflictSuggestionMakeFlexible,
-                            ),
-                          ]
-                          // 5b. Midnight-crossing card
-                          else if (state.crossesMidnight) ...[
-                            const SizedBox(height: PlanBPrimitives.spacing4),
-                            _MidnightCard(
-                              state: state,
-                              today: today,
-                              selectedLabel: selectedLabel,
-                            ),
-                          ],
-                          const SizedBox(height: PlanBPrimitives.spacing5),
+                            // 5a. Conflict card
+                            if (state.conflict != null) ...[
+                              const SizedBox(height: PlanBPrimitives.spacing4),
+                              _ConflictCard(
+                                conflict: state.conflict!,
+                                userDate: state.date,
+                                onStartAfter:
+                                    state.conflict!.suggestedStartMinute != null
+                                    ? controller.applyConflictSuggestionStartAt
+                                    : null,
+                                onMakeFlexible: controller
+                                    .applyConflictSuggestionMakeFlexible,
+                              ),
+                            ]
+                            // 5b. Midnight-crossing card
+                            else if (state.crossesMidnight) ...[
+                              const SizedBox(height: PlanBPrimitives.spacing4),
+                              _MidnightCard(
+                                state: state,
+                                today: today,
+                                selectedLabel: selectedLabel,
+                              ),
+                            ],
+                            const SizedBox(height: PlanBPrimitives.spacing5),
 
-                          // 6. Label row
-                          FocusTraversalOrder(
-                            order: const NumericFocusOrder(5),
-                            child: _FormSectionField(
-                              label: 'Label',
-                              semanticLabel:
-                                  'Label: ${selectedLabel?.name ?? 'No label'}',
-                              onTap: () => _pickLabel(state),
-                              leading: Container(
-                                width: PlanBPrimitives.size4,
-                                height: PlanBPrimitives.size4,
-                                decoration: BoxDecoration(
-                                  color: LabelColour.resolveOrNoLabel(
-                                    selectedLabel?.colourKey,
-                                    theme.brightness,
+                            // 6. Label row
+                            FocusTraversalOrder(
+                              order: const NumericFocusOrder(5),
+                              child: _FormSectionField(
+                                label: 'Label',
+                                semanticLabel: 'Label: $labelName',
+                                onTap: () => _pickLabel(state),
+                                leading: Container(
+                                  width: PlanBPrimitives.size4,
+                                  height: PlanBPrimitives.size4,
+                                  decoration: BoxDecoration(
+                                    color: LabelColour.resolveOrNoLabel(
+                                      selectedLabel?.colourKey,
+                                      theme.brightness,
+                                    ),
+                                    borderRadius: BorderRadius.circular(3),
                                   ),
-                                  borderRadius: BorderRadius.circular(3),
+                                ),
+                                value: selectedLabel?.name ?? 'No label',
+                                isPlaceholder: selectedLabel == null,
+                              ),
+                            ),
+                            const SizedBox(height: PlanBPrimitives.spacing5),
+
+                            // 7. Repeat row
+                            FocusTraversalOrder(
+                              order: const NumericFocusOrder(6),
+                              child: _FormSectionField(
+                                label: 'Repeat',
+                                semanticLabel: 'Repeat: $repeatSummary',
+                                enabled: state.canEditRepeat,
+                                errorText: state.repeatError,
+                                helperText: state.canEditRepeat
+                                    ? null
+                                    : 'Editing only this occurrence',
+                                onTap: state.canEditRepeat
+                                    ? () => _pickRepeat(state)
+                                    : null,
+                                leading: Icon(
+                                  Icons.repeat_rounded,
+                                  size: PlanBPrimitives.size8,
+                                  color: state.canEditRepeat
+                                      ? colors.iconDefault
+                                      : colors.textDisabled,
+                                ),
+                                value: state.repeat.summary(state.date),
+                              ),
+                            ),
+                            const SizedBox(height: PlanBPrimitives.spacing5),
+
+                            // 8. Remind me row
+                            FocusTraversalOrder(
+                              order: const NumericFocusOrder(7),
+                              child: _FormSectionField(
+                                label: 'Remind me',
+                                semanticLabel: state.hasTime
+                                    ? 'Remind me: $reminderLabel'
+                                    : 'Remind me: unavailable until a start '
+                                          'time is set',
+                                enabled: state.hasTime,
+                                onTap: state.hasTime
+                                    ? () => _pickReminder(state)
+                                    : null,
+                                leading: Icon(
+                                  Icons.notifications_none_rounded,
+                                  size: PlanBPrimitives.size8,
+                                  color: state.hasTime
+                                      ? colors.iconDefault
+                                      : colors.textDisabled,
+                                ),
+                                value: state.hasTime
+                                    ? formatReminderOffset(
+                                        state.effectiveRemindOffsetMin,
+                                      )
+                                    : 'Set a start time to add a reminder',
+                                isPlaceholder:
+                                    !state.hasTime ||
+                                    state.effectiveRemindOffsetMin == null,
+                              ),
+                            ),
+
+                            // 9. Fit / Anytime status banner
+                            if (state.conflict == null &&
+                                !state.crossesMidnight) ...[
+                              const SizedBox(height: PlanBPrimitives.spacing4),
+                              _StatusInfoBanner(state: state, today: today),
+                            ],
+
+                            // 10. General error banner
+                            if (state.generalError != null) ...[
+                              const SizedBox(height: PlanBPrimitives.spacing4),
+                              Container(
+                                padding: const EdgeInsets.all(
+                                  PlanBPrimitives.spacing3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: colors.colorsErrorLight,
+                                  borderRadius: BorderRadius.circular(
+                                    PlanBPrimitives.border8,
+                                  ),
+                                ),
+                                child: Text(
+                                  state.generalError!,
+                                  style: PlanBTypography.paragraphSmMedium
+                                      .copyWith(color: colors.textError),
                                 ),
                               ),
-                              value: selectedLabel?.name ?? 'No label',
-                              isPlaceholder: selectedLabel == null,
-                            ),
-                          ),
-                          const SizedBox(height: PlanBPrimitives.spacing5),
-
-                          // 7. Repeat row
-                          FocusTraversalOrder(
-                            order: const NumericFocusOrder(6),
-                            child: _FormSectionField(
-                              label: 'Repeat',
-                              semanticLabel:
-                                  'Repeat: ${state.repeat.summary(state.date)}',
-                              enabled: state.canEditRepeat,
-                              errorText: state.repeatError,
-                              helperText: state.canEditRepeat
-                                  ? null
-                                  : 'Editing only this occurrence',
-                              onTap: state.canEditRepeat
-                                  ? () => _pickRepeat(state)
-                                  : null,
-                              leading: Icon(
-                                Icons.repeat_rounded,
-                                size: PlanBPrimitives.size8,
-                                color: state.canEditRepeat
-                                    ? colors.iconDefault
-                                    : colors.textDisabled,
-                              ),
-                              value: state.repeat.summary(state.date),
-                            ),
-                          ),
-                          const SizedBox(height: PlanBPrimitives.spacing5),
-
-                          // 8. Remind me row
-                          FocusTraversalOrder(
-                            order: const NumericFocusOrder(7),
-                            child: _FormSectionField(
-                              label: 'Remind me',
-                              semanticLabel: state.hasTime
-                                  ? 'Remind me: $reminderLabel'
-                                  : 'Remind me: unavailable until a start '
-                                        'time is set',
-                              enabled: state.hasTime,
-                              onTap: state.hasTime
-                                  ? () => _pickReminder(state)
-                                  : null,
-                              leading: Icon(
-                                Icons.notifications_none_rounded,
-                                size: PlanBPrimitives.size8,
-                                color: state.hasTime
-                                    ? colors.iconDefault
-                                    : colors.textDisabled,
-                              ),
-                              value: state.hasTime
-                                  ? formatReminderOffset(
-                                      state.effectiveRemindOffsetMin,
-                                    )
-                                  : 'Set a start time to add a reminder',
-                              isPlaceholder:
-                                  !state.hasTime ||
-                                  state.effectiveRemindOffsetMin == null,
-                            ),
-                          ),
-
-                          // 9. Fit / Anytime status banner
-                          if (state.conflict == null &&
-                              !state.crossesMidnight) ...[
-                            const SizedBox(height: PlanBPrimitives.spacing4),
-                            _StatusInfoBanner(state: state, today: today),
+                            ],
                           ],
-
-                          // 10. General error banner
-                          if (state.generalError != null) ...[
-                            const SizedBox(height: PlanBPrimitives.spacing4),
-                            Container(
-                              padding: const EdgeInsets.all(
-                                PlanBPrimitives.spacing3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: colors.colorsErrorLight,
-                                borderRadius: BorderRadius.circular(
-                                  PlanBPrimitives.border8,
-                                ),
-                              ),
-                              child: Text(
-                                state.generalError!,
-                                style: PlanBTypography.paragraphSmMedium
-                                    .copyWith(color: colors.textError),
-                              ),
-                            ),
-                          ],
-                        ],
+                        ),
                       ),
-                    ),
-            ),
-
-            // Sticky footer CTA
-            Container(
-              decoration: BoxDecoration(
-                color: colors.surfaceDefault,
-                border: Border(top: BorderSide(color: colors.borderDefault)),
               ),
-              child: SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: PlanBPrimitives.spacing5,
-                    vertical: PlanBPrimitives.spacing4,
-                  ),
-                  child: FocusTraversalOrder(
-                    order: const NumericFocusOrder(8),
-                    child: PlanBButton(
-                      label: primaryCtaLabel,
-                      expand: true,
-                      onPressed: canSubmit ? _handleSubmit : null,
+
+              // Sticky footer CTA
+              Container(
+                decoration: BoxDecoration(
+                  color: colors.surfaceDefault,
+                  border: Border(top: BorderSide(color: colors.borderDefault)),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: PlanBPrimitives.spacing5,
+                      vertical: PlanBPrimitives.spacing4,
+                    ),
+                    child: FocusTraversalOrder(
+                      order: const NumericFocusOrder(8),
+                      child: PlanBButton(
+                        label: primaryCtaLabel,
+                        expand: true,
+                        onPressed: canSubmit ? _handleSubmit : null,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -1302,6 +1312,7 @@ class _MidnightCard extends StatelessWidget {
                   child: SizedBox(
                     height: 10,
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         if (minutesPerDay - eveningMin > 0)
                           Expanded(
@@ -1341,6 +1352,7 @@ class _MidnightCard extends StatelessWidget {
                   child: SizedBox(
                     height: 10,
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Expanded(
                           flex: totalMin,
