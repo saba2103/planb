@@ -342,7 +342,7 @@ final class NotificationSettingsControllerProvider
 }
 
 String _$notificationSettingsControllerHash() =>
-    r'c34b60caad2aecbe3b4690cbcd1f8499017267da';
+    r'ef7718599fe17df705a050c9a1a58cfaee29db35';
 
 /// Settings mutations for P09b's Notifications section (toggles, Fixed default
 /// minutes, morning plan time, and evening todo nudge time).

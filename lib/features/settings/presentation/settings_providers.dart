@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart' show ThemeMode;
+import 'package:planb/core/analytics/analytics_provider.dart';
+import 'package:planb/core/analytics/planb_analytics.dart';
 import 'package:planb/core/recurrence/recurrence_provider.dart';
 import 'package:planb/core/theme/label_colour.dart';
 import 'package:planb/core/theme/theme_mode_provider.dart';
@@ -121,6 +123,9 @@ class SettingsActionsController extends _$SettingsActionsController {
       await ref
           .read(profileRepositoryProvider)
           .updateDisplayName(userId: userId, displayName: trimmed);
+      ref
+          .read(planBAnalyticsProvider)
+          .trackSettingsChanged(settingKey: 'display_name');
       return null;
     } on Object {
       return 'Could not save your name right now. Please try again.';
@@ -133,6 +138,9 @@ class SettingsActionsController extends _$SettingsActionsController {
     ref
         .read(themeModeControllerProvider.notifier)
         .setThemeMode(themePreferenceToThemeMode(preference));
+    ref
+        .read(planBAnalyticsProvider)
+        .trackSettingsChanged(settingKey: 'theme', value: preference.name);
     final userId = _activeUserId;
     if (userId == null) return;
     try {
@@ -168,6 +176,9 @@ class SettingsActionsController extends _$SettingsActionsController {
             colourKey: colour.key,
             sortOrder: existing.length,
           );
+      ref
+          .read(planBAnalyticsProvider)
+          .trackSettingsChanged(settingKey: 'label_created', value: colour.key);
       return (label: created, error: null);
     } on Object {
       return (
@@ -198,6 +209,9 @@ class SettingsActionsController extends _$SettingsActionsController {
           .updateLabel(
             existingLabel.copyWith(name: name.trim(), colourKey: colour.key),
           );
+      ref
+          .read(planBAnalyticsProvider)
+          .trackSettingsChanged(settingKey: 'label_updated', value: colour.key);
       return (label: updated, error: null);
     } on Object {
       return (
@@ -212,6 +226,9 @@ class SettingsActionsController extends _$SettingsActionsController {
       await ref
           .read(labelRepositoryProvider)
           .deleteLabelAndClearReferences(labelId);
+      ref
+          .read(planBAnalyticsProvider)
+          .trackSettingsChanged(settingKey: 'label_deleted');
       return null;
     } on Object {
       return 'Could not delete that label right now. Please try again.';

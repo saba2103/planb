@@ -18,6 +18,10 @@ abstract class AppConfig with _$AppConfig {
     required String sentryDsn,
     required String googleWebClientId,
     required String googleIosClientId,
+    @Default('https://us.i.posthog.com') String posthogHost,
+    @Default('1.0.0') String appVersion,
+    @Default('1') String buildNumber,
+    @Default('') String sentryReleaseOverride,
   }) = _AppConfig;
 
   const AppConfig._();
@@ -25,15 +29,27 @@ abstract class AppConfig with _$AppConfig {
   /// Reads compile-time environment variables supplied via
   /// `--dart-define-from-file=env/<env>.json`.
   factory AppConfig.fromEnvironment() {
-    return const AppConfig(
-      environment: String.fromEnvironment('APP_ENV', defaultValue: 'staging'),
-      supabaseUrl: String.fromEnvironment('SUPABASE_URL'),
-      supabaseAnonKey: String.fromEnvironment('SUPABASE_ANON_KEY'),
-      powerSyncUrl: String.fromEnvironment('POWERSYNC_URL'),
-      posthogKey: String.fromEnvironment('POSTHOG_KEY'),
-      sentryDsn: String.fromEnvironment('SENTRY_DSN'),
-      googleWebClientId: String.fromEnvironment('GOOGLE_WEB_CLIENT_ID'),
-      googleIosClientId: String.fromEnvironment('GOOGLE_IOS_CLIENT_ID'),
+    const rawHost = String.fromEnvironment('POSTHOG_HOST');
+    const rawVersion = String.fromEnvironment('APP_VERSION');
+    const rawBuild = String.fromEnvironment('APP_BUILD_NUMBER');
+    const rawRelease = String.fromEnvironment('SENTRY_RELEASE');
+    return AppConfig(
+      environment: const String.fromEnvironment(
+        'APP_ENV',
+        defaultValue: 'staging',
+      ),
+      supabaseUrl: const String.fromEnvironment('SUPABASE_URL'),
+      supabaseAnonKey: const String.fromEnvironment('SUPABASE_ANON_KEY'),
+      powerSyncUrl: const String.fromEnvironment('POWERSYNC_URL'),
+      posthogKey: const String.fromEnvironment('POSTHOG_KEY'),
+      posthogHost: rawHost.isEmpty ? 'https://us.i.posthog.com' : rawHost,
+      sentryDsn: const String.fromEnvironment('SENTRY_DSN'),
+      googleWebClientId: const String.fromEnvironment('GOOGLE_WEB_CLIENT_ID'),
+      googleIosClientId: const String.fromEnvironment('GOOGLE_IOS_CLIENT_ID'),
+      appVersion: rawVersion.isEmpty ? '1.0.0' : rawVersion,
+      buildNumber: rawBuild.isEmpty ? '1' : rawBuild,
+      // ignore: avoid_redundant_argument_values, String.fromEnvironment varies at build time.
+      sentryReleaseOverride: rawRelease,
     );
   }
 
@@ -47,10 +63,13 @@ abstract class AppConfig with _$AppConfig {
   static bool _isPlaceholder(String value) {
     final trimmed = value.trim();
     if (trimmed.isEmpty) return true;
-    return trimmed.contains('your-staging-') ||
-        trimmed.contains('your-prod-') ||
-        trimmed.contains('your-staging') ||
-        trimmed.contains('your-prod');
+    final lower = trimmed.toLowerCase();
+    return lower.contains('your-staging-') ||
+        lower.contains('your-prod-') ||
+        lower.contains('your-staging') ||
+        lower.contains('your-prod') ||
+        lower.contains('your_staging') ||
+        lower.contains('your_prod');
   }
 
   /// True when both [supabaseUrl] and [supabaseAnonKey] are non-placeholder
@@ -61,6 +80,9 @@ abstract class AppConfig with _$AppConfig {
   /// True when [powerSyncUrl] is configured to a real PowerSync instance.
   bool get hasPowerSyncConfig => !_isPlaceholder(powerSyncUrl);
 
+  /// True when [posthogKey] is configured to a real PostHog project token.
+  bool get hasPosthogKey => !_isPlaceholder(posthogKey);
+
   /// True when [sentryDsn] is configured to a real Sentry DSN.
   bool get hasSentryDsn => !_isPlaceholder(sentryDsn);
 
@@ -69,4 +91,14 @@ abstract class AppConfig with _$AppConfig {
 
   /// True when [googleIosClientId] is configured.
   bool get hasGoogleIosClientId => !_isPlaceholder(googleIosClientId);
+
+  /// Effective Sentry release identifier (`planb@<version>+<build>` unless
+  /// explicitly overridden via `SENTRY_RELEASE`).
+  String get effectiveSentryRelease {
+    final override = sentryReleaseOverride.trim();
+    if (override.isNotEmpty) return override;
+    final version = appVersion.trim().isEmpty ? '1.0.0' : appVersion.trim();
+    final build = buildNumber.trim().isEmpty ? '1' : buildNumber.trim();
+    return 'planb@$version+$build';
+  }
 }
