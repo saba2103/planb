@@ -115,11 +115,11 @@ class OnboardingController extends _$OnboardingController {
   @override
   OnboardingUiState build() {
     final user = ref.watch(authUserStreamProvider).asData?.value;
-    final db = ref.watch(activePowerSyncDatabaseProvider);
+    ref.watch(activePowerSyncDatabaseProvider);
     final initialDraft = OnboardingDraft.initial(
       displayName: user?.displayName,
     );
-    final shouldHydrate = user != null && db != null && !db.closed;
+    final shouldHydrate = user != null;
     final token = ++_hydrationToken;
 
     if (shouldHydrate) {
@@ -141,17 +141,11 @@ class OnboardingController extends _$OnboardingController {
     required int token,
   }) async {
     final repo = ref.read(onboardingRepositoryProvider);
-    final tzResolver = ref.read(deviceTimeZoneResolverProvider);
+    unawaited(_resolveTimeZone(token));
 
-    var resolvedTz = DayPolicy.defaultTimeZone;
     OnboardingDraft? savedDraft;
     try {
-      final results = await Future.wait<Object?>(<Future<Object?>>[
-        tzResolver.resolveTimeZone(),
-        repo.loadDraft(userId),
-      ]);
-      resolvedTz = DayPolicy.normalizeTimeZone(results[0] as String?);
-      savedDraft = results[1] as OnboardingDraft?;
+      savedDraft = await repo.loadDraft(userId);
     } on Object {
       // Keep calm default state if hydration encounters a transient read error.
     }
@@ -163,12 +157,23 @@ class OnboardingController extends _$OnboardingController {
     state = state.copyWith(
       draft: nextDraft,
       isHydrating: false,
-      timeZone: resolvedTz,
       clearError: true,
     );
 
     if (savedDraft == null) {
       unawaited(_persistDraft(nextDraft));
+    }
+  }
+
+  Future<void> _resolveTimeZone(int token) async {
+    try {
+      final resolvedTz = DayPolicy.normalizeTimeZone(
+        await ref.read(deviceTimeZoneResolverProvider).resolveTimeZone(),
+      );
+      if (!ref.mounted || token != _hydrationToken) return;
+      state = state.copyWith(timeZone: resolvedTz);
+    } on Object {
+      // Keep default UTC fallback if platform lookup is unavailable.
     }
   }
 
