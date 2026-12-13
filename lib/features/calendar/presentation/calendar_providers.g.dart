@@ -10,14 +10,14 @@ part of 'calendar_providers.dart';
 // ignore_for_file: type=lint, type=warning
 /// Watches resolved [DayTask] occurrences for `[date, date + 1 day]` keyed by
 /// ISO date string (`YYYY-MM-DD`) so both the selected day's schedule and its
-/// evening-before `countsTomorrow` blocks stay live from local PowerSync SQLite.
+/// evening-before `countsTomorrow` blocks stay live from local SQLite.
 
 @ProviderFor(calendarDayTasks)
 final calendarDayTasksProvider = CalendarDayTasksFamily._();
 
 /// Watches resolved [DayTask] occurrences for `[date, date + 1 day]` keyed by
 /// ISO date string (`YYYY-MM-DD`) so both the selected day's schedule and its
-/// evening-before `countsTomorrow` blocks stay live from local PowerSync SQLite.
+/// evening-before `countsTomorrow` blocks stay live from local SQLite.
 
 final class CalendarDayTasksProvider
     extends
@@ -29,7 +29,7 @@ final class CalendarDayTasksProvider
     with $FutureModifier<List<DayTask>>, $StreamProvider<List<DayTask>> {
   /// Watches resolved [DayTask] occurrences for `[date, date + 1 day]` keyed by
   /// ISO date string (`YYYY-MM-DD`) so both the selected day's schedule and its
-  /// evening-before `countsTomorrow` blocks stay live from local PowerSync SQLite.
+  /// evening-before `countsTomorrow` blocks stay live from local SQLite.
   CalendarDayTasksProvider._({
     required CalendarDayTasksFamily super.from,
     required String super.argument,
@@ -74,11 +74,11 @@ final class CalendarDayTasksProvider
   }
 }
 
-String _$calendarDayTasksHash() => r'aa010c28ad447459f4e30d5af1b116f53e1d6b20';
+String _$calendarDayTasksHash() => r'489f880567e28028fa0c47d43c57d42850af5103';
 
 /// Watches resolved [DayTask] occurrences for `[date, date + 1 day]` keyed by
 /// ISO date string (`YYYY-MM-DD`) so both the selected day's schedule and its
-/// evening-before `countsTomorrow` blocks stay live from local PowerSync SQLite.
+/// evening-before `countsTomorrow` blocks stay live from local SQLite.
 
 final class CalendarDayTasksFamily extends $Family
     with $FunctionalFamilyOverride<Stream<List<DayTask>>, String> {
@@ -93,7 +93,7 @@ final class CalendarDayTasksFamily extends $Family
 
   /// Watches resolved [DayTask] occurrences for `[date, date + 1 day]` keyed by
   /// ISO date string (`YYYY-MM-DD`) so both the selected day's schedule and its
-  /// evening-before `countsTomorrow` blocks stay live from local PowerSync SQLite.
+  /// evening-before `countsTomorrow` blocks stay live from local SQLite.
 
   CalendarDayTasksProvider call(String isoDate) =>
       CalendarDayTasksProvider._(argument: isoDate, from: this);
@@ -173,7 +173,7 @@ final class CalendarDaySnapshotProvider
 }
 
 String _$calendarDaySnapshotHash() =>
-    r'ae8762d61a2941afc5e65a7b3f9d5888750e99a1';
+    r'aacdcb974802f6efe00bf2a7023281bad994fdf9';
 
 /// Complete reactive [CalendarDaySnapshot] for [isoDate] (`YYYY-MM-DD`).
 
