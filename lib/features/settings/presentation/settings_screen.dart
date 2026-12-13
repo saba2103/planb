@@ -7,6 +7,7 @@ import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
 import 'package:planb/core/widgets/planb_footer.dart';
 import 'package:planb/core/widgets/planb_title_bar.dart';
+import 'package:planb/core/widgets/responsive_layout.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
 import 'package:planb/features/settings/data/label_repository.dart';
 import 'package:planb/features/settings/domain/settings_models.dart';
@@ -15,16 +16,32 @@ import 'package:planb/features/settings/presentation/settings_providers.dart';
 import 'package:planb/features/settings/presentation/widgets/edit_profile_name_sheet.dart';
 import 'package:planb/features/settings/presentation/widgets/legal_placeholder_dialog.dart';
 import 'package:planb/features/settings/presentation/widgets/notifications_settings_card.dart';
+import 'package:planb/features/settings/presentation/widgets/settings_responsive_views.dart';
 import 'package:planb/features/settings/presentation/widgets/settings_section_card.dart';
 import 'package:planb/features/settings/presentation/widgets/sign_out_sheet.dart';
 
 /// Main Profile & Settings screen (`/settings`) adapted from Figma
-/// `PlanB/Settings` (`2177:70406`) and `PlanB/Dark-Settings` (`2183:75370`),
-/// plus the Notifications section wired to P08b providers.
+/// `PlanB/Settings` (`2177:70406`), `PlanB/Dark-Settings` (`2183:75370`),
+/// `PlanB/Tablet-Settings` (`2184:76313`), and `PlanB/Desktop-Settings`
+/// (`2186:75550`), plus the Notifications section wired to P08b providers.
 ///
 /// Deferred D09 (Revamp R7 Science settings) is intentionally excluded.
-class SettingsScreen extends ConsumerWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
+
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  SettingsDetailSection? _selectedDetail;
+
+  SettingsDetailSection _resolveDetail(PlanBWindowClass windowClass) {
+    if (_selectedDetail != null) return _selectedDetail!;
+    return windowClass == PlanBWindowClass.desktop
+        ? SettingsDetailSection.labels
+        : SettingsDetailSection.appearance;
+  }
 
   void _navigateBack(BuildContext context) {
     if (context.canPop()) {
@@ -84,9 +101,10 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final theme = context.planB;
     final colors = theme.colors;
+    final windowClass = context.planBWindowClass;
     final profile = ref.watch(settingsProfileSummaryProvider);
     final labels = ref.watch(labelsStreamProvider).asData?.value;
     final routine =
@@ -99,6 +117,18 @@ class SettingsScreen extends ConsumerWidget {
     final labelsSubtitle = labelCount == 1
         ? '1 label \u00B7 each owns its colour'
         : '$labelCount labels \u00B7 each owns its colour';
+
+    if (windowClass != PlanBWindowClass.phone) {
+      return _buildWideSettings(
+        context: context,
+        windowClass: windowClass,
+        profile: profile,
+        labelsSubtitle: labelsSubtitle,
+        routine: routine,
+        activeTheme: activeTheme,
+        actions: actions,
+      );
+    }
 
     return Scaffold(
       backgroundColor: colors.surfaceDefault,
@@ -341,6 +371,287 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildWideSettings({
+    required BuildContext context,
+    required PlanBWindowClass windowClass,
+    required SettingsProfileSummary profile,
+    required String labelsSubtitle,
+    required RoutineOverviewSnapshot routine,
+    required ThemePreference activeTheme,
+    required SettingsActionsController actions,
+  }) {
+    final theme = context.planB;
+    final colors = theme.colors;
+    final isDesktop = windowClass == PlanBWindowClass.desktop;
+    final activeDetail = _resolveDetail(windowClass);
+    final horizontalPad = isDesktop
+        ? PlanBPrimitives.spacing8
+        : PlanBPrimitives.spacing7;
+
+    Widget wrapMasterRow({
+      required bool selected,
+      required Widget child,
+    }) {
+      return ColoredBox(
+        color: selected ? colors.surfaceBrandTint : Colors.transparent,
+        child: child,
+      );
+    }
+
+    final masterColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _ProfileHeaderCard(
+          profile: profile,
+          onEditTap: () => showEditProfileNameSheet(
+            context,
+            initialName: profile.displayName,
+            onSave: actions.updateDisplayName,
+          ),
+        ),
+        const SizedBox(height: PlanBPrimitives.spacing5),
+        SettingsSectionGroup(
+          title: 'Planning',
+          children: [
+            wrapMasterRow(
+              selected: activeDetail == SettingsDetailSection.labels,
+              child: SettingsRowTile(
+                key: const Key('settings_row_labels'),
+                leading: const SettingsIconBadge(icon: Icons.sell_outlined),
+                title: 'Labels',
+                subtitle: labelsSubtitle,
+                showChevron: true,
+                onTap: () => setState(() {
+                  _selectedDetail = SettingsDetailSection.labels;
+                }),
+              ),
+            ),
+            const SettingsDivider(),
+            wrapMasterRow(
+              selected: activeDetail == SettingsDetailSection.routine,
+              child: SettingsRowTile(
+                key: const Key('settings_row_routine'),
+                leading: const SettingsIconBadge(icon: Icons.repeat_rounded),
+                title: 'Daily routine',
+                subtitle: routine.settingsSubtitle,
+                showChevron: true,
+                onTap: () => setState(() {
+                  _selectedDetail = SettingsDetailSection.routine;
+                }),
+              ),
+            ),
+            const SettingsDivider(),
+            SettingsRowTile(
+              key: const Key('settings_row_week_starts'),
+              leading: const SettingsIconBadge(
+                icon: Icons.calendar_today_outlined,
+              ),
+              title: 'Week starts on',
+              trailingValue: 'Monday',
+              showChevron: true,
+              onTap: () => _showInfoDialog(
+                context,
+                title: 'Week starts on Monday',
+                body:
+                    'Plan B currently starts weekly charts and summaries on '
+                    'Monday.',
+              ),
+            ),
+            const SettingsDivider(),
+            SettingsRowTile(
+              key: const Key('settings_row_midnight_rule'),
+              leading: const SettingsIconBadge(icon: Icons.bed_outlined),
+              title: 'Tasks crossing midnight',
+              subtitle: 'Count fully on the next day',
+              showChevron: true,
+              onTap: () => _showInfoDialog(
+                context,
+                title: 'Tasks crossing midnight',
+                body:
+                    'A task that crosses midnight (like Sleep 11 PM '
+                    '\u2013 7 AM) counts entirely against the day it '
+                    'ends, while still showing faded on the evening before.',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: PlanBPrimitives.spacing5),
+        SettingsSectionGroup(
+          title: 'App',
+          children: [
+            wrapMasterRow(
+              selected: activeDetail == SettingsDetailSection.appearance,
+              child: SettingsRowTile(
+                key: const Key('settings_row_appearance'),
+                leading: const SettingsIconBadge(
+                  icon: Icons.dark_mode_outlined,
+                ),
+                title: 'Appearance',
+                trailingValue: activeTheme.label,
+                showChevron: true,
+                onTap: () => setState(() {
+                  _selectedDetail = SettingsDetailSection.appearance;
+                }),
+              ),
+            ),
+            const SettingsDivider(),
+            wrapMasterRow(
+              selected: activeDetail == SettingsDetailSection.notifications,
+              child: SettingsRowTile(
+                key: const Key('settings_row_notifications'),
+                leading: const SettingsIconBadge(
+                  icon: Icons.notifications_none_rounded,
+                ),
+                title: 'Notifications',
+                showChevron: true,
+                onTap: () => setState(() {
+                  _selectedDetail = SettingsDetailSection.notifications;
+                }),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: PlanBPrimitives.spacing5),
+        SettingsSectionGroup(
+          title: 'About',
+          children: [
+            SettingsRowTile(
+              key: const Key('settings_row_terms'),
+              leading: const SettingsIconBadge(
+                icon: Icons.description_outlined,
+              ),
+              title: 'Terms of Service',
+              showChevron: true,
+              onTap: () => showPlanBLegalPlaceholderDialog(
+                context,
+                title: 'Terms of Service',
+              ),
+            ),
+            const SettingsDivider(),
+            SettingsRowTile(
+              key: const Key('settings_row_privacy'),
+              leading: const SettingsIconBadge(icon: Icons.shield_outlined),
+              title: 'Privacy Policy',
+              showChevron: true,
+              onTap: () => showPlanBLegalPlaceholderDialog(
+                context,
+                title: 'Privacy Policy',
+              ),
+            ),
+            const SettingsDivider(),
+            const SettingsRowTile(
+              key: Key('settings_row_version'),
+              leading: SettingsIconBadge(icon: Icons.info_outline_rounded),
+              title: 'App version',
+              trailingValue: kPlanBAppVersion,
+            ),
+          ],
+        ),
+        const SizedBox(height: PlanBPrimitives.spacing5),
+        SettingsSectionGroup(
+          title: 'Account',
+          children: [
+            SettingsRowTile(
+              key: const Key('settings_row_sign_out'),
+              leading: const SettingsIconBadge(
+                icon: Icons.logout_rounded,
+                destructive: true,
+              ),
+              title: 'Sign out',
+              destructive: true,
+              onTap: () => _handleSignOut(context, ref),
+            ),
+            const SettingsDivider(),
+            SettingsRowTile(
+              key: const Key('settings_row_delete_account'),
+              leading: const SettingsIconBadge(
+                icon: Icons.delete_outline_rounded,
+                destructive: true,
+              ),
+              title: 'Delete account',
+              subtitle: 'Removes all your tasks, todos and dump tasks',
+              destructive: true,
+              onTap: () => unawaited(context.push('/settings/delete-account')),
+            ),
+          ],
+        ),
+      ],
+    );
+
+    final detailPane = switch (activeDetail) {
+      SettingsDetailSection.labels => const SettingsLabelsDetailCard(),
+      SettingsDetailSection.routine => const SettingsRoutineDetailCard(),
+      SettingsDetailSection.appearance => const SettingsAppearanceDetailCard(),
+      SettingsDetailSection.notifications =>
+        const SettingsNotificationsDetailCard(),
+    };
+
+    return SettingsResponsiveChrome(
+      profile: profile,
+      child: ColoredBox(
+        color: planBResponsiveCanvasColor(theme),
+        child: SafeArea(
+          left: false,
+          child: ListView(
+            padding: EdgeInsets.symmetric(
+              horizontal: horizontalPad,
+              vertical: PlanBPrimitives.spacing6,
+            ),
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: isDesktop
+                        ? PlanBContentWidth.desktopDashboard
+                        : PlanBContentWidth.tabletContent,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      PlanBPageTopBar(
+                        title: 'Profile & Settings',
+                        onNotificationsTap: () => setState(() {
+                          _selectedDetail = SettingsDetailSection.notifications;
+                        }),
+                      ),
+                      const SizedBox(height: PlanBPrimitives.spacing5),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          if (constraints.maxWidth < 560) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                masterColumn,
+                                const SizedBox(
+                                  height: PlanBPrimitives.spacing5,
+                                ),
+                                detailPane,
+                              ],
+                            );
+                          }
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(flex: 4, child: masterColumn),
+                              const SizedBox(width: PlanBPrimitives.spacing6),
+                              Expanded(flex: 6, child: detailPane),
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: PlanBPrimitives.spacing4),
+                      const PlanBFooter(tagline: PlanBFooter.calendarTagline),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
