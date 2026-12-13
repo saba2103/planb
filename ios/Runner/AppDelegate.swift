@@ -12,5 +12,24 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    let settingsChannel = FlutterMethodChannel(
+      name: "app.planb/system_settings",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+    settingsChannel.setMethodCallHandler { call, result in
+      if call.method == "openAppSettings" {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else {
+          result(false)
+          return
+        }
+        DispatchQueue.main.async {
+          UIApplication.shared.open(url, options: [:]) { opened in
+            result(opened)
+          }
+        }
+      } else {
+        result(FlutterMethodNotImplemented)
+      }
+    }
   }
 }
