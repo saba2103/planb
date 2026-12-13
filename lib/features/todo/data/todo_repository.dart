@@ -79,6 +79,20 @@ class TodoRepository {
     return TodoModel.fromJson(Map<String, Object?>.from(row));
   }
 
+  /// Reads all active (non-deleted) todos once from local SQLite.
+  Future<List<TodoModel>> getActiveTodos() async {
+    final db = _db;
+    if (db == null || db.closed) return const <TodoModel>[];
+    final rows = await db.getAll(
+      'SELECT * FROM todos '
+      'WHERE deleted_at IS NULL '
+      'ORDER BY date DESC, sort_order ASC, created_at ASC',
+    );
+    return rows
+        .map((r) => TodoModel.fromJson(Map<String, Object?>.from(r)))
+        .toList(growable: false);
+  }
+
   Future<TodoModel> createTodo({
     required String userId,
     required String title,

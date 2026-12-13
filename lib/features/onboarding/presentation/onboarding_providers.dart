@@ -12,6 +12,7 @@ import 'package:planb/core/recurrence/recurrence_spec.dart';
 import 'package:planb/core/time/day_budget.dart';
 import 'package:planb/core/time/day_policy.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
+import 'package:planb/features/notifications/presentation/notification_providers.dart';
 import 'package:planb/features/onboarding/data/device_time_zone_resolver.dart';
 import 'package:planb/features/onboarding/data/onboarding_repository.dart';
 import 'package:planb/features/onboarding/domain/notification_permission_hook.dart';
@@ -28,11 +29,12 @@ DeviceTimeZoneResolver deviceTimeZoneResolver(Ref ref) {
 }
 
 /// Provides the notification permission hook invoked right after Step 7
-/// (Routine). P08b overrides/replaces this with `flutter_local_notifications`.
-// TODO(P08b): Wire P08b's NotificationPermissionRequester implementation here.
+/// (Routine), wired to P08b's `flutter_local_notifications` + Web helper.
 @riverpod
 NotificationPermissionRequester notificationPermissionRequester(Ref ref) {
-  return const NoOpNotificationPermissionRequester();
+  return PlanBNotificationPermissionRequester(
+    ref.read(notificationPermissionControllerProvider.notifier),
+  );
 }
 
 /// Immutable UI state for PlanB's 8-step onboarding flow.
@@ -369,7 +371,7 @@ class OnboardingController extends _$OnboardingController {
   /// Advances from the current step to the next step, running step-specific
   /// side effects (Step 1 profile identity save; Step 7 notification
   /// permission prompt hook; Step 8 atomic completion).
-  Future<bool> nextStep() async {
+  Future<bool> nextStep({bool requestNotifications = true}) async {
     if (!state.canContinue) return false;
 
     switch (state.step) {
@@ -392,13 +394,15 @@ class OnboardingController extends _$OnboardingController {
 
       case OnboardingStep.routine:
         // Notification permission ask happens right after the routine step
-        // (docs/decisions.md & P08a item 8).
-        try {
-          await ref
-              .read(notificationPermissionRequesterProvider)
-              .requestPermissionAfterRoutine();
-        } on Object {
-          // Never block onboarding if OS/browser declines or fails.
+        // (docs/decisions.md & P08a item 8), after P08b's explainer dialog.
+        if (requestNotifications) {
+          try {
+            await ref
+                .read(notificationPermissionRequesterProvider)
+                .requestPermissionAfterRoutine();
+          } on Object {
+            // Never block onboarding if OS/browser declines or fails.
+          }
         }
         if (!ref.mounted) return false;
         _updateDraft(

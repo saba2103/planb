@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
 import 'package:planb/core/widgets/planb_button.dart';
+import 'package:planb/features/notifications/presentation/notification_permission_explainer_dialog.dart';
+import 'package:planb/features/notifications/presentation/notification_providers.dart';
 import 'package:planb/features/onboarding/domain/onboarding_models.dart';
 import 'package:planb/features/onboarding/presentation/onboarding_providers.dart';
 import 'package:planb/features/onboarding/presentation/steps/onboarding_fixed_flexible_step.dart';
@@ -43,7 +45,32 @@ class OnboardingScreen extends ConsumerWidget {
 
     Future<void> handleNext() async {
       final wasSummary = step == OnboardingStep.summary;
-      final ok = await controller.nextStep();
+      var requestNotifications = true;
+
+      if (step == OnboardingStep.routine &&
+          ref.read(notificationPermissionRequesterProvider)
+              is PlanBNotificationPermissionRequester) {
+        final snapshot = await ref
+            .read(notificationPermissionControllerProvider.notifier)
+            .refresh();
+        if (!context.mounted) return;
+        if (snapshot.shouldExplainBeforeRequest) {
+          requestNotifications =
+              await showNotificationPermissionExplainerDialog(
+                context,
+                isWeb: snapshot.isWeb,
+              );
+          if (!context.mounted) return;
+        } else {
+          // Already granted, denied, or unsupported — don't show a duplicate
+          // system prompt right after Routine.
+          requestNotifications = false;
+        }
+      }
+
+      final ok = await controller.nextStep(
+        requestNotifications: requestNotifications,
+      );
       if (ok && wasSummary) {
         onCompleted?.call();
       }

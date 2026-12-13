@@ -1,8 +1,8 @@
 /// Hook invoked right after Step 7 (Routine) in onboarding to ask the OS /
 /// browser for notification permission.
 ///
-/// P08b replaces [NoOpNotificationPermissionRequester] with the real
-/// `flutter_local_notifications` permission helper.
+/// Bound to P08b's `PlanBNotificationPermissionRequester` by default and
+/// overrideable in tests.
 abstract interface class NotificationPermissionRequester {
   /// Requests notification permission right after the Routine step.
   ///
@@ -11,9 +11,7 @@ abstract interface class NotificationPermissionRequester {
   Future<bool> requestPermissionAfterRoutine();
 }
 
-/// Default no-op implementation until P08b wires local notifications.
-// TODO(P08b): Replace NoOpNotificationPermissionRequester with P08b's
-// flutter_local_notifications permission helper.
+/// No-op implementation useful for isolated tests.
 class NoOpNotificationPermissionRequester
     implements NotificationPermissionRequester {
   const NoOpNotificationPermissionRequester();
