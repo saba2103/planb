@@ -56,10 +56,8 @@ AsyncValue<List<LabelWithCount>> labelsWithCounts(Ref ref) {
   return labelsAsync.whenData(
     (labels) => labels
         .map(
-          (label) => LabelWithCount(
-            label: label,
-            taskCount: counts[label.id] ?? 0,
-          ),
+          (label) =>
+              LabelWithCount(label: label, taskCount: counts[label.id] ?? 0),
         )
         .toList(growable: false),
   );

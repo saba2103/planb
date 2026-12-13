@@ -216,22 +216,23 @@ RoutineOverviewSnapshot buildRoutineOverviewSnapshot({
       if (!label.isDeleted) label.id: label,
   };
 
-  final activeFixed = seriesList
-      .where(
-        (series) =>
-            !series.isDeleted &&
-            series.kind == TaskKind.fixed &&
-            (series.endsOn == null ||
-                !series.endsOn!.isBefore(normalizedToday)),
-      )
-      .toList()
-    ..sort((a, b) {
-      final aStart = a.startMinute ?? 100000;
-      final bStart = b.startMinute ?? 100000;
-      final startCmp = aStart.compareTo(bStart);
-      if (startCmp != 0) return startCmp;
-      return a.title.toLowerCase().compareTo(b.title.toLowerCase());
-    });
+  final activeFixed =
+      seriesList
+          .where(
+            (series) =>
+                !series.isDeleted &&
+                series.kind == TaskKind.fixed &&
+                (series.endsOn == null ||
+                    !series.endsOn!.isBefore(normalizedToday)),
+          )
+          .toList()
+        ..sort((a, b) {
+          final aStart = a.startMinute ?? 100000;
+          final bStart = b.startMinute ?? 100000;
+          final startCmp = aStart.compareTo(bStart);
+          if (startCmp != 0) return startCmp;
+          return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+        });
 
   final items = activeFixed
       .map((series) {

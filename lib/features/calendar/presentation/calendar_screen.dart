@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -140,11 +139,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             trailingAction: _HeaderNewTaskButton(
               onPressed: () => _openCreateTask(context, selectedDate),
             ),
-            onAvatarTap: () {
-              if (kDebugMode) {
-                unawaited(context.push('/dev/sync'));
-              }
-            },
+            onAvatarTap: () => unawaited(context.push('/settings')),
           ),
           // Pinned calendar controls: month header, date strip, mini 24h bar,
           // and optional Anytime strip.
