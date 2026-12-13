@@ -178,6 +178,37 @@ class DumpTaskRepository {
         });
   }
 
+  /// Watches UTC `cleared_at` timestamps of all non-deleted cleared dump tasks.
+  ///
+  /// Charts uses these timestamps to compute `"dump tasks cleared"` counts per
+  /// week or month in the user's local timezone without ever counting dump
+  /// tasks as scheduled time.
+  Stream<List<DateTime>> watchClearedDumpTimestamps() {
+    final db = _db;
+    if (db == null || db.closed) {
+      return Stream<List<DateTime>>.value(const <DateTime>[]);
+    }
+    return db
+        .watch(
+          'SELECT cleared_at FROM dump_tasks '
+          'WHERE deleted_at IS NULL AND cleared_at IS NOT NULL '
+          'ORDER BY cleared_at ASC',
+        )
+        .map((rows) {
+          final timestamps = <DateTime>[];
+          for (final row in rows) {
+            final raw = row['cleared_at'];
+            if (raw is String && raw.isNotEmpty) {
+              final parsed = DateTime.tryParse(raw)?.toUtc();
+              if (parsed != null) {
+                timestamps.add(parsed);
+              }
+            }
+          }
+          return List<DateTime>.unmodifiable(timestamps);
+        });
+  }
+
   Future<DumpTaskModel?> getDumpTask(String id) async {
     final db = _db;
     if (db == null || db.closed) return null;
