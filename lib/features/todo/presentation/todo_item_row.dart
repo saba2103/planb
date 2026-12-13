@@ -341,10 +341,7 @@ class _TodoCheckboxGlyph extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(PlanBPrimitives.border7),
-        border: Border.all(
-          color: borderColor,
-          width: PlanBPrimitives.border3,
-        ),
+        border: Border.all(color: borderColor, width: PlanBPrimitives.border3),
       ),
       child: isDone
           ? Center(

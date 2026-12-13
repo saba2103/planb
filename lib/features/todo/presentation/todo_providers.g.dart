@@ -131,7 +131,7 @@ final class TodoActionsControllerProvider
         argument: null,
         retry: null,
         name: r'todoActionsControllerProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -153,7 +153,7 @@ final class TodoActionsControllerProvider
 }
 
 String _$todoActionsControllerHash() =>
-    r'0a6927e3039cebe746667e4cdb564be63ded9c2a';
+    r'323a8e45be08c4f2ce12e9eeb8d1c2770f838065';
 
 /// Coordinates local-first Todo mutations, privacy-safe analytics, and mobile
 /// haptic feedback.

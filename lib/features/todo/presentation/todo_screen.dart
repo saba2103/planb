@@ -56,7 +56,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
   bool _isHeaderCollapsed = false;
   bool _isDraggingTodo = false;
 
-  static const double _collapseThreshold = 48;
+  static const double _collapseThreshold = 156;
   static const double _maxContentWidth = 640;
 
   @override
@@ -245,16 +245,10 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
     final oldestKeyStr = snapshot.oldestOverdueDateKey;
     if (oldestKeyStr == null) return;
 
-    if (_collapsedDates.contains(oldestKeyStr)) {
-      setState(() {
-        _collapsedDates.remove(oldestKeyStr);
-      });
-    }
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    void scrollNow() {
       if (!mounted) return;
       final groupContext = _groupKeys[oldestKeyStr]?.currentContext;
-      if (groupContext != null) {
+      if (groupContext != null && groupContext.mounted) {
         Scrollable.ensureVisible(
           groupContext,
           alignment: 0.08,
@@ -283,7 +277,16 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
               }),
         );
       }
-    });
+    }
+
+    if (_collapsedDates.contains(oldestKeyStr)) {
+      setState(() {
+        _collapsedDates.remove(oldestKeyStr);
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) => scrollNow());
+    } else {
+      scrollNow();
+    }
   }
 
   void _showCalmSnackBar(String message) {
@@ -336,6 +339,15 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
               ],
             ),
           ),
+          if (_isDraggingTodo && snapshot != null)
+            _QuickDateDropBar(
+              today: today,
+              tomorrow: addDays(today, 1),
+              showToday: !snapshot.groups.any((g) => g.isToday),
+              showTomorrow: !snapshot.groups.any((g) => g.isTomorrow),
+              onDropToDate: (todo, targetDate) =>
+                  unawaited(_handleMoveTodoToDate(todo, targetDate)),
+            ),
           TodoInputBar(
             controller: _inputController,
             focusNode: _inputFocusNode,
@@ -437,10 +449,6 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
           ];
         }
 
-        final tomorrow = addDays(today, 1);
-        final hasTodayGroup = snapshot.groups.any((g) => g.isToday);
-        final hasTomorrowGroup = snapshot.groups.any((g) => g.isTomorrow);
-
         return [
           SliverToBoxAdapter(
             child: _CenteredTodoBody(
@@ -457,19 +465,6 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
                       onTapShow: () => _scrollToOldestOverdue(snapshot),
                     ),
                     const SizedBox(height: PlanBPrimitives.spacing6),
-                  ],
-                  if (_isDraggingTodo &&
-                      (!hasTodayGroup || !hasTomorrowGroup)) ...[
-                    _QuickDateDropTargets(
-                      today: today,
-                      tomorrow: tomorrow,
-                      showToday: !hasTodayGroup,
-                      showTomorrow: !hasTomorrowGroup,
-                      onDropToDate: (todo, targetDate) => unawaited(
-                        _handleMoveTodoToDate(todo, targetDate),
-                      ),
-                    ),
-                    const SizedBox(height: PlanBPrimitives.spacing4),
                   ],
                   for (var i = 0; i < snapshot.groups.length; i++) ...[
                     if (i > 0) const SizedBox(height: PlanBPrimitives.spacing6),
@@ -681,8 +676,8 @@ class _TodoHeroBanner extends StatelessWidget {
   }
 }
 
-class _QuickDateDropTargets extends StatelessWidget {
-  const _QuickDateDropTargets({
+class _QuickDateDropBar extends StatelessWidget {
+  const _QuickDateDropBar({
     required this.today,
     required this.tomorrow,
     required this.showToday,
@@ -698,25 +693,40 @@ class _QuickDateDropTargets extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: PlanBPrimitives.spacing2,
-      runSpacing: PlanBPrimitives.spacing2,
-      children: [
-        if (showToday)
-          _QuickDropChip(
-            key: const Key('todo_quick_drop_today'),
-            label: 'Move to Today',
-            targetDate: today,
-            onDrop: (todo) => onDropToDate(todo, today),
-          ),
-        if (showTomorrow)
-          _QuickDropChip(
-            key: const Key('todo_quick_drop_tomorrow'),
-            label: 'Move to Tomorrow',
-            targetDate: tomorrow,
-            onDrop: (todo) => onDropToDate(todo, tomorrow),
-          ),
-      ],
+    if (!showToday && !showTomorrow) return const SizedBox.shrink();
+    final colors = context.planBColors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surfaceDefault,
+        border: Border(top: BorderSide(color: colors.borderDefault)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: PlanBPrimitives.spacing5,
+          vertical: PlanBPrimitives.spacing2,
+        ),
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          spacing: PlanBPrimitives.spacing2,
+          runSpacing: PlanBPrimitives.spacing2,
+          children: [
+            if (showToday)
+              _QuickDropChip(
+                key: const Key('todo_quick_drop_today'),
+                label: 'Move to Today',
+                targetDate: today,
+                onDrop: (todo) => onDropToDate(todo, today),
+              ),
+            if (showTomorrow)
+              _QuickDropChip(
+                key: const Key('todo_quick_drop_tomorrow'),
+                label: 'Move to Tomorrow',
+                targetDate: tomorrow,
+                onDrop: (todo) => onDropToDate(todo, tomorrow),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
