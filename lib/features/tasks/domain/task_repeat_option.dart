@@ -275,6 +275,28 @@ class TaskRepeatConfig {
     }
   }
 
+  /// Human-readable repeat badge copy shown in Task Detail
+  /// (e.g. `"Daily"`, `"Mon – Fri"`, `"Every Mon, Wed, Fri"`,
+  /// `"Every Monday"`).
+  String detailSummary(DateTime anchorDate) {
+    switch (preset) {
+      case TaskRepeatPreset.none:
+        return '';
+      case TaskRepeatPreset.daily:
+        return 'Daily';
+      case TaskRepeatPreset.weekly:
+        return 'Every ${weekdayFullName(anchorDate.weekday)}';
+      case TaskRepeatPreset.weekdays:
+        return 'Mon \u2013 Fri';
+      case TaskRepeatPreset.chosenWeekdays:
+        final ordered = _sortedWeekdays(weekdays, anchorDate);
+        if (_isMondayToFriday(ordered)) return 'Mon \u2013 Fri';
+        return 'Every ${formatWeekdayList(ordered)}';
+      case TaskRepeatPreset.custom:
+        return _customSummary(anchorDate);
+    }
+  }
+
   /// Shorter phrasing used inside sentences such as
   /// `"“Work” repeats Mon – Fri."`.
   String sentenceSummary(DateTime anchorDate) {

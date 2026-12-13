@@ -870,6 +870,16 @@ class TaskRepository {
       <Object?>[nowIso, nowIso, id],
     );
   }
+
+  /// Restores a previously soft-deleted task by clearing `deleted_at`.
+  Future<void> restoreTask(String id) async {
+    final db = _requireDb;
+    final nowIso = clock.nowUtc().toIso8601String();
+    await db.execute(
+      'UPDATE tasks SET deleted_at = NULL, updated_at = ? WHERE id = ?',
+      <Object?>[nowIso, id],
+    );
+  }
 }
 
 @riverpod

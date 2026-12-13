@@ -1,0 +1,35 @@
+{
+  "summary": "Built the Calendar tab (/calendar and shareable /calendar/:date) and Task Detail sheet (/task/:id with optional occurrence date query parameter) following the approved Main design (deferred D04 R2 Task Detail check-in excluded; drag-to-move out of scope). Implemented pure-Dart CalendarDaySnapshot and interval-graph column packing (computeCalendarGridBlocks) wrapping HomeDaySnapshot so Home, Calendar, and Task Detail share identical day totals, timed/untimed task lists, and midnight-crossing countsTomorrow spillover; added TaskRepository.restoreTask (Undo), TaskSeriesRepository.watchTaskSeriesById, TaskRepeatConfig.detailSummary ('Every Mon, Wed, Fri', 'Mon – Fri', 'Daily', etc.), and privacy-safe PlanBAnalytics.trackTaskDeleted (never logging titles). Built CalendarScreen with the blue PlanBTitleBar header and white New Task CTA, CalendarMonthHeader (< / > arrows + 'Today' jump chip), auto-centered horizontal CalendarDateStrip (today outlined blue, selected filled blue), HomeMiniTimeline (nullable now marker for non-today dates), pinned horizontal CalendarAnytimeStrip for untimed tasks, and 24-hour CalendarHourGrid (tappable empty hours opening /task/new pre-filled with date and hour, proportionally sized blocks with Fixed/Flexible tags, duration, and time range, side-by-side overlapping Flexible columns, faded dashed 'Counts tomorrow' blocks, red now line with time pill, auto-scroll to now on open, and calm empty/loading/error states). Built responsive TaskDetailSheet inside PlanBTaskSheetPage (bottom sheet on phone, dialog on tablet, side panel on desktop, browser back closes sheet) with inverted duration pill, title, time range, label/kind/repeat chips, swipeable PageView carousel of the day's tasks, outlined/solid TaskDetailMiniTimeline, Edit button launching P05b's form, one-off soft delete with Undo SnackBar, and TaskDeleteScopeSheet for repeating tasks (This task / This and following tasks / All tasks via SeriesEditor). Verified with 279 passing tests (38 new P06 unit, offline SQLite repo, agreement/integration, 200% text-scale, and 14 Light/Dark P06 golden tests plus 6 updated P01 Calendar goldens), zero analyzer warnings, and builds on iOS Simulator (live launch), Web Wasm, and Android debug APK.",
+  "deviations": [
+    "Used a red now pill and red 2 px horizontal line across the Calendar hour grid per P06 ('a red now line'), whereas Figma's static Calendar frame drew the 12:34 PM pill and line in black/dark grey.",
+    "Added a subtle 'Fixed'/'Flexible' kind chip alongside the single label chip and repeat pill in Task Detail (Figma showed two placeholder labels 'Health' and 'Essentials', whereas docs/decisions.md specifies one label per task).",
+    "Omitted the decorative vertical scroll-minimap strip from Figma's static Calendar frame so overlapping side-by-side blocks keep full horizontal width on 390 px screens and at 200% text scale.",
+    "Kept the pinned horizontal Anytime strip and empty-day notice above the scrollable 24h hour grid so untimed tasks and empty-day guidance remain visible even when the grid auto-scrolls to the current time.",
+    "Android verified via debug APK build only because no Android AVD/emulator is installed on the host."
+  ],
+  "product_questions": [
+    {
+      "question": "When a user deletes a repeating task from Task Detail (any of the three scopes), should a brief confirmation SnackBar stay without Undo (current simplest default, since multi-row series splits/truncations can be complex to reverse) or should single-occurrence ('This task') cancellation also offer an Undo action?",
+      "blocking": false
+    }
+  ],
+  "review_items": [
+    "Open the Calendar tab (/calendar) and verify the blue header, month arrows, horizontal date chip strip (today outlined blue, selected filled blue), mini 24h bar, Anytime strip for untimed tasks, and auto-scroll to the red now line.",
+    "Switch dates via the date strip and month arrows and verify the URL updates to /calendar/YYYY-MM-DD (shareable on web) and the 'Today' chip jumps back.",
+    "Check overlapping Flexible blocks sitting side by side and faded dashed 'Counts tomorrow' blocks at 11 PM for midnight-crossing tasks.",
+    "Tap an empty hour on the grid to verify Create Task opens pre-filled with that date and start time.",
+    "Tap a task block to open Task Detail, swipe the carousel across the day's tasks (watching the mini timeline highlight follow), tap Edit, test browser back closing the sheet on web, delete a one-off task and tap Undo, and delete a repeating task across all three scopes in the Delete Scope sheet."
+  ],
+  "platforms_run": [
+    "ios",
+    "web",
+    "android (debug APK build)"
+  ],
+  "left_for_later": [
+    "R2 'Task Detail: How did it go' check-in if approved after end-to-end build (D04).",
+    "Drag-to-move / drag-to-resize blocks on the Calendar hour grid (explicitly out of scope for P06).",
+    "Calendar multi-column tablet/desktop layout polish (P10a).",
+    "Wire Calendar header avatar tap to Profile/Settings (P09b).",
+    "Live Android emulator run once an AVD is installed."
+  ]
+}
