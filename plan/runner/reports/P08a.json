@@ -1,0 +1,37 @@
+{
+  "summary": "Built the approved 8-step Main design /onboarding flow (excluding deferred D07 R5 revamp) so new accounts go Auth -> Onboarding -> Home and land on a pre-filled day with Sleep and Routine saved as repeating Fixed tasks. Added a local-only PowerSync table (onboarding_progress) for resumable mid-flow progress that survives app kills without queueing remote sync writes, cross-platform device IANA time zone detection (native iOS/Android MethodChannel + Wasm-safe Intl.DateTimeFormat), pure-Dart onboarding domain models with DayBudget summary computation and RRULE generation, a TODO(P08b) NotificationPermissionRequester hook invoked right after Step 7 (Routine), atomic SQLite completion committing profiles (display_name, time_zone, onboarding_done = true), starter/edited labels, midnight-crossing daily Sleep (11 PM - 7 AM -> start_minute = -60, 480 min counting 8h on the wake day), and enabled repeating Fixed routine series, plus privacy-safe onboarding_completed analytics and 34 new tests (domain, real PowerSync SQLite repo, full Auth -> Onboarding -> Home E2E widget, 200% text-scale, and 16 Light/Dark goldens covering all 8 steps).",
+  "deviations": [
+    "Used PlanBTypography.h5 (24px Bold) and semantic design tokens from tokens.dart rather than hardcoded 26px/13px/11px sizes so zero hardcoded typography, spacing, or colour values exist in widgets.",
+    "Used LabelColour.yellow.foregroundOn (black text on yellow) for the Essentials starter label chip to keep WCAG AA contrast consistent with PlanBChipSm rather than Figma's white-on-yellow.",
+    "Computed Step 8 weekend available time dynamically via DayBudget (13h for default routine: 24h - 8h Sleep - 1h Getting Ready - 1h Lunch - 1h Dinner) instead of Figma's static 12h 30m placeholder copy.",
+    "Added a '+ Add label' button below the 7 starter chips on Step 5 and tap-to-edit bottom sheets for labels and routine items so both starter labels and routine schedules are fully editable during onboarding while keeping tap targets >= 44px.",
+    "Verified Android via debug APK build only (no Android emulator/AVD installed on host); verified Web via Wasm bundle compilation (flutter build web --wasm) and live launch on iOS Simulator (iPhone 18 Pro, iOS 27.2)."
+  ],
+  "product_questions": [
+    {
+      "question": "Should 'Skip' on Steps 1-5 jump straight to Step 6 (Sleep, keeping default starter labels and any entered name, our current default so Skip is always distinct from Next) or advance one step / skip the entire onboarding flow to Home?",
+      "blocking": false
+    },
+    {
+      "question": "Figma Step 7 (2178:71402) toggles both Work (9 AM - 6 PM, Mon-Fri) and Lunch (1 PM, 1h, Daily) ON by default as Fixed tasks, which overlap on weekdays. Should onboarding keep them both Fixed as designed (current default) or split Work / make Lunch Flexible?",
+      "blocking": false
+    }
+  ],
+  "review_items": [
+    "Walk through all 8 onboarding steps on iOS Simulator / Chrome (Name -> Plan Backwards -> Fixed/Flexible -> Todo & Dump -> Labels -> Sleep -> Routine -> Summary) in Light and Dark mode.",
+    "Tap starter label chips on Step 5 to rename/recolour and tap routine rows or '+ Add something else' on Step 7 to adjust times, durations, and weekdays.",
+    "Confirm Step 8 Summary donut and weekday/weekend DayBudget readout match expectations, then tap 'Start Planning' and verify Sleep (8h on wake day) and Routine tasks appear on Home for today and tomorrow.",
+    "Kill and relaunch the app mid-onboarding to verify it resumes at the exact same step."
+  ],
+  "platforms_run": [
+    "ios",
+    "web",
+    "android (debug APK build only; no AVD installed)"
+  ],
+  "left_for_later": [
+    "Wire P08b's flutter_local_notifications permission helper into notificationPermissionRequesterProvider (marked TODO(P08b)).",
+    "Routine management screen in Settings (P09b) for post-onboarding edits.",
+    "Deferred D07 R5 Onboarding revamp (head start, why this works, notifications permission screen) if approved after the end-to-end build.",
+    "Live Android AVD emulator run once an AVD is installed."
+  ]
+}
