@@ -1,0 +1,39 @@
+{
+  "summary": "Built the production Todo tab (/todo) following the approved Main design (deferring D05 R3 revamp progress/when chips). Added pure-Dart TodoListSnapshot and TodoDateGroup domain grouping with midnight-reactive overdue derivation, extended TodoRepository with offline-queued updateTodoTitle, moveTodoToDate, and restoreTodo (Undo), and added privacy-safe PlanBTodoAnalytics helpers (never logging titles). Built TodoScreen with a green-themed collapsible hero header, compact scrolled 'N overdue' header pill plus Figma overdue banner ('N overdue · from <oldest date> · Show') that expands and scrolls to the oldest overdue date group, collapsible date sections acting as drag-and-drop targets (plus bottom quick Today/Tomorrow drop chips during drags), checklist rows with rounded-square checkboxes (light haptic on mobile when ticking, overdue border + indicator when past due, muted strikethrough when done), inline editing, soft delete with Undo SnackBar, bottom-pinned input bar ('Add a todo', Today/Tomorrow/date picker chips, Enter-to-add on web/mobile), calm empty/loading/error states, and PlanBFooter ('Sometimes, simple wins.'). Verified with 304 passing tests (25 new P07a unit, offline PowerSync SQLite, widget, fake-clock midnight rollover, drag-to-date, Home/Calendar isolation, 200% text-scale, and 10 Light/Dark P07a goldens plus 6 updated P01 Todo goldens), zero analyzer warnings, and Web Wasm, iOS Simulator (built & launched on iPhone 18 Pro), and Android debug APK builds.",
+  "deviations": [
+    "Applied subtle muted color and strikethrough text decoration to ticked todos for clearer visual completion state (Figma TodoTaskItem renders ticked text identical to unticked text).",
+    "Used PlanBFooter.todoTagline ('Sometimes, simple wins.') across empty and collapsed states per prompt item 6 (Figma Todo-Empty and Todo-HeaderCollapse had accidentally pasted Task Dump's 'Your brain's second pocket!' footer).",
+    "Ordered date groups chronologically newest-first (Future -> Tomorrow -> Today -> Past/Overdue) so Today/Tomorrow stay at the top, overdue todos remain on their own dates, and tapping 'N overdue' scrolls to the oldest overdue group; added a compact 'N overdue' pill in the collapsed green top bar once the overdue banner scrolls out of view.",
+    "Added a subtle 'Overdue' caption alongside the red-bordered checkbox on unticked past-date rows so overdue status is unmistakable per item as well as on the date heading.",
+    "Android verified via debug APK build only because no Android emulator/AVD is installed on the host."
+  ],
+  "product_questions": [
+    {
+      "question": "Should ticked todos keep subtle strikethrough and muted text (current default) or stay unstyled like the static Figma TodoTaskItem layer?",
+      "blocking": false
+    },
+    {
+      "question": "Should Todo date groups stay strictly chronological descending (Future -> Tomorrow -> Today -> Past/Overdue, with 'N overdue' scrolling to the oldest overdue group) or pin overdue groups above Today as in the static Figma Overdue frame?",
+      "blocking": false
+    }
+  ],
+  "review_items": [
+    "Open the Todo tab in Light and Dark mode, add todos for Today, Tomorrow, and a custom picked date (and test pressing Enter on web).",
+    "Tick/untick todos (check light haptic on iOS/Android), open the ⋮ menu to inline-edit and delete with the Undo SnackBar, and collapse/expand date groups.",
+    "Long-press and drag a todo onto another date group (or onto the bottom Move to Today/Tomorrow chips) to confirm its date updates cleanly.",
+    "Scroll down to verify the green hero header collapses into the compact green Todo bar with the 'N overdue' pill when overdue items exist, and tap 'N overdue' / 'Show' to jump to the oldest overdue group.",
+    "Confirm todos never appear on Home or Calendar and never change Available time."
+  ],
+  "platforms_run": [
+    "ios",
+    "web",
+    "android (debug apk build)"
+  ],
+  "left_for_later": [
+    "R3 Todo revamp (progress bar, 'when' chips) deferred under D05 until after the end-to-end build.",
+    "Avatar tap -> Profile/Settings navigation (P09b).",
+    "Evening open-todo local notification nudge (P08b).",
+    "Tablet/Desktop expanded multi-column layout polish (P10a).",
+    "Live Android emulator verification once an AVD is installed."
+  ]
+}
