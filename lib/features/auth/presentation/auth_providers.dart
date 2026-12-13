@@ -7,6 +7,7 @@ import 'package:planb/core/db/supabase_client_provider.dart';
 import 'package:planb/features/auth/data/auth_repository.dart';
 import 'package:planb/features/auth/domain/auth_models.dart';
 import 'package:planb/features/auth/domain/auth_route_state.dart';
+import 'package:planb/features/notifications/presentation/notification_providers.dart';
 import 'package:planb/features/settings/data/profile_model.dart';
 import 'package:planb/features/settings/data/profile_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -176,6 +177,13 @@ class AuthController extends _$AuthController {
     if (state.isSigningOut) return;
     state = state.copyWith(isSigningOut: true, clearError: true);
     try {
+      try {
+        await ref
+            .read(notificationSchedulerServiceProvider)
+            .cancelOwnedNotifications();
+      } on Object {
+        // Never block sign-out if local notification cleanup fails.
+      }
       await ref
           .read(activePowerSyncDatabaseProvider.notifier)
           .disconnectAndClear();

@@ -313,7 +313,7 @@ final class VoiceDumpControllerProvider
 }
 
 String _$voiceDumpControllerHash() =>
-    r'1335ac3706860d3ccf7fb3b4498e4d3a913555ca';
+    r'eadf2984392d7dedc3374c8e1e297ba2324d60e4';
 
 /// State machine for the Voice Dump bottom sheet (`permission -> listening ->
 /// review -> saved / error`).
