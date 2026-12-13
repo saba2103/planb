@@ -12,7 +12,7 @@ import 'package:planb/features/calendar/presentation/calendar_screen.dart';
 import 'package:planb/features/charts/presentation/charts_placeholder_screen.dart';
 import 'package:planb/features/home/presentation/home_screen.dart';
 import 'package:planb/features/onboarding/presentation/onboarding_placeholder_screen.dart';
-import 'package:planb/features/task_dump/presentation/task_dump_placeholder_screen.dart';
+import 'package:planb/features/task_dump/presentation/task_dump_screen.dart';
 import 'package:planb/features/tasks/presentation/create_edit_task_sheet.dart';
 import 'package:planb/features/tasks/presentation/task_detail_sheet.dart';
 import 'package:planb/features/tasks/presentation/task_form_controller.dart';
@@ -119,7 +119,7 @@ GoRouter createAppRouter({
               GoRoute(
                 path: '/dump',
                 name: 'dump',
-                builder: (context, state) => const TaskDumpPlaceholderScreen(),
+                builder: (context, state) => const TaskDumpScreen(),
               ),
             ],
           ),
@@ -138,7 +138,7 @@ GoRouter createAppRouter({
             title: q['title'],
             fromDumpId: q['fromDump'],
           );
-          return PlanBTaskSheetPage<void>(
+          return PlanBTaskSheetPage<DateTime?>(
             key: state.pageKey,
             name: state.name,
             child: CreateEditTaskSheet(launchArgs: args),
@@ -157,7 +157,7 @@ GoRouter createAppRouter({
             date: q['date'],
             initialScope: _parseEditScope(q['scope']),
           );
-          return PlanBTaskSheetPage<void>(
+          return PlanBTaskSheetPage<DateTime?>(
             key: state.pageKey,
             name: state.name,
             child: CreateEditTaskSheet(launchArgs: args),
