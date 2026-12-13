@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:planb/app.dart';
 import 'package:planb/core/router/app_router.dart';
 import 'package:planb/core/theme/theme_mode_provider.dart';
+import 'package:planb/core/time/clock.dart';
+import 'package:planb/core/time/clock_provider.dart';
+import 'package:planb/features/home/presentation/home_providers.dart';
 
 const _viewports = <String, Size>{
   '390': Size(390, 850),
@@ -39,7 +42,14 @@ void main() {
           final router = createAppRouter(initialLocation: routeEntry.value);
           addTearDown(router.dispose);
 
-          final container = ProviderContainer();
+          final container = ProviderContainer(
+            overrides: [
+              clockProvider.overrideWithValue(
+                FixedClock(DateTime.utc(2026, 12, 15, 7, 12, 49)),
+              ),
+              homeLiveTickerEnabledProvider.overrideWithValue(false),
+            ],
+          );
           addTearDown(container.dispose);
           container
               .read(themeModeControllerProvider.notifier)
