@@ -102,7 +102,7 @@ String? notificationWebNote(Ref ref) {
 ///
 /// Writes to local SQLite via [ProfileRepository] so changes sync via
 /// PowerSync and immediately trigger a local notification reschedule.
-@riverpod
+@Riverpod(keepAlive: true)
 class NotificationSettingsController extends _$NotificationSettingsController {
   int _lastEnabledTaskDefaultMin = kDefaultFixedReminderMin;
 
@@ -159,19 +159,19 @@ class NotificationSettingsController extends _$NotificationSettingsController {
   }) async {
     final userId = _activeUserId;
     if (userId == null) return false;
+    final profileRepo = ref.read(profileRepositoryProvider);
+    final scheduler = ref.read(notificationSchedulerServiceProvider);
     try {
-      await ref
-          .read(profileRepositoryProvider)
-          .updateNotificationSettings(
-            userId: userId,
-            updateTaskDefaultMin: updateTaskDefaultMin,
-            notifyTaskDefaultMin: notifyTaskDefaultMin,
-            notifyMorningEnabled: notifyMorningEnabled,
-            notifyMorningTime: notifyMorningTime,
-            notifyEveningEnabled: notifyEveningEnabled,
-            notifyEveningTime: notifyEveningTime,
-          );
-      unawaited(ref.read(notificationSchedulerServiceProvider).reschedule());
+      await profileRepo.updateNotificationSettings(
+        userId: userId,
+        updateTaskDefaultMin: updateTaskDefaultMin,
+        notifyTaskDefaultMin: notifyTaskDefaultMin,
+        notifyMorningEnabled: notifyMorningEnabled,
+        notifyMorningTime: notifyMorningTime,
+        notifyEveningEnabled: notifyEveningEnabled,
+        notifyEveningTime: notifyEveningTime,
+      );
+      unawaited(scheduler.reschedule());
       return true;
     } on Object {
       return false;

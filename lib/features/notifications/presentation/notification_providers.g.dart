@@ -174,7 +174,7 @@ final class NotificationSchedulerServiceProvider
 }
 
 String _$notificationSchedulerServiceHash() =>
-    r'75e1586f15d1accbddecb644ae7bdd6596ce523f';
+    r'93e27a8e0f9ec7085c5c548b7a7692c7cb40a324';
 
 /// Reactive effective notification settings from the active user's profile.
 ///
@@ -320,7 +320,7 @@ final class NotificationSettingsControllerProvider
         argument: null,
         retry: null,
         name: r'notificationSettingsControllerProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -342,7 +342,7 @@ final class NotificationSettingsControllerProvider
 }
 
 String _$notificationSettingsControllerHash() =>
-    r'3014360afc9d048952d9ca842f51449ba9a51f9e';
+    r'740f1a42523072f5a6d9ac886169528d4fddfd19';
 
 /// Settings mutations for P09b's Notifications section (toggles, Fixed default
 /// minutes, morning plan time, and evening todo nudge time).
@@ -417,7 +417,7 @@ final class NotificationPermissionControllerProvider
 }
 
 String _$notificationPermissionControllerHash() =>
-    r'13fa983b832ae61730f8a37f12c68fcfe5474517';
+    r'1f9c42f132cf82ad2e53e019b47f7c23b50d31c9';
 
 /// Manages cross-platform notification permission status, prompts, and opening
 /// system notification settings (shared by Onboarding P08a and Settings P09b).
@@ -504,7 +504,7 @@ final class NotificationCoordinatorProvider
 }
 
 String _$notificationCoordinatorHash() =>
-    r'dc5be7453740bececd17192dc275567a9d2dc405';
+    r'f54adbabc382fc905e035068745776dce13d43c0';
 
 /// Reactive coordinator that:
 /// 1. Reschedules on app start, app resume, and whenever `tasks`,
