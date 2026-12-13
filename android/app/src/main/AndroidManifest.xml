@@ -7,7 +7,12 @@
     <application
         android:label="PlanB"
         android:name="${applicationName}"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher">
+        <!-- Manual PostHog initialization in Dart so we respect AppConfig & Settings opt-in -->
+        <meta-data
+            android:name="com.posthog.posthog.AUTO_INIT"
+            android:value="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

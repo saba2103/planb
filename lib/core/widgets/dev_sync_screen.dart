@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:planb/core/analytics/analytics_lifecycle_host.dart';
 import 'package:planb/core/db/database_provider.dart';
 import 'package:planb/core/db/sync_status.dart';
+import 'package:planb/core/monitoring/sentry_bootstrap.dart';
 import 'package:planb/core/theme/label_colour.dart';
 import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
@@ -96,6 +98,19 @@ class _DevSyncScreenState extends ConsumerState<DevSyncScreen> {
       if (mounted) {
         setState(() => _statusFeedback = 'Upload deferred (offline?): $error');
       }
+    }
+  }
+
+  Future<void> _sendSentryTestError() async {
+    final sent = await sendSentryTestException(
+      platform: currentAnalyticsPlatformName(),
+    );
+    if (mounted) {
+      setState(
+        () => _statusFeedback = sent
+            ? 'Sent synthetic test error to Sentry.'
+            : 'Sentry is not enabled (configure SENTRY_DSN to test).',
+      );
     }
   }
 
@@ -222,11 +237,24 @@ class _DevSyncScreenState extends ConsumerState<DevSyncScreen> {
             ),
           ],
           const SizedBox(height: PlanBPrimitives.spacing3),
-          PlanBButton(
-            label: 'Flush Pending Uploads',
-            variant: PlanBButtonVariant.outline,
-            compact: true,
-            onPressed: _flushUploads,
+          Wrap(
+            spacing: PlanBPrimitives.spacing2,
+            runSpacing: PlanBPrimitives.spacing2,
+            children: [
+              PlanBButton(
+                label: 'Flush Pending Uploads',
+                variant: PlanBButtonVariant.outline,
+                compact: true,
+                onPressed: _flushUploads,
+              ),
+              PlanBButton(
+                key: const Key('dev_sync_sentry_test_button'),
+                label: 'Send Sentry Test Error',
+                variant: PlanBButtonVariant.outline,
+                compact: true,
+                onPressed: _sendSentryTestError,
+              ),
+            ],
           ),
         ],
       ),

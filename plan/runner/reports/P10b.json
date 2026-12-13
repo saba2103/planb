@@ -1,0 +1,35 @@
+{
+  "summary": "Implemented end-to-end release readiness for PlanB across Android, iOS, and Web: privacy-hardened PostHog analytics (`posthog_flutter 6.4.1`) initialized strictly from `--dart-define-from-file` with Supabase user-ID-only identification, runtime PII/title property scrubbing, all required events (`app_opened`, `onboarding_step`, `chart_viewed`, `settings_changed` alongside earlier task/todo/dump/onboarding events), and a persisted Settings 'Share usage data' toggle defaulting to OFF per deferred D10; hardened Sentry (`release`, `dist`, `environment`, `beforeSend` privacy scrubber, `sentry_dart_plugin` config, Android R8 ProGuard mapping + split debug symbols, iOS dSYMs, Web source maps, and a debug-only test-error trigger in `/dev/sync`); fixed a real iOS 27.2 spring-keyboard negative `viewInsets.bottom` crash in `PlanBResponsiveTaskContainer` discovered during live simulator testing; added a 7-flow `integration_test` suite (`integration_test/app_flows_test.dart`) passing live on iOS Simulator plus a multi-platform CI workflow (Chrome, Android emulator, iOS simulator); configured Cloudflare Pages Wasm deployment (`web/_headers` with COOP/COEP + PR previews + staging/prod deploys), `codemagic.yaml` (Play internal testing + TestFlight on `main`, production builds on `v*.*.*` tags), tag-gated production Supabase migrations + nightly production backups, branded iOS/Android app icons and Light/Dark splash screens, `ios/Runner/PrivacyInfo.xcprivacy`, `docs/store/` Play Data Safety & App Store privacy guides, and `docs/release.md`.",
+  "deviations": [
+    "Applied deferred decision D10: 'Share usage data' toggle in Settings defaults to OFF (`kDefaultShareUsageData = false`) rather than ON until Saba decides, and Terms/Privacy links keep their placeholder dialog until final URLs are confirmed.",
+    "Used `Cross-Origin-Embedder-Policy: credentialless` (paired with `Cross-Origin-Opener-Policy: same-origin`) in `web/_headers` so Flutter Wasm multi-threading and PowerSync web OPFS work without blocking cross-origin third-party assets; Supabase Web OAuth uses redirects rather than popups so `same-origin` stays compatible.",
+    "PostHog web (`posthog-js`) is loaded lazily via Wasm-safe `dart:js_interop` (`posthog_web_init_web.dart`) using `AppConfig.posthogKey` rather than hardcoding a key in `web/index.html`, ensuring zero keys in git and zero network calls while opted out.",
+    "Integration tests were executed live on the booted iOS Simulator (`iPhone 18 Pro`) and unit/widget/golden suites (516/516 passing), Web Wasm release build + headless Chrome load check, and Android obfuscated release AAB build (`71.1 MB` with split symbols + `mapping.txt`) were verified locally; live Android emulator, ChromeDriver `flutter drive`, hosted Cloudflare Pages deploy, Codemagic store uploads, and live PostHog/Sentry ingestion require Saba's external accounts, CI runners, and secrets."
+  ],
+  "product_questions": [
+    {
+      "question": "Confirm final default for the Settings 'Share usage data' toggle (currently OFF per deferred D10; P10b prompt notes default ON as an option) and final hosted Terms of Service / Privacy Policy URLs before public store submission.",
+      "blocking": false
+    },
+    {
+      "question": "Confirm whether tagged production Android builds from `codemagic.yaml` (`release-android`) should upload to Google Play's `internal` track for smoke-testing before manual promotion to Production (current safest default), or directly to `production` as a draft release.",
+      "blocking": false
+    }
+  ],
+  "review_items": [
+    "Review the new 'Share usage data' toggle in Profile & Settings (Light & Dark, Phone/Tablet/Desktop) and confirm copy and D10 default.",
+    "Review `docs/release.md`, `docs/store/play-data-safety.md`, and `docs/store/app-store-privacy.md`, then configure the listed GitHub Actions, Cloudflare Pages, Codemagic, Supabase, PowerSync, PostHog, and Sentry secrets.",
+    "Cut a test tag (e.g. `v1.0.0-rc.1` or `v1.0.0`) after provisioning external accounts to verify live TestFlight upload, Play internal track upload, Cloudflare Pages production deploy, PostHog events across all 3 platforms (spot-checking zero titles), and symbolicated Sentry test errors via `/dev/sync`."
+  ],
+  "platforms_run": [
+    "ios",
+    "web",
+    "android"
+  ],
+  "left_for_later": [
+    "Provision external accounts and secrets (Apple Developer, Google Play Console, Codemagic, Cloudflare Pages, prod Supabase + PowerSync, PostHog, Sentry) and push a test tag to verify end-to-end live deployments and CI runs on Chrome, Android emulator, and iOS simulator.",
+    "Spot-check live PostHog event payloads and symbolicated Sentry test crashes across Android, iOS, and Web once real keys are configured.",
+    "Replace placeholder Terms of Service and Privacy Policy dialogs with final hosted URLs once D10 is finalized.",
+    "Capture final store screenshots at the dimensions documented in `docs/release.md` and submit for App Store & Play Store review."
+  ]
+}

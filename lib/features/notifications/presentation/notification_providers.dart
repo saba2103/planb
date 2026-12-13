@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
+import 'package:planb/core/analytics/analytics_provider.dart';
+import 'package:planb/core/analytics/planb_analytics.dart';
 import 'package:planb/core/db/database_provider.dart';
 import 'package:planb/core/time/clock_provider.dart';
 import 'package:planb/core/time/date_math.dart';
@@ -119,34 +121,92 @@ class NotificationSettingsController extends _$NotificationSettingsController {
       ref.read(authUserStreamProvider).asData?.value?.id ??
       ref.read(currentProfileProvider).asData?.value?.userId;
 
-  Future<bool> setTaskRemindersEnabled({required bool enabled}) {
+  Future<bool> setTaskRemindersEnabled({required bool enabled}) async {
     final nextMin = enabled ? _lastEnabledTaskDefaultMin : null;
-    return _update(updateTaskDefaultMin: true, notifyTaskDefaultMin: nextMin);
+    final ok = await _update(
+      updateTaskDefaultMin: true,
+      notifyTaskDefaultMin: nextMin,
+    );
+    if (ok) {
+      ref
+          .read(planBAnalyticsProvider)
+          .trackSettingsChanged(
+            settingKey: 'notify_task_reminders',
+            value: '$enabled',
+          );
+    }
+    return ok;
   }
 
-  Future<bool> setDefaultTaskReminderMin(int? minutes) {
+  Future<bool> setDefaultTaskReminderMin(int? minutes) async {
     if (minutes != null) {
       _lastEnabledTaskDefaultMin = minutes;
     }
-    return _update(updateTaskDefaultMin: true, notifyTaskDefaultMin: minutes);
+    final ok = await _update(
+      updateTaskDefaultMin: true,
+      notifyTaskDefaultMin: minutes,
+    );
+    if (ok) {
+      ref
+          .read(planBAnalyticsProvider)
+          .trackSettingsChanged(
+            settingKey: 'notify_task_default_min',
+            value: minutes == null ? 'off' : '$minutes',
+          );
+    }
+    return ok;
   }
 
-  Future<bool> setMorningEnabled({required bool enabled}) {
-    return _update(notifyMorningEnabled: enabled);
+  Future<bool> setMorningEnabled({required bool enabled}) async {
+    final ok = await _update(notifyMorningEnabled: enabled);
+    if (ok) {
+      ref
+          .read(planBAnalyticsProvider)
+          .trackSettingsChanged(
+            settingKey: 'notify_morning_enabled',
+            value: '$enabled',
+          );
+    }
+    return ok;
   }
 
-  Future<bool> setMorningTime({required int hour, required int minute}) {
+  Future<bool> setMorningTime({required int hour, required int minute}) async {
     final minuteOfDay = (hour * minutesPerHour + minute) % minutesPerDay;
-    return _update(notifyMorningTime: formatMinuteOfDayToSqlTime(minuteOfDay));
+    final ok = await _update(
+      notifyMorningTime: formatMinuteOfDayToSqlTime(minuteOfDay),
+    );
+    if (ok) {
+      ref
+          .read(planBAnalyticsProvider)
+          .trackSettingsChanged(settingKey: 'notify_morning_time');
+    }
+    return ok;
   }
 
-  Future<bool> setEveningEnabled({required bool enabled}) {
-    return _update(notifyEveningEnabled: enabled);
+  Future<bool> setEveningEnabled({required bool enabled}) async {
+    final ok = await _update(notifyEveningEnabled: enabled);
+    if (ok) {
+      ref
+          .read(planBAnalyticsProvider)
+          .trackSettingsChanged(
+            settingKey: 'notify_evening_enabled',
+            value: '$enabled',
+          );
+    }
+    return ok;
   }
 
-  Future<bool> setEveningTime({required int hour, required int minute}) {
+  Future<bool> setEveningTime({required int hour, required int minute}) async {
     final minuteOfDay = (hour * minutesPerHour + minute) % minutesPerDay;
-    return _update(notifyEveningTime: formatMinuteOfDayToSqlTime(minuteOfDay));
+    final ok = await _update(
+      notifyEveningTime: formatMinuteOfDayToSqlTime(minuteOfDay),
+    );
+    if (ok) {
+      ref
+          .read(planBAnalyticsProvider)
+          .trackSettingsChanged(settingKey: 'notify_evening_time');
+    }
+    return ok;
   }
 
   Future<bool> _update({

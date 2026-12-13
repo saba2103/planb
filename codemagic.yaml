@@ -1,0 +1,307 @@
+# Codemagic CI/CD for PlanB (Android + iOS)
+#
+# Workflows:
+# - staging-android & staging-ios: triggered on merge to `main`, ship with
+#   staging env to Google Play internal testing and TestFlight.
+# - release-android & release-ios: triggered on version tag `v*.*.*`, ship with
+#   prod env to Google Play (production draft) and App Store Connect / TestFlight
+#   ready for manual store review submission.
+#
+# Required Codemagic Environment Variable Groups (configured in Codemagic UI):
+# - planb_staging_env: STAGING_ENV_JSON (contents of env/staging.json)
+# - planb_prod_env:    PROD_ENV_JSON (contents of env/prod.json)
+# - planb_sentry:      SENTRY_AUTH_TOKEN, SENTRY_ORG, SENTRY_PROJECT
+# - planb_play_store:  GCLOUD_SERVICE_ACCOUNT_CREDENTIALS (JSON key)
+# And Codemagic Integrations:
+# - app_store_connect: planb_asc_api_key (App Store Connect API key)
+# - Android keystore:  planb_android_keystore (auto-exports CM_KEYSTORE_*)
+
+definitions:
+  environment_common: &environment_common
+    flutter: 3.50.3
+    xcode: latest
+    java: 17
+    vars:
+      PACKAGE_NAME: app.planb.planb
+      BUNDLE_ID: app.planb.planb
+
+  scripts_common:
+    - &extract_version
+      name: Extract release version and build number
+      script: |
+        set -euo pipefail
+        PUBSPEC_VERSION="$(grep -E '^version:' pubspec.yaml | awk '{print $2}' | tr -d '\r')"
+        APP_VERSION="${PUBSPEC_VERSION%%+*}"
+        if [ -n "${CM_TAG:-}" ]; then
+          APP_VERSION="${CM_TAG#v}"
+        fi
+        APP_BUILD_NUMBER="${BUILD_NUMBER:-${PROJECT_BUILD_NUMBER:-1}}"
+        echo "APP_VERSION=$APP_VERSION" >> "$CM_ENV"
+        echo "APP_BUILD_NUMBER=$APP_BUILD_NUMBER" >> "$CM_ENV"
+        echo "SENTRY_RELEASE=planb@${APP_VERSION}+${APP_BUILD_NUMBER}" >> "$CM_ENV"
+        echo "Building PlanB ${APP_VERSION} (${APP_BUILD_NUMBER})"
+
+    - &flutter_pub_get
+      name: Get Flutter packages
+      script: flutter pub get
+
+workflows:
+  # ---------------------------------------------------------------------------
+  # STAGING · Android (merge to main -> Google Play internal testing)
+  # ---------------------------------------------------------------------------
+  staging-android:
+    name: Staging · Android (Play Internal)
+    max_build_duration: 45
+    instance_type: linux_x2
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+    environment:
+      <<: *environment_common
+      android_signing:
+        - planb_android_keystore
+      groups:
+        - planb_staging_env
+        - planb_sentry
+        - planb_play_store
+    scripts:
+      - *extract_version
+      - *flutter_pub_get
+      - name: Write staging env file
+        script: |
+          set -euo pipefail
+          printf '%s' "$STAGING_ENV_JSON" > env/staging.json
+      - name: Build Android AAB (staging, obfuscated + split debug symbols)
+        script: |
+          set -euo pipefail
+          flutter build appbundle \
+            --release \
+            --build-name="$APP_VERSION" \
+            --build-number="$APP_BUILD_NUMBER" \
+            --obfuscate \
+            --split-debug-info=build/android/symbols \
+            --dart-define-from-file=env/staging.json \
+            --dart-define="APP_VERSION=$APP_VERSION" \
+            --dart-define="APP_BUILD_NUMBER=$APP_BUILD_NUMBER" \
+            --dart-define="SENTRY_RELEASE=$SENTRY_RELEASE"
+      - name: Upload Android obfuscation & ProGuard symbols to Sentry
+        script: |
+          if [ -n "${SENTRY_AUTH_TOKEN:-}" ] && [ -n "${SENTRY_ORG:-}" ] && [ -n "${SENTRY_PROJECT:-}" ]; then
+            dart run sentry_dart_plugin \
+              --sentry-define=release="$SENTRY_RELEASE" \
+              --sentry-define=dist="$APP_BUILD_NUMBER" \
+              --sentry-define=upload_debug_symbols=true \
+              --sentry-define=upload_source_maps=false \
+              --sentry-define=symbols_path=build/android/symbols
+          fi
+    artifacts:
+      - build/app/outputs/bundle/release/*.aab
+      - build/app/outputs/mapping/release/mapping.txt
+      - build/android/symbols/**
+    publishing:
+      google_play:
+        credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+        track: internal
+        submit_as_draft: false
+
+  # ---------------------------------------------------------------------------
+  # STAGING · iOS (merge to main -> TestFlight)
+  # ---------------------------------------------------------------------------
+  staging-ios:
+    name: Staging · iOS (TestFlight)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: planb_asc_api_key
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+    environment:
+      <<: *environment_common
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: app.planb.planb
+      groups:
+        - planb_staging_env
+        - planb_sentry
+    scripts:
+      - *extract_version
+      - *flutter_pub_get
+      - name: Write staging env file
+        script: |
+          set -euo pipefail
+          printf '%s' "$STAGING_ENV_JSON" > env/staging.json
+      - name: Apply Xcode code signing profiles
+        script: xcode-project use-profiles
+      - name: Build iOS IPA (staging, obfuscated + dSYMs)
+        script: |
+          set -euo pipefail
+          flutter build ipa \
+            --release \
+            --build-name="$APP_VERSION" \
+            --build-number="$APP_BUILD_NUMBER" \
+            --obfuscate \
+            --split-debug-info=build/ios/symbols \
+            --export-options-plist=/Users/builder/export_options.plist \
+            --dart-define-from-file=env/staging.json \
+            --dart-define="APP_VERSION=$APP_VERSION" \
+            --dart-define="APP_BUILD_NUMBER=$APP_BUILD_NUMBER" \
+            --dart-define="SENTRY_RELEASE=$SENTRY_RELEASE"
+      - name: Upload iOS dSYMs & Dart symbols to Sentry
+        script: |
+          if [ -n "${SENTRY_AUTH_TOKEN:-}" ] && [ -n "${SENTRY_ORG:-}" ] && [ -n "${SENTRY_PROJECT:-}" ]; then
+            dart run sentry_dart_plugin \
+              --sentry-define=release="$SENTRY_RELEASE" \
+              --sentry-define=dist="$APP_BUILD_NUMBER" \
+              --sentry-define=upload_debug_symbols=true \
+              --sentry-define=upload_source_maps=false \
+              --sentry-define=symbols_path=build/ios/symbols
+          fi
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - build/ios/archive/Runner.xcarchive/dSYMs/**
+      - build/ios/symbols/**
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
+
+  # ---------------------------------------------------------------------------
+  # RELEASE · Android (version tag v*.*.* -> Play Store release candidate)
+  # ---------------------------------------------------------------------------
+  release-android:
+    name: Release · Android (Production)
+    max_build_duration: 45
+    instance_type: linux_x2
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: 'v*.*.*'
+          include: true
+    environment:
+      <<: *environment_common
+      android_signing:
+        - planb_android_keystore
+      groups:
+        - planb_prod_env
+        - planb_sentry
+        - planb_play_store
+    scripts:
+      - *extract_version
+      - *flutter_pub_get
+      - name: Write production env file
+        script: |
+          set -euo pipefail
+          printf '%s' "$PROD_ENV_JSON" > env/prod.json
+      - name: Build Android AAB (production, obfuscated + split debug symbols)
+        script: |
+          set -euo pipefail
+          flutter build appbundle \
+            --release \
+            --build-name="$APP_VERSION" \
+            --build-number="$APP_BUILD_NUMBER" \
+            --obfuscate \
+            --split-debug-info=build/android/symbols \
+            --dart-define-from-file=env/prod.json \
+            --dart-define="APP_VERSION=$APP_VERSION" \
+            --dart-define="APP_BUILD_NUMBER=$APP_BUILD_NUMBER" \
+            --dart-define="SENTRY_RELEASE=$SENTRY_RELEASE"
+      - name: Upload Android obfuscation & ProGuard symbols to Sentry
+        script: |
+          if [ -n "${SENTRY_AUTH_TOKEN:-}" ] && [ -n "${SENTRY_ORG:-}" ] && [ -n "${SENTRY_PROJECT:-}" ]; then
+            dart run sentry_dart_plugin \
+              --sentry-define=release="$SENTRY_RELEASE" \
+              --sentry-define=dist="$APP_BUILD_NUMBER" \
+              --sentry-define=upload_debug_symbols=true \
+              --sentry-define=upload_source_maps=false \
+              --sentry-define=symbols_path=build/android/symbols
+          fi
+    artifacts:
+      - build/app/outputs/bundle/release/*.aab
+      - build/app/outputs/mapping/release/mapping.txt
+      - build/android/symbols/**
+    publishing:
+      google_play:
+        credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+        # Ship tagged build to internal track (promoted to production in Play Console
+        # after final store review click; see docs/release.md).
+        track: internal
+        submit_as_draft: false
+
+  # ---------------------------------------------------------------------------
+  # RELEASE · iOS (version tag v*.*.* -> App Store Connect / TestFlight)
+  # ---------------------------------------------------------------------------
+  release-ios:
+    name: Release · iOS (Production)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: planb_asc_api_key
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: 'v*.*.*'
+          include: true
+    environment:
+      <<: *environment_common
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: app.planb.planb
+      groups:
+        - planb_prod_env
+        - planb_sentry
+    scripts:
+      - *extract_version
+      - *flutter_pub_get
+      - name: Write production env file
+        script: |
+          set -euo pipefail
+          printf '%s' "$PROD_ENV_JSON" > env/prod.json
+      - name: Apply Xcode code signing profiles
+        script: xcode-project use-profiles
+      - name: Build iOS IPA (production, obfuscated + dSYMs)
+        script: |
+          set -euo pipefail
+          flutter build ipa \
+            --release \
+            --build-name="$APP_VERSION" \
+            --build-number="$APP_BUILD_NUMBER" \
+            --obfuscate \
+            --split-debug-info=build/ios/symbols \
+            --export-options-plist=/Users/builder/export_options.plist \
+            --dart-define-from-file=env/prod.json \
+            --dart-define="APP_VERSION=$APP_VERSION" \
+            --dart-define="APP_BUILD_NUMBER=$APP_BUILD_NUMBER" \
+            --dart-define="SENTRY_RELEASE=$SENTRY_RELEASE"
+      - name: Upload iOS dSYMs & Dart symbols to Sentry
+        script: |
+          if [ -n "${SENTRY_AUTH_TOKEN:-}" ] && [ -n "${SENTRY_ORG:-}" ] && [ -n "${SENTRY_PROJECT:-}" ]; then
+            dart run sentry_dart_plugin \
+              --sentry-define=release="$SENTRY_RELEASE" \
+              --sentry-define=dist="$APP_BUILD_NUMBER" \
+              --sentry-define=upload_debug_symbols=true \
+              --sentry-define=upload_source_maps=false \
+              --sentry-define=symbols_path=build/ios/symbols
+          fi
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - build/ios/archive/Runner.xcarchive/dSYMs/**
+      - build/ios/symbols/**
+    publishing:
+      app_store_connect:
+        auth: integration
+        # Uploads to App Store Connect & TestFlight so Saba clicks Submit for Review
+        # once smoke-checked (see docs/release.md).
+        submit_to_testflight: true
+        submit_to_app_store: false
