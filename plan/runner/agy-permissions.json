@@ -23,8 +23,9 @@
       "command(find)",
       "command(grep)",
       "command(sed)",
-      "command(curl)"
+      "command(curl)",
+      "mcp(figma_figma/*)"
     ]
   },
-  "_note": "Merge the permissions block into ~/.gemini/antigravity-cli/settings.json. Remove anything you don't want agy to run unattended. Rule syntax is from the agy headless docs: command(name) or command(regex:...)."
+  "_note": "Merge the permissions block into ~/.gemini/antigravity-cli/settings.json. Remove anything you don't want agy to run unattended. Syntax: command(name), mcp(server/tool), mcp(server/*). figma_figma is the local Figma desktop MCP server."
 }

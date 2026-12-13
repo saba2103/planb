@@ -316,6 +316,13 @@ def run_prompt(b, p):
         run["result"] = "interrupted"
         event(b, f"{p['id']} interrupted. Run again to resume it.")
         return False
+    blocked = [d for d in denied if "auto-denied" in d or "no output produced" in d]
+    if blocked:
+        p["status"] = "failed"
+        p["note"] = "agy was blocked by a permission it can't ask for headless. Add the allow rule (see log), then retry. " + blocked[0][:200]
+        run["result"] = "permission-denied"
+        event(b, f"{p['id']} blocked by agy permissions: {blocked[0][:160]}")
+        return False
     if code != 0 or res.get("status") not in (None, "SUCCESS"):
         p["status"] = "failed"
         p["note"] = f"agy ended with {res.get('status') or code}: {str(res.get('error'))[:200]}"
@@ -333,7 +340,7 @@ def run_prompt(b, p):
             ok, metrics, tail = verify(p)
 
     if git("status", "--porcelain"):
-        git("add", "-A", "--", ".", ":!plan/runner/build.json")
+        git("add", "-A")  # build.json is gitignored
         git("commit", "-m", f"{p['id']}: runner commit of remaining changes", check=False)
     stat = git("diff", "--shortstat", f"{base}..HEAD", check=False)
     nums = {k: int(v) for v, k in re.findall(r"(\d+) (file|insertion|deletion)", stat)}
@@ -345,9 +352,13 @@ def run_prompt(b, p):
     )
     p["commit"] = run["commit"]
     report = read_report(b, p)
+    if ok and not report and run["files_changed"] == 0:
+        ok = False
+        tail = "agy changed no files and wrote no report"
+        p["note"] = "agy changed no files and wrote no report. See the log."
     if not ok:
         p["status"] = "failed"
-        p["note"] = "Verification still failing after fix rounds. See the log."
+        p["note"] = p.get("note") or "Verification still failing after fix rounds. See the log."
         run["result"] = "verify-failed"
         event(b, f"{p['id']} failed verification")
         return False
