@@ -179,6 +179,7 @@ class _ThemeMockupCanvas extends StatelessWidget {
         color: PlanBPrimitives.primaryNeutral850,
       ),
       ThemePreference.system => const Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(child: ColoredBox(color: PlanBPrimitives.primaryNeutral0)),
           Expanded(child: ColoredBox(color: PlanBPrimitives.primaryNeutral850)),

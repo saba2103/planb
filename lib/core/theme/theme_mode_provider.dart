@@ -30,10 +30,13 @@ ThemePreference themeModeToThemePreference(ThemeMode mode) {
 /// `profiles.theme` via [profileThemeSyncProvider].
 @Riverpod(keepAlive: true)
 class ThemeModeController extends _$ThemeModeController {
+  bool _hasExplicitOverride = false;
+
   @override
   ThemeMode build() => ThemeMode.system;
 
   void setThemeMode(ThemeMode mode) {
+    _hasExplicitOverride = true;
     if (state == mode) return;
     state = mode;
   }
@@ -41,21 +44,40 @@ class ThemeModeController extends _$ThemeModeController {
   void setThemePreference(ThemePreference preference) {
     setThemeMode(themePreferenceToThemeMode(preference));
   }
+
+  /// Applies a persisted `profiles.theme` change from local SQLite / PowerSync.
+  void syncFromProfile(ThemePreference preference, {required bool isInitial}) {
+    if (isInitial && _hasExplicitOverride) return;
+    final next = themePreferenceToThemeMode(preference);
+    if (state == next) return;
+    state = next;
+  }
+
+  /// Resets the active theme to [ThemeMode.system] on sign-out / account reset.
+  void resetToSystem() {
+    _hasExplicitOverride = false;
+    if (state == ThemeMode.system) return;
+    state = ThemeMode.system;
+  }
 }
 
 /// Synchronizes `profiles.theme` from local PowerSync SQLite into
 /// [themeModeControllerProvider] so startup and cross-device theme updates
-/// apply automatically without blocking standalone `setThemeMode` usage.
+/// apply automatically without clobbering explicit in-session overrides.
 @Riverpod(keepAlive: true)
 void profileThemeSync(Ref ref) {
+  ThemePreference? lastApplied;
   ref.listen<AsyncValue<ProfileModel?>>(currentProfileProvider, (
     previous,
     next,
   ) {
     final profile = next.asData?.value;
     if (profile == null) return;
+    final isInitial = lastApplied == null;
+    if (!isInitial && lastApplied == profile.theme) return;
+    lastApplied = profile.theme;
     ref
         .read(themeModeControllerProvider.notifier)
-        .setThemePreference(profile.theme);
+        .syncFromProfile(profile.theme, isInitial: isInitial);
   }, fireImmediately: true);
 }

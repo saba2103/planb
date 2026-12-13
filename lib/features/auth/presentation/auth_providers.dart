@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:meta/meta.dart';
 import 'package:planb/core/config/app_config_provider.dart';
 import 'package:planb/core/db/database_provider.dart';
@@ -149,7 +148,7 @@ class AuthActionState {
 
 /// Coordinates Google/Apple sign-in, calm error/cancel handling, and sign-out
 /// with local PowerSync database clearing.
-@riverpod
+@Riverpod(keepAlive: true)
 class AuthController extends _$AuthController {
   @override
   AuthActionState build() => const AuthActionState();
@@ -241,26 +240,25 @@ class AuthController extends _$AuthController {
     required bool signOutBackend,
     bool ignoreSignOutError = false,
   }) async {
+    final scheduler = ref.read(notificationSchedulerServiceProvider);
+    final dbNotifier = ref.read(activePowerSyncDatabaseProvider.notifier);
+    final authRepo = ref.read(authRepositoryProvider);
+    final themeNotifier = ref.read(themeModeControllerProvider.notifier);
+
     try {
-      await ref
-          .read(notificationSchedulerServiceProvider)
-          .cancelOwnedNotifications();
+      await scheduler.cancelOwnedNotifications();
     } on Object {
       // Never block sign-out/delete if local notification cleanup fails.
     }
-    await ref
-        .read(activePowerSyncDatabaseProvider.notifier)
-        .disconnectAndClear();
+    await dbNotifier.disconnectAndClear();
     if (signOutBackend) {
       try {
-        await ref.read(authRepositoryProvider).signOut();
+        await authRepo.signOut();
       } on Object {
         if (!ignoreSignOutError) rethrow;
       }
     }
-    ref
-        .read(themeModeControllerProvider.notifier)
-        .setThemeMode(ThemeMode.system);
+    themeNotifier.resetToSystem();
   }
 
   Future<AuthResult> _runSignIn(

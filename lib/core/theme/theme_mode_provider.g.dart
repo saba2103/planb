@@ -54,7 +54,7 @@ final class ThemeModeControllerProvider
 }
 
 String _$themeModeControllerHash() =>
-    r'38b8f2cdfbbc60ab0bc3a5ee2cefb0b0ecdbc74a';
+    r'f4dce598e90ab8c00d68a402bff722923e204b7e';
 
 /// Holds the active app [ThemeMode], defaulting to [ThemeMode.system].
 ///
@@ -81,21 +81,21 @@ abstract class _$ThemeModeController extends $Notifier<ThemeMode> {
 
 /// Synchronizes `profiles.theme` from local PowerSync SQLite into
 /// [themeModeControllerProvider] so startup and cross-device theme updates
-/// apply automatically without blocking standalone `setThemeMode` usage.
+/// apply automatically without clobbering explicit in-session overrides.
 
 @ProviderFor(profileThemeSync)
 final profileThemeSyncProvider = ProfileThemeSyncProvider._();
 
 /// Synchronizes `profiles.theme` from local PowerSync SQLite into
 /// [themeModeControllerProvider] so startup and cross-device theme updates
-/// apply automatically without blocking standalone `setThemeMode` usage.
+/// apply automatically without clobbering explicit in-session overrides.
 
 final class ProfileThemeSyncProvider
     extends $FunctionalProvider<void, void, void>
     with $Provider<void> {
   /// Synchronizes `profiles.theme` from local PowerSync SQLite into
   /// [themeModeControllerProvider] so startup and cross-device theme updates
-  /// apply automatically without blocking standalone `setThemeMode` usage.
+  /// apply automatically without clobbering explicit in-session overrides.
   ProfileThemeSyncProvider._()
     : super(
         from: null,
@@ -129,4 +129,4 @@ final class ProfileThemeSyncProvider
   }
 }
 
-String _$profileThemeSyncHash() => r'5e8d25525edd6fcc222b9da236e4b3f0fd38304a';
+String _$profileThemeSyncHash() => r'09087dad54bc90c36397535ad5ba849a5b1955f4';
