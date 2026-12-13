@@ -115,29 +115,54 @@ class _HomeCountdownClockState extends State<HomeCountdownClock>
   @override
   Widget build(BuildContext context) {
     final colors = context.planBColors;
+    final textScaler = MediaQuery.textScalerOf(context);
+    final textDirection = Directionality.of(context);
     final style = PlanBTypography.h5.copyWith(
       color: colors.textDefault,
       fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
     );
 
-    return RepaintBoundary(
-      key: const Key('home_countdown_repaint_boundary'),
-      child: ValueListenableBuilder<String>(
-        valueListenable: _formattedHours,
-        builder: (context, value, _) {
-          return Semantics(
-            liveRegion: false,
-            label: '$value hours left today',
-            child: Text(
-              value,
-              key: const Key('home_countdown_value'),
-              style: style,
-              textAlign: widget.textAlign,
-              maxLines: 1,
-              softWrap: false,
-            ),
-          );
-        },
+    // Measure the widest possible 5-decimal value ("25.00000" on DST fall-back
+    // days) so the RepaintBoundary receives tight constraints and acts as both
+    // a repaint boundary AND a relayout boundary: ticks never trigger layout
+    // or repaints on any sibling widget (e.g. donut or timeline).
+    final probe = TextPainter(
+      text: TextSpan(text: '88.88888', style: style),
+      maxLines: 1,
+      textDirection: textDirection,
+      textScaler: textScaler,
+    )..layout();
+    final tightWidth = probe.width.ceilToDouble() + PlanBPrimitives.spacing1;
+    final tightHeight = probe.height.ceilToDouble();
+    probe.dispose();
+
+    return SizedBox(
+      width: tightWidth,
+      height: tightHeight,
+      child: RepaintBoundary(
+        key: const Key('home_countdown_repaint_boundary'),
+        child: ValueListenableBuilder<String>(
+          valueListenable: _formattedHours,
+          builder: (context, value, _) {
+            return Semantics(
+              liveRegion: false,
+              label: '$value hours left today',
+              child: Align(
+                alignment: widget.textAlign == TextAlign.left
+                    ? Alignment.centerLeft
+                    : Alignment.centerRight,
+                child: Text(
+                  value,
+                  key: const Key('home_countdown_value'),
+                  style: style,
+                  textAlign: widget.textAlign,
+                  maxLines: 1,
+                  softWrap: false,
+                ),
+              ),
+            );
+          },
+        ),
       ),
     );
   }

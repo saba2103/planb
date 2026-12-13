@@ -44,9 +44,7 @@ class HomeScreen extends ConsumerWidget {
     final clock = ref.watch(clockProvider);
     final policy = ref.watch(homeDayPolicyProvider);
     final tickEnabled = ref.watch(homeLiveTickerEnabledProvider);
-    final nowMinute = ref.watch(
-      homeClockProvider.select((s) => s.minuteOfDay),
-    );
+    final nowMinute = ref.watch(homeClockProvider.select((s) => s.minuteOfDay));
     final snapshotAsync = ref.watch(homeDaySnapshotProvider);
     final selection = ref.watch(homeDonutSelectionControllerProvider);
 
@@ -208,10 +206,7 @@ class _HomeBody extends StatelessWidget {
         ),
         if (snapshot.isOverBudget) ...[
           const SizedBox(height: PlanBPrimitives.spacing5),
-          HomeOverBudgetBanner(
-            snapshot: snapshot,
-            onTaskTap: onOpenTaskDetail,
-          ),
+          HomeOverBudgetBanner(snapshot: snapshot, onTaskTap: onOpenTaskDetail),
         ],
         const SizedBox(height: PlanBPrimitives.spacing6),
         HomeDonutChart(
@@ -413,9 +408,7 @@ class _CountsTomorrowSection extends StatelessWidget {
                 durationLabel: formatDurationUpper(
                   snapshot.countsTomorrow[i].durationMin,
                 ),
-                timeRangeLabel: formatTaskTimeRange(
-                  snapshot.countsTomorrow[i],
-                ),
+                timeRangeLabel: formatTaskTimeRange(snapshot.countsTomorrow[i]),
                 isTimeRangeMuted: true,
                 onTap: () => onOpenTaskDetail(snapshot.countsTomorrow[i]),
               ),
@@ -573,11 +566,7 @@ class _HomeErrorSection extends StatelessWidget {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: PlanBPrimitives.spacing4),
-          PlanBButton(
-            label: 'Try again',
-            compact: true,
-            onPressed: onRetry,
-          ),
+          PlanBButton(label: 'Try again', compact: true, onPressed: onRetry),
         ],
       ),
     );

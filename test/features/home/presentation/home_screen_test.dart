@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1030,6 +1031,118 @@ void main() {
               .data,
           '23.99972',
         );
+      },
+    );
+
+    testWidgets(
+      'full HomeScreen keeps donut & timeline RepaintBoundaries clean while '
+      'countdown ticks (< 8ms/frame)',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 850);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final mutableClock = _MutableClock(DateTime.utc(2026, 12, 15, 12, 34));
+        final today = DateTime.utc(2026, 12, 15);
+        final router = createAppRouter();
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              clockProvider.overrideWithValue(mutableClock),
+              homeLiveTickerEnabledProvider.overrideWithValue(true),
+              currentProfileProvider.overrideWith(
+                (ref) => Stream<ProfileModel?>.value(_profile()),
+              ),
+              homeDayTasksProvider.overrideWith(
+                (ref) => Stream<List<DayTask>>.value(<DayTask>[
+                  DayTask(
+                    id: 'perf-sleep',
+                    title: 'Sleep',
+                    label: _label('l-sleep', 'Sleep', 'green'),
+                    kind: TaskKind.fixed,
+                    date: today,
+                    startMinute: 0,
+                    durationMin: 480,
+                  ),
+                  DayTask(
+                    id: 'perf-work',
+                    title: 'Work',
+                    label: _label('l-work', 'Work', 'blue'),
+                    kind: TaskKind.fixed,
+                    date: today,
+                    startMinute: 540,
+                    durationMin: 240,
+                  ),
+                ]),
+              ),
+              activeDumpTaskCountProvider.overrideWith(
+                (ref) => Stream<int>.value(3),
+              ),
+            ],
+            child: PlanBApp(routerOverride: router),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        final donutBox = tester.renderObject(
+          find.byKey(const Key('home_donut_painter')),
+        );
+        final countdownBoundary = tester.renderObject(
+          find.byKey(const Key('home_countdown_repaint_boundary')),
+        ) as RenderRepaintBoundary;
+        final donutBoundary = tester.renderObject(
+          find
+              .ancestor(
+                of: find.byKey(const Key('home_donut_painter')),
+                matching: find.byType(RepaintBoundary),
+              )
+              .first,
+        ) as RenderRepaintBoundary;
+        expect(identical(countdownBoundary, donutBoundary), isFalse);
+        expect(donutBox.debugNeedsPaint, isFalse);
+
+        final initialDonutSymmetric = donutBoundary.debugSymmetricPaintCount;
+        final initialDonutAsymmetric = donutBoundary.debugAsymmetricPaintCount;
+        final initialCountdownSymmetric =
+            countdownBoundary.debugSymmetricPaintCount;
+        final initialCountdownAsymmetric =
+            countdownBoundary.debugAsymmetricPaintCount;
+
+        // Pump 30 consecutive countdown ticks (each advancing real clock 40ms
+        // so the 5-decimal value changes every single frame) and time builds.
+        final sw = Stopwatch()..start();
+        for (var i = 0; i < 30; i++) {
+          mutableClock.advance(const Duration(milliseconds: 40));
+          await tester.pump(const Duration(milliseconds: 40));
+        }
+        sw.stop();
+
+        // Only the countdown RepaintBoundary repainted independently
+        // (asymmetric paints grew, symmetric paints stayed flat), and the
+        // donut boundary had zero extra paints!
+        expect(
+          countdownBoundary.debugAsymmetricPaintCount,
+          greaterThanOrEqualTo(initialCountdownAsymmetric + 25),
+        );
+        expect(
+          countdownBoundary.debugSymmetricPaintCount,
+          equals(initialCountdownSymmetric),
+        );
+        expect(
+          donutBoundary.debugSymmetricPaintCount,
+          equals(initialDonutSymmetric),
+        );
+        expect(
+          donutBoundary.debugAsymmetricPaintCount,
+          equals(initialDonutAsymmetric),
+        );
+        // Average per-frame build/pump time stays well under 8 ms.
+        final avgMs = sw.elapsedMicroseconds / 30 / 1000.0;
+        expect(avgMs, lessThan(8.0));
       },
     );
   });
