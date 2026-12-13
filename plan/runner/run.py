@@ -131,13 +131,13 @@ def gate(b, p):
     if p["status"] == "needs-you":
         return f"{p['id']} raised a blocking product question. Answer it, then: run.py retry {p['id']}"
     waiting = [x for x in b["prompts"] if x["status"] == "review"]
-    if waiting:
+    if waiting and not b["settings"].get("defer_reviews"):
         w = waiting[0]
         return f"Waiting for your review of {w['id']} ({w.get('review_after') or 'see review items'}). Then: run.py approve {w['id']}"
     for d in p.get("depends", []):
         if d in st and st[d]["status"] not in DONE_STATES:
             return f"{p['id']} needs {d} first (it is {st.get(d, {}).get('status')})"
-    open_dec = {d["id"]: d for d in b["decisions"] if d["status"] != "decided"}
+    open_dec = {d["id"]: d for d in b["decisions"] if d["status"] not in ("decided", "deferred")}
     blocking = [d for d in p.get("decisions", []) if d in open_dec]
     if blocking:
         return f"{p['id']} needs your decision on " + "; ".join(f"{d}: {open_dec[d]['question']}" for d in blocking)
@@ -150,7 +150,9 @@ def gate(b, p):
         except Exception:
             env = {}
         missing = [k for k in p["needs_env"] if not str(env.get(k, "")).strip()]
-        if missing:
+        if missing and b["settings"].get("defer_env"):
+            p["missing_env"] = missing
+        elif missing:
             return f"{p['id']} needs these keys in env/staging.json: {', '.join(missing)}"
     dirty = [l for l in git("status", "--porcelain").splitlines() if "plan/runner/" not in l]
     if dirty:
@@ -306,6 +308,12 @@ def run_prompt(b, p):
     event(b, f"{p['id']} started on {branch}" + (" (resuming)" if resume else ""))
 
     text = INSTRUCTION.format(id=p["id"], file=p["file"], branch=branch)
+    deferred = [d for d in b["decisions"] if d["status"] == "deferred" and d["id"] in p.get("decisions", [])]
+    if deferred:
+        text += "\nThese decisions are deferred until after the end-to-end build; use the stated default and don't build anything that depends on them beyond it:\n" + "\n".join(f"- {d['id']} {d['question']}: {d.get('answer') or 'build the approved main design only'}" for d in deferred)
+    if p.get("missing_env"):
+        text += ("\nThese keys are not available yet: " + ", ".join(p["missing_env"]) + ". Build and test against local Supabase (supabase start) and placeholders read from env/staging.json; "
+                 "keep the code ready for the real keys, mark anything that only works with real keys as a review item, and don't block on them.")
     if resume:
         text = "You were interrupted. Continue where you stopped; don't redo finished steps.\n" + text
     t0 = time.time()
@@ -371,9 +379,11 @@ def run_prompt(b, p):
         return False
     merge(b, p)
     p["finished"] = now()
-    p["status"] = "review" if p.get("review_after") else "built"
+    p["status"] = "review" if p.get("review_after") and not s.get("defer_reviews") else "built"
     if p.get("review_after"):
         add_review(b, p, p["review_after"])
+    for k in p.pop("missing_env", None) or []:
+        add_review(b, p, f"Built without {k}: add it to env/staging.json and test with the real service")
     event(b, f"{p['id']} {p['status']} in {run['minutes']} min ({run.get('tests_total')} tests)")
     if s.get("notify_each_prompt", True) and p["status"] == "built":
         notify(f"{p['id']} built", f"{p['title']}: {run['minutes']} min, {run.get('tests_total')} tests. Moving on.", "low", b)
