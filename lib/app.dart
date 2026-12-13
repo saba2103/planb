@@ -4,11 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:planb/core/router/app_router.dart';
 import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/theme_mode_provider.dart';
+import 'package:planb/core/widgets/keyboard_shortcuts_host.dart';
 import 'package:planb/features/notifications/presentation/notification_lifecycle_host.dart';
 
 /// Root widget for PlanB wired to [PlanBTheme] (Light & Dark),
-/// [themeModeControllerProvider], [NotificationLifecycleHost], and
-/// [appRouterProvider].
+/// [themeModeControllerProvider], [NotificationLifecycleHost],
+/// [PlanBKeyboardShortcutsHost], and [appRouterProvider].
 class PlanBApp extends ConsumerWidget {
   const PlanBApp({super.key, this.routerOverride});
 
@@ -20,15 +21,18 @@ class PlanBApp extends ConsumerWidget {
     final themeMode = ref.watch(themeModeControllerProvider);
     final router = routerOverride ?? ref.watch<GoRouter>(appRouterProvider);
 
-    return NotificationLifecycleHost(
+    return PlanBKeyboardShortcutsHost(
       router: router,
-      child: MaterialApp.router(
-        title: 'PlanB',
-        debugShowCheckedModeBanner: false,
-        theme: buildPlanBThemeData(Brightness.light),
-        darkTheme: buildPlanBThemeData(Brightness.dark),
-        themeMode: themeMode,
-        routerConfig: router,
+      child: NotificationLifecycleHost(
+        router: router,
+        child: MaterialApp.router(
+          title: 'PlanB',
+          debugShowCheckedModeBanner: false,
+          theme: buildPlanBThemeData(Brightness.light),
+          darkTheme: buildPlanBThemeData(Brightness.dark),
+          themeMode: themeMode,
+          routerConfig: router,
+        ),
       ),
     );
   }

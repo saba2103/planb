@@ -186,6 +186,11 @@ void main() {
     testWidgets('routes signed-in user with onboardingDone=true to /home', (
       tester,
     ) async {
+      tester.view.physicalSize = const Size(390, 850);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       final container = ProviderContainer(
         overrides: [
           authRouteStateProvider.overrideWithValue(

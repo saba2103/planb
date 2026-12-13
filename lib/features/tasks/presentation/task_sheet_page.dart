@@ -1,15 +1,29 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
 
-/// Responsive modal [Page] for `/task/new` and `/task/:id/edit`.
+/// Desktop (`> 1024 px`) presentation style for [PlanBTaskSheetPage].
+enum PlanBDesktopSheetPresentation {
+  /// Centered rounded dialog (`maxWidth: 560`), matching Figma
+  /// `PlanB/Desktop-CreateTask` (`2186:75834`).
+  dialog,
+
+  /// Right-aligned full-height side panel (`width: 480`) for inspection views
+  /// like Task Detail.
+  sidePanel,
+}
+
+/// Responsive modal [Page] for `/task/new`, `/task/:id/edit`, and `/task/:id`.
 ///
 /// - Phone (`< 600 px`): modal bottom sheet with drag handle & rounded top.
 /// - Tablet (`600..1024 px`): centered dialog (`maxWidth: 520`).
-/// - Desktop (`> 1024 px`): right-aligned side panel (`width: 480`).
+/// - Desktop (`> 1024 px`): centered dialog (`maxWidth: 560`) or right-aligned
+///   side panel (`width: 480`), controlled by [desktopPresentation].
 class PlanBTaskSheetPage<T> extends Page<T> {
   const PlanBTaskSheetPage({
     required this.child,
+    this.desktopPresentation = PlanBDesktopSheetPresentation.sidePanel,
     super.key,
     super.name,
     super.arguments,
@@ -17,17 +31,27 @@ class PlanBTaskSheetPage<T> extends Page<T> {
   });
 
   final Widget child;
+  final PlanBDesktopSheetPresentation desktopPresentation;
 
   @override
   Route<T> createRoute(BuildContext context) {
-    return _PlanBTaskSheetRoute<T>(settings: this, child: child);
+    return _PlanBTaskSheetRoute<T>(
+      settings: this,
+      desktopPresentation: desktopPresentation,
+      child: child,
+    );
   }
 }
 
 class _PlanBTaskSheetRoute<T> extends PageRoute<T> {
-  _PlanBTaskSheetRoute({required this.child, super.settings});
+  _PlanBTaskSheetRoute({
+    required this.child,
+    required this.desktopPresentation,
+    super.settings,
+  });
 
   final Widget child;
+  final PlanBDesktopSheetPresentation desktopPresentation;
 
   @override
   bool get opaque => false;
@@ -56,7 +80,17 @@ class _PlanBTaskSheetRoute<T> extends PageRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    return PlanBResponsiveTaskContainer(child: child);
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          Navigator.of(context).maybePop();
+        },
+      },
+      child: PlanBResponsiveTaskContainer(
+        desktopPresentation: desktopPresentation,
+        child: child,
+      ),
+    );
   }
 
   @override
@@ -73,7 +107,8 @@ class _PlanBTaskSheetRoute<T> extends PageRoute<T> {
       reverseCurve: Curves.easeInCubic,
     );
 
-    if (width > 1024) {
+    if (width > PlanBMetrics.layoutBreakpointDesktop &&
+        desktopPresentation == PlanBDesktopSheetPresentation.sidePanel) {
       return SlideTransition(
         position: Tween<Offset>(
           begin: const Offset(1, 0),
@@ -83,7 +118,7 @@ class _PlanBTaskSheetRoute<T> extends PageRoute<T> {
       );
     }
 
-    if (width >= 600) {
+    if (width >= PlanBMetrics.layoutBreakpointTablet) {
       return FadeTransition(
         opacity: curved,
         child: ScaleTransition(
@@ -104,11 +139,16 @@ class _PlanBTaskSheetRoute<T> extends PageRoute<T> {
 }
 
 /// Hosts a task sheet as a bottom sheet on phones, a dialog on tablets, or a
-/// right-side panel on desktop viewports.
+/// centered dialog / right-side panel on desktop viewports.
 class PlanBResponsiveTaskContainer extends StatelessWidget {
-  const PlanBResponsiveTaskContainer({required this.child, super.key});
+  const PlanBResponsiveTaskContainer({
+    required this.child,
+    this.desktopPresentation = PlanBDesktopSheetPresentation.sidePanel,
+    super.key,
+  });
 
   final Widget child;
+  final PlanBDesktopSheetPresentation desktopPresentation;
 
   @override
   Widget build(BuildContext context) {
@@ -118,7 +158,8 @@ class PlanBResponsiveTaskContainer extends StatelessWidget {
     final height = media.size.height;
     final keyboardInset = media.viewInsets.bottom;
 
-    if (width > 1024) {
+    if (width > PlanBMetrics.layoutBreakpointDesktop &&
+        desktopPresentation == PlanBDesktopSheetPresentation.sidePanel) {
       return Align(
         alignment: Alignment.centerRight,
         child: Padding(
@@ -140,7 +181,8 @@ class PlanBResponsiveTaskContainer extends StatelessWidget {
       );
     }
 
-    if (width >= 600) {
+    if (width >= PlanBMetrics.layoutBreakpointTablet) {
+      final isDesktop = width > PlanBMetrics.layoutBreakpointDesktop;
       return Center(
         child: Padding(
           padding: EdgeInsets.fromLTRB(
@@ -151,15 +193,28 @@ class PlanBResponsiveTaskContainer extends StatelessWidget {
           ),
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              maxWidth: 520,
+              maxWidth: isDesktop ? 560 : 520,
               maxHeight: (height - keyboardInset) * 0.9,
             ),
-            child: Material(
-              color: colors.surfaceDefault,
-              elevation: 16,
-              borderRadius: BorderRadius.circular(PlanBPrimitives.border11),
-              clipBehavior: Clip.antiAlias,
-              child: child,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.surfaceDefault,
+                borderRadius: BorderRadius.circular(PlanBPrimitives.border11),
+                border: Border.all(color: colors.borderDefault),
+                boxShadow: const <BoxShadow>[
+                  BoxShadow(
+                    color: Color(0x26000000),
+                    blurRadius: 32,
+                    offset: Offset(0, 12),
+                  ),
+                ],
+              ),
+              child: Material(
+                color: colors.surfaceDefault,
+                borderRadius: BorderRadius.circular(PlanBPrimitives.border11),
+                clipBehavior: Clip.antiAlias,
+                child: child,
+              ),
             ),
           ),
         ),
