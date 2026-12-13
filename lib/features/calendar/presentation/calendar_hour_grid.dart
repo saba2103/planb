@@ -444,6 +444,14 @@ class _CalendarTaskBlock extends StatelessWidget {
             ],
           ],
         ),
+        if (isNarrow && blockHeight >= PlanBPrimitives.size21) ...[
+          const SizedBox(height: PlanBPrimitives.spacing2),
+          _BlockPill(
+            text: tagLabel,
+            background: pillColor,
+            foreground: fgColor,
+          ),
+        ],
       ],
     );
   }
