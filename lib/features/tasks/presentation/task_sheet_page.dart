@@ -156,7 +156,10 @@ class PlanBResponsiveTaskContainer extends StatelessWidget {
     final media = MediaQuery.of(context);
     final width = media.size.width;
     final height = media.size.height;
-    final keyboardInset = media.viewInsets.bottom;
+    // Clamp keyboard inset to >= 0: iOS spring-dismiss keyboard animations can
+    // momentarily report slightly negative bottom viewInsets.
+    final keyboardInset = media.viewInsets.bottom.clamp(0.0, height);
+    final availableHeight = (height - keyboardInset).clamp(0.0, height);
 
     if (width > PlanBMetrics.layoutBreakpointDesktop &&
         desktopPresentation == PlanBDesktopSheetPresentation.sidePanel) {
@@ -194,7 +197,7 @@ class PlanBResponsiveTaskContainer extends StatelessWidget {
           child: ConstrainedBox(
             constraints: BoxConstraints(
               maxWidth: isDesktop ? 560 : 520,
-              maxHeight: (height - keyboardInset) * 0.9,
+              maxHeight: availableHeight * 0.9,
             ),
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -227,9 +230,7 @@ class PlanBResponsiveTaskContainer extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.only(bottom: keyboardInset),
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: (height - keyboardInset) * 0.94,
-          ),
+          constraints: BoxConstraints(maxHeight: availableHeight * 0.94),
           child: Material(
             color: colors.surfaceDefault,
             borderRadius: const BorderRadius.vertical(
