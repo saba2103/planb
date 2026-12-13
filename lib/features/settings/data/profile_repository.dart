@@ -193,6 +193,78 @@ class ProfileRepository {
     );
   }
 
+  /// Updates only notification settings on the user's profile row in local
+  /// SQLite (creating the row with defaults first if it hasn't synced yet).
+  ///
+  /// Pass [updateTaskDefaultMin] = `true` to explicitly set
+  /// [notifyTaskDefaultMin] (including setting it to `null` to switch task
+  /// reminders off globally).
+  Future<ProfileModel> updateNotificationSettings({
+    required String userId,
+    bool updateTaskDefaultMin = false,
+    int? notifyTaskDefaultMin,
+    bool? notifyMorningEnabled,
+    String? notifyMorningTime,
+    bool? notifyEveningEnabled,
+    String? notifyEveningTime,
+  }) async {
+    final db = _requireDb;
+    final existing = await getProfile(userId);
+    if (existing == null) {
+      return await upsertProfile(
+        userId: userId,
+        notifyTaskDefaultMin: updateTaskDefaultMin ? notifyTaskDefaultMin : 10,
+        notifyMorningEnabled: notifyMorningEnabled ?? true,
+        notifyMorningTime: notifyMorningTime ?? '08:00:00',
+        notifyEveningEnabled: notifyEveningEnabled ?? true,
+        notifyEveningTime: notifyEveningTime ?? '20:00:00',
+      );
+    }
+
+    final nextTaskDefaultMin = updateTaskDefaultMin
+        ? notifyTaskDefaultMin
+        : existing.notifyTaskDefaultMin;
+    final nextMorningEnabled =
+        notifyMorningEnabled ?? existing.notifyMorningEnabled;
+    final nextMorningTime = notifyMorningTime ?? existing.notifyMorningTime;
+    final nextEveningEnabled =
+        notifyEveningEnabled ?? existing.notifyEveningEnabled;
+    final nextEveningTime = notifyEveningTime ?? existing.notifyEveningTime;
+    final now = clock.nowUtc();
+    final nowIso = now.toIso8601String();
+
+    await db.execute(
+      '''
+      UPDATE profiles
+      SET notify_task_default_min = ?,
+          notify_morning_enabled = ?,
+          notify_morning_time = ?,
+          notify_evening_enabled = ?,
+          notify_evening_time = ?,
+          updated_at = ?
+      WHERE id = ? AND deleted_at IS NULL
+      ''',
+      <Object?>[
+        nextTaskDefaultMin,
+        if (nextMorningEnabled) 1 else 0,
+        nextMorningTime,
+        if (nextEveningEnabled) 1 else 0,
+        nextEveningTime,
+        nowIso,
+        userId,
+      ],
+    );
+
+    return existing.copyWith(
+      notifyTaskDefaultMin: nextTaskDefaultMin,
+      notifyMorningEnabled: nextMorningEnabled,
+      notifyMorningTime: nextMorningTime,
+      notifyEveningEnabled: nextEveningEnabled,
+      notifyEveningTime: nextEveningTime,
+      updatedAt: now,
+    );
+  }
+
   /// Soft-deletes the profile row (`deleted_at = now`).
   Future<void> softDeleteProfile(String userId) async {
     final db = _requireDb;

@@ -132,8 +132,9 @@ class TaskFormController extends _$TaskFormController {
     final initialRemind = defaultRemindOffsetMin(
       kind: initialKind,
       hasTime: initialStart != null,
-      profileDefaultMin:
-          profile?.notifyTaskDefaultMin ?? kDefaultFixedReminderMin,
+      profileDefaultMin: profile == null
+          ? kDefaultFixedReminderMin
+          : profile.notifyTaskDefaultMin,
     );
 
     final initialState = TaskFormState(
@@ -236,8 +237,9 @@ class TaskFormController extends _$TaskFormController {
         : defaultRemindOffsetMin(
             kind: kind,
             hasTime: state.hasTime,
-            profileDefaultMin:
-                profile?.notifyTaskDefaultMin ?? kDefaultFixedReminderMin,
+            profileDefaultMin: profile == null
+                ? kDefaultFixedReminderMin
+                : profile.notifyTaskDefaultMin,
           );
     state = state.copyWith(
       kind: kind,
@@ -268,8 +270,9 @@ class TaskFormController extends _$TaskFormController {
         ? defaultRemindOffsetMin(
             kind: state.kind,
             hasTime: true,
-            profileDefaultMin:
-                profile?.notifyTaskDefaultMin ?? kDefaultFixedReminderMin,
+            profileDefaultMin: profile == null
+                ? kDefaultFixedReminderMin
+                : profile.notifyTaskDefaultMin,
           )
         : state.remindOffsetMin;
 
