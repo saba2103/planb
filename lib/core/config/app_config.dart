@@ -43,4 +43,30 @@ abstract class AppConfig with _$AppConfig {
   bool get isProduction => environment == 'prod';
 
   bool get isStaging => environment == 'staging';
+
+  static bool _isPlaceholder(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return true;
+    return trimmed.contains('your-staging-') ||
+        trimmed.contains('your-prod-') ||
+        trimmed.contains('your-staging') ||
+        trimmed.contains('your-prod');
+  }
+
+  /// True when both [supabaseUrl] and [supabaseAnonKey] are non-placeholder
+  /// values usable with `Supabase.initialize`.
+  bool get hasSupabaseConfig =>
+      !_isPlaceholder(supabaseUrl) && !_isPlaceholder(supabaseAnonKey);
+
+  /// True when [powerSyncUrl] is configured to a real PowerSync instance.
+  bool get hasPowerSyncConfig => !_isPlaceholder(powerSyncUrl);
+
+  /// True when [sentryDsn] is configured to a real Sentry DSN.
+  bool get hasSentryDsn => !_isPlaceholder(sentryDsn);
+
+  /// True when [googleWebClientId] is configured.
+  bool get hasGoogleWebClientId => !_isPlaceholder(googleWebClientId);
+
+  /// True when [googleIosClientId] is configured.
+  bool get hasGoogleIosClientId => !_isPlaceholder(googleIosClientId);
 }

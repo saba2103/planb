@@ -1,0 +1,41 @@
+{
+  "summary": "Implemented PlanB authentication (Google + Apple across Android, iOS, and web), PowerSync offline-first local SQLite storage and Supabase sync connector (including Flutter web Wasm worker and OPFS setup), the six-table reactive repository layer, auth-aware go_router redirects, subtle TitleBar avatar sync indicator, debug-only /dev/sync inspector, and Sentry crash-reporting bootstrap. Built the Auth screen adapted from Figma's 3-slide carousel and Auth-iOS/Auth-Android frames with Continue with Apple and Continue with Google buttons everywhere, quiet cancellation handling, calm inline error banners, and Terms/Privacy placeholder links. Wired native google_sign_in v7 and sign_in_with_apple (with SHA-256 nonce) passing ID tokens to Supabase signInWithIdToken plus OAuth redirects on web and Android Apple. Built the 6-table PowerSync Schema, SupabaseConnector (with SQLite 0/1 -> Postgres boolean normalization, upsert/patch/soft-delete, and fatal vs retryable error handling), PlanBDatabaseManager (open on sign-in, disconnectAndClear on sign-out/user switch), and all six feature repositories exposed via Riverpod codegen. Verified end-to-end against local Supabase (sign-up, auto-profile trigger, offline SQLite writes surviving DB close/reopen, CRUD upload to Postgres, soft-delete propagation, and sign-out clear + RLS isolation), plus 106 passing Flutter tests (unit, widget, and 42 Light/Dark goldens), zero analyzer warnings, Android debug APK build, live iOS Simulator run (iPhone 18 Pro), and live Chrome Wasm run.",
+  "deviations": [
+    "Replaced Figma's unswapped 'Stop Circle' placeholder leading icon on 'Continue with Google' with a crisp monochrome Google 'G' vector mark and added a clean Apple vector icon alongside themed 24-hour brand iconography on the three Auth carousel cards (Figma currently uses grey placeholder rectangles).",
+    "Built and verified against local Supabase (`supabase start`) with placeholder keys for PowerSync Cloud, Google OAuth clients, Apple OAuth, and Sentry read from gitignored env/staging.json, because real staging keys are not yet provisioned; live OAuth flows against staging, two-device PowerSync Cloud download streaming, and real Sentry delivery await real keys.",
+    "Added a debug-only local email/password sign-in box inside /dev/sync (never shown on the Figma Auth screen or release builds) so local Supabase auth + sync can be exercised before Google/Apple OAuth client IDs exist.",
+    "Added `Upload-Only` fallback in PlanBDatabaseManager when local Supabase is configured without a hosted POWERSYNC_URL so offline local SQLite writes still upload to local Supabase Postgres.",
+    "Android verified via `flutter build apk --debug` only because no Android AVD/emulator is installed on the host; live runs completed on iOS Simulator (iPhone 18 Pro) and Chrome (--wasm). Safari and Edge web checks were not executed in this headless run and remain review items."
+  ],
+  "product_questions": [
+    {
+      "question": "What are the final hosted Terms of Service and Privacy Policy URLs for the Auth screen links (currently opening a calm placeholder dialog)?",
+      "blocking": false
+    },
+    {
+      "question": "Confirm the exact look and visibility rules for the subtle sync status dot on the TitleBar avatar (currently an 8 px bottom-right dot in green/blue/grey/red whenever signed in — should it always show when signed in or only appear while syncing, offline, or paused on error)?",
+      "blocking": false
+    },
+    {
+      "question": "Confirm final illustration artwork / app icon assets for the three Auth carousel cards (currently 150x190 grey placeholder rectangles in Figma, rendered with subtle PlanB icon cards).",
+      "blocking": false
+    }
+  ],
+  "review_items": [
+    "Once staging keys (SUPABASE_URL, SUPABASE_ANON_KEY, POWERSYNC_URL, GOOGLE_WEB_CLIENT_ID, GOOGLE_IOS_CLIENT_ID, SENTRY_DSN) and Apple Sign-In capability / Supabase Apple provider credentials are configured in env/staging.json, verify live Google + Apple sign-in and quiet cancel handling on real Android, iOS, and web builds.",
+    "With a real PowerSync Cloud staging instance connected, run the two-device sync check (phone <-> web) and offline kill/reopen test on Chrome, Safari, and Edge (confirming OPFS/IndexedDB persistence and noting any PowerSync web beta quirks).",
+    "Inspect the Auth screen in Light and Dark mode (and its 6 goldens in test/goldens/p03/) as well as the subtle sync status dot in the TitleBar avatar area.",
+    "Open /dev/sync in a debug build (tap the TitleBar avatar on Home or navigate to /dev/sync) to inspect live sync status, add/soft-delete labels offline, and test Sign Out & Clear Local DB.",
+    "Confirm iOS Runner.entitlements Sign in with Apple capability and reversed Google client ID URL scheme in ios/Runner/Info.plist once Apple Developer & Google Cloud OAuth clients are provisioned (D01)."
+  ],
+  "platforms_run": [
+    "ios",
+    "web"
+  ],
+  "left_for_later": [
+    "Live Google and Apple OAuth sign-in verification against hosted staging Supabase and PowerSync Cloud once real keys are provisioned.",
+    "Two-device real-time download sync check and Safari/Edge browser verification against PowerSync Cloud staging.",
+    "Real Onboarding flow (P08a) replacing OnboardingPlaceholderScreen and real Settings sign-out / delete account (P09b) replacing temporary /dev/sync sign-out.",
+    "Install an Android AVD on the host to run live Android emulator tests alongside debug APK builds."
+  ]
+}
