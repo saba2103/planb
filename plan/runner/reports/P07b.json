@@ -1,0 +1,35 @@
+{
+  "summary": "Built the production Task Dump tab (/dump) and Voice Dump flow (approved Main design only; deferred D06 R4 revamp excluded). Added pure-Dart DumpListSnapshot, ClearedDumpEntry, and VoiceDumpState models; extended DumpTaskRepository with top-insertion createDumpTaskAtTop, inline title updates, transactional drag-to-reorder sort_order persistence, restoreDumpTask (Undo), cleared count queries, and reactive watchDumpListSnapshot joining linked tasks/series; added privacy-safe PlanBDumpAnalytics (dump_created, dump_converted, dump_deleted, never titles); integrated speech_to_text 7.5.0 behind a testable VoiceDumpService with Wasm-safe dart:js_interop Web Speech API detection (hiding mic on Firefox and Brave), iOS microphone/speech usage strings, Android RECORD_AUDIO + RecognitionService manifest query, and native MethodChannel OS settings openers; built TaskDumpScreen (collapsing orange header, SliverReorderableList drag-to-reorder active rows, inline edit, 3-dot menu, collapsible Cleared section linking to scheduled tasks, empty state, footer tagline, and title-only DumpInputBar), VoiceDumpSheet (permission explainer, live listening with waveform/timer/transcript, editable review, saved highlight + Undo toast, and error recovery states for no-speech, permission-denied with Open Settings, network-required offline, and unavailable), and Schedule Dump Task adaptations in CreateEditTaskSheet. Verified with 344 passing tests (40 new P07b unit, real SQLite repository, widget, and 18 Light/Dark golden tests plus 6 updated P01 dump goldens), zero analyzer warnings, and clean Web Wasm, iOS Simulator (install + launch), and Android debug APK builds.",
+  "deviations": [
+    "Kept white text on the orange Task Dump header in dark mode (fixing Figma Dark-TaskDump's inverted black text on orange for readability).",
+    "Added a subtle active-count pill in the collapsed orange top bar when scrolling past the hero banner, and made the leading calendar-add icon on each active dump row a direct one-tap shortcut to Add to Calendar alongside the 3-dot menu.",
+    "Used a lightweight native MethodChannel (AppDelegate.swift / MainActivity.kt) instead of a third-party settings plugin to open iOS/Android app settings with zero Wasm compatibility risk; on web browsers where no OS settings URI exists, tapping Open Settings shows calm browser address-bar instructions.",
+    "Live hardware microphone capture across Edge, Safari, Firefox, Brave, and physical Android/iOS devices could not be exercised in an unattended headless build: Android was verified via debug APK build (no AVD installed), Web via flutter build web --wasm, and iOS via simulator build + install/launch, with Voice Dump platform-availability logic and all error/permission/offline states covered by automated unit and widget tests."
+  ],
+  "product_questions": [
+    {
+      "question": "Should cleared dump tasks remain collapsed by default under 'Cleared · N' when opening Task Dump (current default, auto-expanding when tapping View on the conversion toast) or stay expanded by default?",
+      "blocking": false
+    },
+    {
+      "question": "For older voice-captured dump tasks (more than 90 seconds after creation), should the subtitle keep 'Added on 12 Mar · by voice' (current default) or simplify to 'Added on 12 Mar'?",
+      "blocking": false
+    }
+  ],
+  "review_items": [
+    "Task Dump active list: orange collapsing header, title-only bottom input bar, drag-to-reorder (long-press drag), inline edit, Delete + Undo, and footer tagline ('Your brain's second pocket!').",
+    "Add to Calendar flow: tapping calendar icon or menu -> 'Schedule Dump Task' sheet with 'From Task Dump' banner and Cleared info notice -> saving moves item into 'Cleared · N' with 'Added to <date> · moved to Cleared' + 'View' toast and tappable link to the scheduled task.",
+    "Voice Dump flow on real devices & browsers: verify orange mic button appears on iOS, Android, Chrome, Edge, and Safari and is hidden on Firefox and Brave; test permission explainer, live transcript, editable review, saved highlight + Undo, and denied-permission 'Open Settings' + 'Type instead'."
+  ],
+  "platforms_run": [
+    "ios",
+    "web",
+    "android"
+  ],
+  "left_for_later": [
+    "Manual real-microphone smoke test on physical iOS/Android devices and Chrome, Edge, Safari, Firefox, and Brave browsers.",
+    "R4 Task Dump & Voice revamp (review card, when + by when, evening voice dump) if approved after the end-to-end build (D06).",
+    "Avatar tap -> Settings (P09b) and PostHog analytics adapter (P10b).",
+    "Live Android AVD emulator run once an AVD is installed on the host."
+  ]
+}
