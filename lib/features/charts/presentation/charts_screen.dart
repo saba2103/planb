@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
 import 'package:planb/core/time/date_math.dart';
+import 'package:planb/core/time/day_budget.dart';
 import 'package:planb/core/widgets/widgets.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
 import 'package:planb/features/charts/domain/charts_models.dart';
@@ -31,11 +32,31 @@ import 'package:planb/features/home/presentation/home_providers.dart';
 
 /// Centre Charts tab (`/charts`), driven entirely by local PowerSync streams
 /// and domain chart calculations.
-class ChartsScreen extends ConsumerWidget {
+///
+/// Adapts across Phone (`< 600 px`), Tablet (`600..1024 px`), and Desktop
+/// (`> 1024 px`) while sharing a single [ScrollController] so resizing across
+/// breakpoints never loses scroll offset or active filter state.
+class ChartsScreen extends ConsumerStatefulWidget {
   const ChartsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ChartsScreen> createState() => _ChartsScreenState();
+}
+
+class _ChartsScreenState extends ConsumerState<ChartsScreen> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.planB;
+    final colors = theme.colors;
+    final windowClass = context.planBWindowClass;
     final profile = ref.watch(currentProfileProvider).asData?.value;
     final authUser = ref.watch(authUserStreamProvider).asData?.value;
     final initials = _resolveInitials(
@@ -47,7 +68,6 @@ class ChartsScreen extends ConsumerWidget {
     final filter = ref.watch(chartsFilterControllerProvider);
     final controller = ref.read(chartsFilterControllerProvider.notifier);
     final snapshotAsync = ref.watch(chartsViewSnapshotProvider);
-    final colors = context.planBColors;
 
     void openCreateTask() {
       final dateParam = filter.rangeKind == ChartsRangeKind.day
@@ -58,117 +78,213 @@ class ChartsScreen extends ConsumerWidget {
 
     // PRODUCT-QUESTION: Figma displays the Overview / By label / Patterns
     // sub-view chips on Week's By label and Patterns frames, while Day shows
-    // all 4 overview cards inline. We expose these chips on Week and Month;
-    // confirm whether Day should remain single-page or also show sub-view
-    // chips.
+    // all 4 overview cards inline. We expose these chips on Week and Month on
+    // phone; on Tablet/Desktop all sections appear together in a multi-card
+    // dashboard grid matching Figma Responsive.
     final showSubViewChips = filter.rangeKind != ChartsRangeKind.day;
 
-    return Column(
-      children: [
-        PlanBTitleBar.brand(
-          avatarInitials: initials,
-          onCtaPressed: openCreateTask,
-          onAvatarTap: () => unawaited(context.push('/settings')),
-        ),
-        Expanded(
-          child: ListView(
-            key: const PageStorageKey<String>('charts_tab_scroll'),
-            padding: const EdgeInsets.symmetric(
-              horizontal: PlanBPrimitives.spacing5,
-              vertical: PlanBPrimitives.spacing4,
-            ),
-            children: [
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 640),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        'Charts',
-                        style: PlanBTypography.h5.copyWith(
-                          color: colors.textDefault,
-                        ),
-                      ),
-                      const SizedBox(height: PlanBPrimitives.spacing1),
-                      Text(
-                        'Where your hours actually go',
-                        style: PlanBTypography.captionsRegular.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: PlanBPrimitives.spacing5),
-                      ChartsSegmentedControl(
-                        selected: filter.rangeKind,
-                        onChanged: controller.setRangeKind,
-                      ),
-                      if (showSubViewChips) ...[
-                        const SizedBox(height: PlanBPrimitives.spacing3),
-                        Wrap(
-                          spacing: PlanBPrimitives.spacing2,
-                          runSpacing: PlanBPrimitives.spacing1,
-                          children: [
-                            PlanBChipSm(
-                              key: const Key('charts_subview_overview'),
-                              label: 'Overview',
-                              selected:
-                                  filter.subView == ChartsSubView.overview,
-                              onTap: () =>
-                                  controller.setSubView(ChartsSubView.overview),
-                            ),
-                            PlanBChipSm(
-                              key: const Key('charts_subview_byLabel'),
-                              label: 'By label',
-                              selected: filter.subView == ChartsSubView.byLabel,
-                              onTap: () =>
-                                  controller.setSubView(ChartsSubView.byLabel),
-                            ),
-                            PlanBChipSm(
-                              key: const Key('charts_subview_patterns'),
-                              label: 'Patterns',
-                              selected:
-                                  filter.subView == ChartsSubView.patterns,
-                              onTap: () =>
-                                  controller.setSubView(ChartsSubView.patterns),
-                            ),
-                          ],
-                        ),
-                      ],
-                      const SizedBox(height: PlanBPrimitives.spacing3),
-                      ChartsDateNavigator(
-                        range: filter.range,
-                        today: today,
-                        onPrevious: controller.goPrevious,
-                        onNext: controller.goNext,
-                        onJumpToday: controller.goToToday,
-                      ),
-                      const SizedBox(height: PlanBPrimitives.spacing4),
-                      snapshotAsync.when(
-                        data: (snapshot) => _ChartsContent(
-                          snapshot: snapshot,
-                          subView: filter.subView,
-                          onCreateTask: openCreateTask,
-                          onOpenDay: (date) => controller.goToDate(
-                            date,
-                            rangeKind: ChartsRangeKind.day,
+    if (windowClass == PlanBWindowClass.phone) {
+      return Column(
+        children: [
+          PlanBTitleBar.brand(
+            avatarInitials: initials,
+            onCtaPressed: openCreateTask,
+            onAvatarTap: () => unawaited(context.push('/settings')),
+          ),
+          Expanded(
+            child: ListView(
+              key: const PageStorageKey<String>('charts_tab_scroll'),
+              controller: _scrollController,
+              padding: const EdgeInsets.symmetric(
+                horizontal: PlanBPrimitives.spacing5,
+                vertical: PlanBPrimitives.spacing4,
+              ),
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Charts',
+                          style: PlanBTypography.h5.copyWith(
+                            color: colors.textDefault,
                           ),
                         ),
-                        loading: () => const _ChartsLoadingSection(),
-                        error: (_, _) => _ChartsErrorSection(
-                          onRetry: () =>
-                              ref.invalidate(chartsRangeTasksProvider),
+                        const SizedBox(height: PlanBPrimitives.spacing1),
+                        Text(
+                          'Where your hours actually go',
+                          style: PlanBTypography.captionsRegular.copyWith(
+                            color: colors.textSecondary,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: PlanBPrimitives.spacing4),
-                      const PlanBFooter(tagline: PlanBFooter.chartsTagline),
-                    ],
+                        const SizedBox(height: PlanBPrimitives.spacing5),
+                        ChartsSegmentedControl(
+                          selected: filter.rangeKind,
+                          onChanged: controller.setRangeKind,
+                        ),
+                        if (showSubViewChips) ...[
+                          const SizedBox(height: PlanBPrimitives.spacing3),
+                          Wrap(
+                            spacing: PlanBPrimitives.spacing2,
+                            runSpacing: PlanBPrimitives.spacing1,
+                            children: [
+                              PlanBChipSm(
+                                key: const Key('charts_subview_overview'),
+                                label: 'Overview',
+                                selected:
+                                    filter.subView == ChartsSubView.overview,
+                                onTap: () => controller.setSubView(
+                                  ChartsSubView.overview,
+                                ),
+                              ),
+                              PlanBChipSm(
+                                key: const Key('charts_subview_byLabel'),
+                                label: 'By label',
+                                selected:
+                                    filter.subView == ChartsSubView.byLabel,
+                                onTap: () => controller.setSubView(
+                                  ChartsSubView.byLabel,
+                                ),
+                              ),
+                              PlanBChipSm(
+                                key: const Key('charts_subview_patterns'),
+                                label: 'Patterns',
+                                selected:
+                                    filter.subView == ChartsSubView.patterns,
+                                onTap: () => controller.setSubView(
+                                  ChartsSubView.patterns,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        const SizedBox(height: PlanBPrimitives.spacing3),
+                        ChartsDateNavigator(
+                          range: filter.range,
+                          today: today,
+                          onPrevious: controller.goPrevious,
+                          onNext: controller.goNext,
+                          onJumpToday: controller.goToToday,
+                        ),
+                        const SizedBox(height: PlanBPrimitives.spacing4),
+                        snapshotAsync.when(
+                          data: (snapshot) => _ChartsContent(
+                            snapshot: snapshot,
+                            subView: filter.subView,
+                            onCreateTask: openCreateTask,
+                            onOpenDay: (date) => controller.goToDate(
+                              date,
+                              rangeKind: ChartsRangeKind.day,
+                            ),
+                          ),
+                          loading: () => const _ChartsLoadingSection(),
+                          error: (_, _) => _ChartsErrorSection(
+                            onRetry: () =>
+                                ref.invalidate(chartsRangeTasksProvider),
+                          ),
+                        ),
+                        const SizedBox(height: PlanBPrimitives.spacing4),
+                        const PlanBFooter(tagline: PlanBFooter.chartsTagline),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
+        ],
+      );
+    }
+
+    // Tablet (600..1024 px) & Desktop (> 1024 px) multi-card dashboard matching
+    // Figma `PlanB/Tablet-Charts` (2184:75952) & `PlanB/Desktop-Charts`
+    // (2186:75161).
+    final isDesktop = windowClass == PlanBWindowClass.desktop;
+    final horizontalPad = isDesktop
+        ? PlanBPrimitives.spacing8
+        : PlanBPrimitives.spacing7;
+
+    return ColoredBox(
+      color: planBResponsiveCanvasColor(theme),
+      child: SafeArea(
+        left: false,
+        child: ListView(
+          key: const PageStorageKey<String>('charts_tab_scroll'),
+          controller: _scrollController,
+          padding: EdgeInsets.symmetric(
+            horizontal: horizontalPad,
+            vertical: PlanBPrimitives.spacing6,
+          ),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: isDesktop
+                      ? PlanBContentWidth.desktopDashboard
+                      : PlanBContentWidth.tabletContent,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    PlanBPageTopBar(
+                      title: 'Charts',
+                      subtitle: 'Where your hours actually go',
+                      onNotificationsTap: () =>
+                          unawaited(context.push('/settings')),
+                    ),
+                    const SizedBox(height: PlanBPrimitives.spacing4),
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: PlanBPrimitives.spacing4,
+                      runSpacing: PlanBPrimitives.spacing3,
+                      children: [
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 360),
+                          child: ChartsSegmentedControl(
+                            selected: filter.rangeKind,
+                            onChanged: controller.setRangeKind,
+                          ),
+                        ),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 360),
+                          child: ChartsDateNavigator(
+                            range: filter.range,
+                            today: today,
+                            onPrevious: controller.goPrevious,
+                            onNext: controller.goNext,
+                            onJumpToday: controller.goToToday,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: PlanBPrimitives.spacing5),
+                    snapshotAsync.when(
+                      data: (snapshot) => _WideChartsContent(
+                        snapshot: snapshot,
+                        isDesktop: isDesktop,
+                        onCreateTask: openCreateTask,
+                        onOpenDay: (date) => controller.goToDate(
+                          date,
+                          rangeKind: ChartsRangeKind.day,
+                        ),
+                      ),
+                      loading: () => const _ChartsLoadingSection(),
+                      error: (_, _) => _ChartsErrorSection(
+                        onRetry: () => ref.invalidate(chartsRangeTasksProvider),
+                      ),
+                    ),
+                    const SizedBox(height: PlanBPrimitives.spacing4),
+                    const PlanBFooter(tagline: PlanBFooter.chartsTagline),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -182,6 +298,185 @@ class ChartsScreen extends ConsumerWidget {
       return trimmedEmail[0].toUpperCase();
     }
     return 'S';
+  }
+}
+
+class _WideChartsContent extends StatelessWidget {
+  const _WideChartsContent({
+    required this.snapshot,
+    required this.isDesktop,
+    required this.onCreateTask,
+    required this.onOpenDay,
+  });
+
+  final ChartsViewSnapshot snapshot;
+  final bool isDesktop;
+  final VoidCallback onCreateTask;
+  final ValueChanged<DateTime> onOpenDay;
+
+  @override
+  Widget build(BuildContext context) {
+    if (snapshot.isEmpty) {
+      return ChartsEmptyCard(onCreateTask: onCreateTask);
+    }
+
+    switch (snapshot.kind) {
+      case ChartsRangeKind.day:
+        final day = snapshot.day!;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _ResponsivePairRow(
+              left: DayFixedFlexibleCard(budget: day.budget),
+              right: DayPlannedCompletedCard(data: day),
+            ),
+            const SizedBox(height: PlanBPrimitives.spacing5),
+            _ResponsivePairRow(
+              left: DayByLabelCard(
+                entries: day.labelBreakdown,
+                totalPlannedMin: day.budget.plannedMin,
+              ),
+              right: DayHourlyAvailabilityCard(data: day),
+            ),
+          ],
+        );
+
+      case ChartsRangeKind.week:
+        final week = snapshot.week!;
+        final weekBudget = DayBudget(
+          date: week.range.start,
+          fixedMin: week.fixedMin,
+          flexibleMin: week.flexibleMin,
+          plannedMin: week.plannedMin,
+          availableMin: week.availableMin,
+          overByMin: 0,
+          untimedMin: 0,
+          budgetMin: minutesPerDay * week.days.length,
+          taskCount: week.days.fold<int>(0, (s, d) => s + d.budget.taskCount),
+        );
+
+        if (isDesktop) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _ResponsivePairRow(
+                leftFlex: 7,
+                rightFlex: 4,
+                left: WeekPlannedCompletedCard(data: week),
+                right: DayFixedFlexibleCard(budget: weekBudget),
+              ),
+              const SizedBox(height: PlanBPrimitives.spacing5),
+              _ResponsivePairRow(
+                left: ByLabelDonutCard(
+                  entries: week.labelBreakdown,
+                  totalPlannedMin: week.plannedMin,
+                  rangeSubtitle: week.range.formatCompactSubtitle(),
+                ),
+                right: PatternsSection(patterns: week.patterns),
+              ),
+              const SizedBox(height: PlanBPrimitives.spacing5),
+              WeekKpiRow(data: week),
+              const SizedBox(height: PlanBPrimitives.spacing5),
+              _ResponsivePairRow(
+                left: WeekTimeAllocationCard(data: week),
+                right: WeekAvailableTrendCard(data: week),
+              ),
+            ],
+          );
+        }
+
+        // Tablet: Planned vs Completed full-width, Fixed/Flexible + By label
+        // pair, Patterns full-width, then allocation & availability trend.
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            WeekPlannedCompletedCard(data: week),
+            const SizedBox(height: PlanBPrimitives.spacing5),
+            _ResponsivePairRow(
+              left: DayFixedFlexibleCard(budget: weekBudget),
+              right: ByLabelDonutCard(
+                entries: week.labelBreakdown,
+                totalPlannedMin: week.plannedMin,
+                rangeSubtitle: week.range.formatCompactSubtitle(),
+              ),
+            ),
+            const SizedBox(height: PlanBPrimitives.spacing5),
+            PatternsSection(patterns: week.patterns),
+            const SizedBox(height: PlanBPrimitives.spacing5),
+            WeekKpiRow(data: week),
+            const SizedBox(height: PlanBPrimitives.spacing5),
+            _ResponsivePairRow(
+              left: WeekTimeAllocationCard(data: week),
+              right: WeekAvailableTrendCard(data: week),
+            ),
+          ],
+        );
+
+      case ChartsRangeKind.month:
+        final month = snapshot.month!;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _ResponsivePairRow(
+              leftFlex: 6,
+              rightFlex: 4,
+              left: MonthHeatmapCard(data: month, onOpenDay: onOpenDay),
+              right: MonthSummaryCard(data: month),
+            ),
+            const SizedBox(height: PlanBPrimitives.spacing5),
+            _ResponsivePairRow(
+              left: MonthWeeklyBreakdownCard(data: month),
+              right: ByLabelDonutCard(
+                entries: month.labelBreakdown,
+                totalPlannedMin: month.totalPlannedMin,
+                rangeSubtitle: month.range.formatCompactSubtitle(),
+              ),
+            ),
+            const SizedBox(height: PlanBPrimitives.spacing5),
+            PatternsSection(patterns: month.patterns),
+          ],
+        );
+    }
+  }
+}
+
+class _ResponsivePairRow extends StatelessWidget {
+  const _ResponsivePairRow({
+    required this.left,
+    required this.right,
+    this.leftFlex = 1,
+    this.rightFlex = 1,
+  });
+
+  final Widget left;
+  final Widget right;
+  final int leftFlex;
+  final int rightFlex;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 540) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              left,
+              const SizedBox(height: PlanBPrimitives.spacing4),
+              right,
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(flex: leftFlex, child: left),
+            const SizedBox(width: PlanBPrimitives.spacing5),
+            Expanded(flex: rightFlex, child: right),
+          ],
+        );
+      },
+    );
   }
 }
 
