@@ -401,16 +401,15 @@ class ChartsService {
       totalPlannedMin += task.durationMin;
       final label = task.label;
       final key = label?.id ?? '__no_label__';
-      final bucket = buckets.putIfAbsent(
-        key,
-        () => _MutableLabelBucket(
-          labelId: label?.id,
-          name: label?.name ?? 'No label',
-          colourKey: label?.colourKey,
-          isNoLabel: label == null,
-        ),
-      );
-      bucket
+      buckets.putIfAbsent(
+          key,
+          () => _MutableLabelBucket(
+            labelId: label?.id,
+            name: label?.name ?? 'No label',
+            colourKey: label?.colourKey,
+            isNoLabel: label == null,
+          ),
+        )
         ..minutes += task.durationMin
         ..taskCount += 1;
     }
