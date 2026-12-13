@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,7 +37,7 @@ AsyncValue<TodoListSnapshot> todoListSnapshot(Ref ref) {
 
 /// Coordinates local-first Todo mutations, privacy-safe analytics, and mobile
 /// haptic feedback.
-@riverpod
+@Riverpod(keepAlive: true)
 class TodoActionsController extends _$TodoActionsController {
   @override
   void build() {}
@@ -58,17 +60,19 @@ class TodoActionsController extends _$TodoActionsController {
 
     final userId = _resolveUserId();
     final repo = ref.read(todoRepositoryProvider);
+    final today = ref.read(homeClockProvider).date;
+    final analytics = ref.read(planBAnalyticsProvider);
     final normalizedDate = dateOnly(date);
+
     final created = await repo.createTodo(
       userId: userId,
       title: trimmed,
       date: normalizedDate,
     );
 
-    final today = ref.read(homeClockProvider).date;
-    ref
-        .read(planBAnalyticsProvider)
-        .trackTodoCreated(dateBucket: todoDateBucket(normalizedDate, today));
+    analytics.trackTodoCreated(
+      dateBucket: todoDateBucket(normalizedDate, today),
+    );
     return created;
   }
 
@@ -78,18 +82,15 @@ class TodoActionsController extends _$TodoActionsController {
     final nextDone = !todo.isDone;
     final today = ref.read(homeClockProvider).date;
     final wasOverdue = isTodoOverdue(todo, today);
+    final repo = ref.read(todoRepositoryProvider);
+    final analytics = ref.read(planBAnalyticsProvider);
 
     if (nextDone && _isMobilePlatform) {
-      await HapticFeedback.lightImpact();
+      unawaited(HapticFeedback.lightImpact());
     }
 
-    await ref
-        .read(todoRepositoryProvider)
-        .toggleTodoDone(todo.id, isDone: nextDone);
-
-    ref
-        .read(planBAnalyticsProvider)
-        .trackTodoToggled(isDone: nextDone, wasOverdue: wasOverdue);
+    await repo.toggleTodoDone(todo.id, isDone: nextDone);
+    analytics.trackTodoToggled(isDone: nextDone, wasOverdue: wasOverdue);
   }
 
   /// Updates [todo]'s title inline.
@@ -97,19 +98,21 @@ class TodoActionsController extends _$TodoActionsController {
     final trimmed = nextTitle.trim();
     if (trimmed.isEmpty || trimmed == todo.title.trim()) return;
 
-    await ref.read(todoRepositoryProvider).updateTodoTitle(todo.id, trimmed);
-    ref.read(planBAnalyticsProvider).trackTodoEdited();
+    final repo = ref.read(todoRepositoryProvider);
+    final analytics = ref.read(planBAnalyticsProvider);
+    await repo.updateTodoTitle(todo.id, trimmed);
+    analytics.trackTodoEdited();
   }
 
   /// Soft-deletes [todo] (supports Undo via [restoreTodo]).
   Future<void> deleteTodo(TodoModel todo) async {
     final today = ref.read(homeClockProvider).date;
     final wasOverdue = isTodoOverdue(todo, today);
+    final repo = ref.read(todoRepositoryProvider);
+    final analytics = ref.read(planBAnalyticsProvider);
 
-    await ref.read(todoRepositoryProvider).softDeleteTodo(todo.id);
-    ref
-        .read(planBAnalyticsProvider)
-        .trackTodoDeleted(wasDone: todo.isDone, wasOverdue: wasOverdue);
+    await repo.softDeleteTodo(todo.id);
+    analytics.trackTodoDeleted(wasDone: todo.isDone, wasOverdue: wasOverdue);
   }
 
   /// Restores a previously soft-deleted todo (Undo snackbar).
@@ -122,20 +125,19 @@ class TodoActionsController extends _$TodoActionsController {
     final normalizedTarget = dateOnly(targetDate);
     if (isSameCalendarDate(todo.date, normalizedTarget)) return;
 
-    await ref
-        .read(todoRepositoryProvider)
-        .moveTodoToDate(todo.id, normalizedTarget);
+    final today = ref.read(homeClockProvider).date;
+    final repo = ref.read(todoRepositoryProvider);
+    final analytics = ref.read(planBAnalyticsProvider);
+
+    await repo.moveTodoToDate(todo.id, normalizedTarget);
 
     if (_isMobilePlatform) {
-      await HapticFeedback.selectionClick();
+      unawaited(HapticFeedback.selectionClick());
     }
 
-    final today = ref.read(homeClockProvider).date;
-    ref
-        .read(planBAnalyticsProvider)
-        .trackTodoMoved(
-          targetDateBucket: todoDateBucket(normalizedTarget, today),
-        );
+    analytics.trackTodoMoved(
+      targetDateBucket: todoDateBucket(normalizedTarget, today),
+    );
   }
 
   bool get _isMobilePlatform =>

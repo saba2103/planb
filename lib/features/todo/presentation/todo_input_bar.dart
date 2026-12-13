@@ -77,100 +77,100 @@ class TodoInputBar extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-            TextField(
-              key: const Key('todo_input_field'),
-              controller: controller,
-              focusNode: focusNode,
-              textInputAction: TextInputAction.done,
-              style: PlanBTypography.displayMedium.copyWith(
-                color: colors.textDefault,
-              ),
-              cursorColor: colors.textDefault,
-              decoration: InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
-                hintText: 'Add a todo',
-                hintStyle: PlanBTypography.displayMedium.copyWith(
-                  color: colors.textSecondary,
+                TextField(
+                  key: const Key('todo_input_field'),
+                  controller: controller,
+                  focusNode: focusNode,
+                  textInputAction: TextInputAction.done,
+                  style: PlanBTypography.displayMedium.copyWith(
+                    color: colors.textDefault,
+                  ),
+                  cursorColor: colors.textDefault,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    border: InputBorder.none,
+                    hintText: 'Add a todo',
+                    hintStyle: PlanBTypography.displayMedium.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      vertical: PlanBPrimitives.spacing2,
+                    ),
+                  ),
+                  onChanged: onChanged,
+                  onSubmitted: (value) {
+                    if (value.trim().isNotEmpty) {
+                      onSubmit();
+                    }
+                  },
                 ),
-                contentPadding: const EdgeInsets.symmetric(
-                  vertical: PlanBPrimitives.spacing2,
-                ),
-              ),
-              onChanged: onChanged,
-              onSubmitted: (_) {
-                if (canSubmit) {
-                  onSubmit();
-                }
-              },
-            ),
-            const SizedBox(height: PlanBPrimitives.spacing2),
-            Row(
-              children: [
-                Expanded(
-                  child: Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: PlanBPrimitives.spacing2,
-                    runSpacing: PlanBPrimitives.spacing1,
-                    children: [
-                      PlanBChipSm(
-                        key: const Key('todo_chip_today'),
-                        label: 'Today',
-                        selected: isTodaySelected,
-                        onTap: () => onSelectDate(normalizedToday),
-                      ),
-                      PlanBChipSm(
-                        key: const Key('todo_chip_tomorrow'),
-                        label: 'Tomorrow',
-                        selected: isTomorrowSelected,
-                        onTap: () => onSelectDate(tomorrow),
-                      ),
-                      if (isCustomDate)
-                        PlanBChipSm(
-                          key: const Key('todo_chip_custom_date'),
-                          label: formatTodoShortDate(
-                            normalizedSelected,
-                            normalizedToday,
+                const SizedBox(height: PlanBPrimitives.spacing2),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: PlanBPrimitives.spacing2,
+                        runSpacing: PlanBPrimitives.spacing1,
+                        children: [
+                          PlanBChipSm(
+                            key: const Key('todo_chip_today'),
+                            label: 'Today',
+                            selected: isTodaySelected,
+                            onTap: () => onSelectDate(normalizedToday),
                           ),
-                          leadingIcon: Icons.calendar_today_outlined,
-                          selected: true,
-                          onTap: onPickDate,
-                        )
-                      else
-                        Semantics(
-                          button: true,
-                          label: 'Pick a date',
-                          child: InkWell(
-                            key: const Key('todo_chip_pick_date'),
-                            onTap: onPickDate,
-                            borderRadius: BorderRadius.circular(
-                              PlanBMetrics.buttonBorderRadius,
-                            ),
-                            child: SizedBox(
-                              width: PlanBMetrics.layoutMinTapTarget,
-                              height: PlanBMetrics.layoutMinTapTarget,
-                              child: Center(
-                                child: Icon(
-                                  Icons.calendar_today_outlined,
-                                  size: PlanBPrimitives.size9,
-                                  color: colors.iconDefault,
+                          PlanBChipSm(
+                            key: const Key('todo_chip_tomorrow'),
+                            label: 'Tomorrow',
+                            selected: isTomorrowSelected,
+                            onTap: () => onSelectDate(tomorrow),
+                          ),
+                          if (isCustomDate)
+                            PlanBChipSm(
+                              key: const Key('todo_chip_custom_date'),
+                              label: formatTodoShortDate(
+                                normalizedSelected,
+                                normalizedToday,
+                              ),
+                              leadingIcon: Icons.calendar_today_outlined,
+                              selected: true,
+                              onTap: onPickDate,
+                            )
+                          else
+                            Semantics(
+                              button: true,
+                              label: 'Pick a date',
+                              child: InkWell(
+                                key: const Key('todo_chip_pick_date'),
+                                onTap: onPickDate,
+                                borderRadius: BorderRadius.circular(
+                                  PlanBMetrics.buttonBorderRadius,
+                                ),
+                                child: SizedBox(
+                                  width: PlanBMetrics.layoutMinTapTarget,
+                                  height: PlanBMetrics.layoutMinTapTarget,
+                                  child: Center(
+                                    child: Icon(
+                                      Icons.calendar_today_outlined,
+                                      size: PlanBPrimitives.size9,
+                                      color: colors.iconDefault,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
-                    ],
-                  ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: PlanBPrimitives.spacing2),
+                    PlanBButton(
+                      key: const Key('todo_add_button'),
+                      label: 'Add',
+                      variant: PlanBButtonVariant.ghost,
+                      onPressed: canSubmit ? onSubmit : null,
+                    ),
+                  ],
                 ),
-                const SizedBox(width: PlanBPrimitives.spacing2),
-                PlanBButton(
-                  key: const Key('todo_add_button'),
-                  label: 'Add',
-                  variant: PlanBButtonVariant.ghost,
-                  onPressed: canSubmit ? onSubmit : null,
-                ),
-              ],
-            ),
               ],
             ),
           ),
