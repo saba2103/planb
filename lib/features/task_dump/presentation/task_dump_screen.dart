@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planb/core/db/database_provider.dart';
 import 'package:planb/core/recurrence/recurrence_provider.dart';
+import 'package:planb/core/router/app_shortcuts_provider.dart';
 import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
 import 'package:planb/core/time/clock_provider.dart';
@@ -12,6 +13,8 @@ import 'package:planb/core/time/date_math.dart';
 import 'package:planb/core/time/day_policy.dart';
 import 'package:planb/core/widgets/widgets.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
+import 'package:planb/features/home/presentation/home_providers.dart';
+import 'package:planb/features/home/presentation/home_responsive_views.dart';
 import 'package:planb/features/task_dump/data/dump_task_model.dart';
 import 'package:planb/features/task_dump/domain/dump_list_snapshot.dart';
 import 'package:planb/features/task_dump/domain/dump_task_source.dart';
@@ -20,6 +23,8 @@ import 'package:planb/features/task_dump/presentation/dump_input_bar.dart';
 import 'package:planb/features/task_dump/presentation/dump_item_row.dart';
 import 'package:planb/features/task_dump/presentation/task_dump_providers.dart';
 import 'package:planb/features/task_dump/presentation/voice_dump_sheet.dart';
+import 'package:planb/features/tasks/presentation/create_edit_task_sheet.dart';
+import 'package:planb/features/tasks/presentation/task_form_controller.dart';
 import 'package:planb/features/tasks/presentation/task_sheet_page.dart';
 
 /// Production Task Dump tab (`/dump`): fast title-only capture inbox, Voice
@@ -54,9 +59,12 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
   );
 
   String? _editingDumpId;
+  String? _selectedScheduleDumpId;
+  bool _schedulePanelDismissed = false;
   late bool _isClearedExpanded;
   String? _highlightedVoiceDumpId;
   bool _isHeaderCollapsed = false;
+  int _handledFocusSeq = 0;
 
   static const double _collapseThreshold = 156;
   static const double _maxContentWidth = 640;
@@ -77,7 +85,9 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
       text: widget.initialInputText ?? '',
     );
     _inputFocusNode = FocusNode();
-    if (widget.initialInputFocused) {
+    final pendingFocusSeq = ref.read(dumpFocusRequestProvider);
+    if (widget.initialInputFocused || pendingFocusSeq > _handledFocusSeq) {
+      _handledFocusSeq = pendingFocusSeq;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _inputFocusNode.requestFocus();
@@ -357,7 +367,18 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.planBColors;
+    ref.listen<int>(dumpFocusRequestProvider, (_, next) {
+      if (next > _handledFocusSeq) {
+        _handledFocusSeq = next;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _focusInput();
+        });
+      }
+    });
+
+    final theme = context.planB;
+    final colors = theme.colors;
+    final windowClass = context.planBWindowClass;
     final profile = ref.watch(currentProfileProvider).asData?.value;
     final authUser = ref.watch(authUserStreamProvider).asData?.value;
     final initials = _resolveInitials(
@@ -367,9 +388,22 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
     );
     final timeZone = DayPolicy.fromProfile(profile).timeZone;
     final nowUtc = ref.watch(clockProvider).nowUtc();
+    final today = ref.watch(homeClockProvider.select((s) => s.date));
     final snapshotAsync = ref.watch(dumpListSnapshotProvider);
     final voiceAvailable = ref.watch(voiceAvailableProvider);
     final canSubmit = _inputController.text.trim().isNotEmpty;
+
+    if (windowClass != PlanBWindowClass.phone) {
+      return _buildWideDump(
+        context: context,
+        isDesktop: windowClass == PlanBWindowClass.desktop,
+        today: today,
+        nowUtc: nowUtc,
+        timeZone: timeZone,
+        voiceAvailable: voiceAvailable,
+        snapshotAsync: snapshotAsync,
+      );
+    }
 
     return ColoredBox(
       color: colors.surfaceDefault,
@@ -413,6 +447,312 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
             onTapMic: () => unawaited(_handleOpenVoiceDump()),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildWideDump({
+    required BuildContext context,
+    required bool isDesktop,
+    required DateTime today,
+    required DateTime nowUtc,
+    required String timeZone,
+    required bool voiceAvailable,
+    required AsyncValue<DumpListSnapshot> snapshotAsync,
+  }) {
+    final theme = context.planB;
+    final colors = theme.colors;
+    final recurrenceEngine = ref.watch(recurrenceEngineProvider);
+    final snapshot = snapshotAsync.asData?.value;
+    final activeItems = snapshot?.activeItems ?? const <DumpTaskModel>[];
+
+    DumpTaskModel? selectedForSchedule;
+    if (isDesktop && !_schedulePanelDismissed && activeItems.isNotEmpty) {
+      if (_selectedScheduleDumpId != null) {
+        for (final item in activeItems) {
+          if (item.id == _selectedScheduleDumpId) {
+            selectedForSchedule = item;
+            break;
+          }
+        }
+      }
+      selectedForSchedule ??= activeItems.first;
+    }
+
+    final horizontalPad = isDesktop
+        ? PlanBPrimitives.spacing8
+        : PlanBPrimitives.spacing7;
+
+    final dumpCard = PlanBResponsiveCard(
+      key: const Key('dump_wide_main_card'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  isDesktop
+                      ? 'Waiting \u00B7 ${snapshot?.activeCount ?? 0}'
+                      : 'Task Dump',
+                  style: PlanBTypography.bodyBold.copyWith(
+                    color: colors.textDefault,
+                  ),
+                ),
+              ),
+              Text(
+                '${snapshot?.activeCount ?? 0} waiting \u00B7 '
+                '${snapshot?.clearedCount ?? 0} cleared',
+                style: PlanBTypography.captionsRegular.copyWith(
+                  color: colors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: PlanBPrimitives.spacing3),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: PlanBPrimitives.spacing3,
+              vertical: PlanBPrimitives.spacing1,
+            ),
+            decoration: BoxDecoration(
+              color: colors.sectionTaskDump.withValues(
+                alpha: theme.isDark ? 0.16 : 0.12,
+              ),
+              borderRadius: BorderRadius.circular(PlanBPrimitives.border9),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('dump_input_field'),
+                    controller: _inputController,
+                    focusNode: _inputFocusNode,
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) => unawaited(_handleAddTypedDump()),
+                    style: PlanBTypography.bodyRegular.copyWith(
+                      color: colors.textDefault,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: 'Dump a task...',
+                      hintStyle: PlanBTypography.bodyRegular.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                      border: InputBorder.none,
+                    ),
+                  ),
+                ),
+                if (voiceAvailable) ...[
+                  const SizedBox(width: PlanBPrimitives.spacing2),
+                  Semantics(
+                    button: true,
+                    label: 'Voice dump',
+                    child: Material(
+                      color: colors.sectionTaskDump,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: const Key('dump_voice_button'),
+                        onTap: () => unawaited(_handleOpenVoiceDump()),
+                        child: SizedBox(
+                          width: PlanBMetrics.layoutMinTapTarget,
+                          height: PlanBMetrics.layoutMinTapTarget,
+                          child: Icon(
+                            Icons.mic_none_rounded,
+                            size: PlanBPrimitives.size9,
+                            color: colors.textOnBrand,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: PlanBPrimitives.spacing4),
+          snapshotAsync.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.all(PlanBPrimitives.spacing8),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+            error: (_, _) => Padding(
+              padding: const EdgeInsets.symmetric(
+                vertical: PlanBPrimitives.spacing6,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    "Couldn't load your Task Dump",
+                    style: PlanBTypography.displayMedium.copyWith(
+                      color: colors.textDefault,
+                    ),
+                  ),
+                  const SizedBox(height: PlanBPrimitives.spacing3),
+                  PlanBButton(
+                    label: 'Retry',
+                    variant: PlanBButtonVariant.secondary,
+                    onPressed: () => ref.invalidate(dumpListSnapshotProvider),
+                  ),
+                ],
+              ),
+            ),
+            data: (data) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (data.isActiveEmpty)
+                    PlanBEmptyState(
+                      message: 'Nothing logged yet',
+                      actionLabel: 'Dump a task',
+                      onAction: _focusInput,
+                    )
+                  else
+                    for (var i = 0; i < data.activeItems.length; i++) ...[
+                      if (i > 0)
+                        const SizedBox(height: PlanBPrimitives.spacing2),
+                      _WideDumpItemTile(
+                        item: data.activeItems[i],
+                        subtitle: formatDumpAddedSubtitle(
+                          data.activeItems[i],
+                          nowUtc: nowUtc,
+                          timeZone: timeZone,
+                        ),
+                        isSelected:
+                            selectedForSchedule?.id == data.activeItems[i].id ||
+                            _highlightedVoiceDumpId == data.activeItems[i].id,
+                        onSchedule: () {
+                          if (isDesktop) {
+                            setState(() {
+                              _selectedScheduleDumpId = data.activeItems[i].id;
+                              _schedulePanelDismissed = false;
+                            });
+                          } else {
+                            unawaited(
+                              _handleAddToCalendar(data.activeItems[i]),
+                            );
+                          }
+                        },
+                        onDelete: () =>
+                            unawaited(_handleDelete(data.activeItems[i])),
+                      ),
+                    ],
+                  if (data.hasCleared) ...[
+                    const SizedBox(height: PlanBPrimitives.spacing5),
+                    KeyedSubtree(
+                      key: _clearedSectionKey,
+                      child: ClearedDumpSection(
+                        entries: data.clearedItems,
+                        isExpanded: _isClearedExpanded,
+                        recurrenceEngine: recurrenceEngine,
+                        timeZone: timeZone,
+                        onToggleExpanded: () {
+                          setState(() {
+                            _isClearedExpanded = !_isClearedExpanded;
+                          });
+                        },
+                        onTapEntry: _handleOpenClearedTarget,
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+
+    final rightPane = isDesktop
+        ? _DesktopScheduleDumpPanel(
+            selectedItem: selectedForSchedule,
+            onDismiss: () {
+              setState(() {
+                _schedulePanelDismissed = true;
+              });
+            },
+            onScheduled: (scheduledDate) {
+              setState(() {
+                _selectedScheduleDumpId = null;
+              });
+              final dateLabel = formatDumpShortWeekdayDate(scheduledDate);
+              _showToastSnackBar(
+                message: 'Added to $dateLabel \u00B7 moved to Cleared',
+                actionLabel: 'View',
+                onAction: _expandAndScrollToCleared,
+              );
+            },
+          )
+        : HomeResponsiveTodosCard(
+            today: today,
+            onOpenTodosTab: () => context.go('/todo'),
+          );
+
+    return ColoredBox(
+      color: planBResponsiveCanvasColor(theme),
+      child: SafeArea(
+        left: false,
+        child: ListView(
+          key: const PageStorageKey<String>('dump_tab_scroll'),
+          controller: _scrollController,
+          padding: EdgeInsets.symmetric(
+            horizontal: horizontalPad,
+            vertical: PlanBPrimitives.spacing6,
+          ),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: isDesktop
+                      ? PlanBContentWidth.desktopDashboard
+                      : PlanBContentWidth.tabletContent,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    PlanBPageTopBar(
+                      title: isDesktop ? 'Task Dump' : 'Todo & Task Dump',
+                      subtitle: isDesktop
+                          ? 'Your safe place for unplanned tasks'
+                          : 'Quick checklists and unplanned tasks, '
+                                'side by side',
+                      onNotificationsTap: () =>
+                          unawaited(context.push('/settings')),
+                    ),
+                    const SizedBox(height: PlanBPrimitives.spacing5),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final twoColumn = constraints.maxWidth >= 560;
+                        if (!twoColumn) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              dumpCard,
+                              const SizedBox(height: PlanBPrimitives.spacing5),
+                              rightPane,
+                            ],
+                          );
+                        }
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: isDesktop ? 6 : 1, child: dumpCard),
+                            const SizedBox(width: PlanBPrimitives.spacing5),
+                            Expanded(flex: isDesktop ? 5 : 1, child: rightPane),
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: PlanBPrimitives.spacing4),
+                    const PlanBFooter(tagline: PlanBFooter.taskDumpTagline),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -781,4 +1121,202 @@ String _resolveInitials(String? profileName, String? authName, String? email) {
   return single.length >= 2
       ? single.substring(0, 2).toUpperCase()
       : single[0].toUpperCase();
+}
+
+class _WideDumpItemTile extends StatelessWidget {
+  const _WideDumpItemTile({
+    required this.item,
+    required this.subtitle,
+    required this.isSelected,
+    required this.onSchedule,
+    required this.onDelete,
+  });
+
+  final DumpTaskModel item;
+  final String subtitle;
+  final bool isSelected;
+  final VoidCallback onSchedule;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.planB;
+    final colors = theme.colors;
+    return Material(
+      color: isSelected
+          ? colors.sectionTaskDump.withValues(alpha: theme.isDark ? 0.14 : 0.08)
+          : Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(PlanBPrimitives.border9),
+        side: BorderSide(
+          color: isSelected ? colors.sectionTaskDump : colors.borderDefault,
+          width: isSelected ? PlanBPrimitives.border3 : PlanBPrimitives.border2,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onSchedule,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: PlanBPrimitives.spacing3,
+            vertical: PlanBPrimitives.spacing3,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.schedule_outlined,
+                size: PlanBPrimitives.size9,
+                color: colors.iconDefault,
+              ),
+              const SizedBox(width: PlanBPrimitives.spacing3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      item.title,
+                      style: PlanBTypography.bodySemiBold.copyWith(
+                        color: colors.textDefault,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      subtitle,
+                      style: PlanBTypography.captionsSmRegular.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: PlanBPrimitives.spacing2),
+              Semantics(
+                button: true,
+                label: 'Schedule ${item.title}',
+                child: Material(
+                  color: planBResponsiveCardSurface(theme),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(
+                      PlanBPrimitives.border8,
+                    ),
+                    side: BorderSide(color: planBResponsiveCardBorder(theme)),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: Key('dump_schedule_${item.id}'),
+                    onTap: onSchedule,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: PlanBMetrics.layoutMinTapTarget,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: PlanBPrimitives.spacing3,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.calendar_today_outlined,
+                              size: PlanBPrimitives.size6,
+                              color: colors.iconDefault,
+                            ),
+                            const SizedBox(width: PlanBPrimitives.spacing1),
+                            Text(
+                              'Schedule',
+                              style: PlanBTypography.captionsSmBold.copyWith(
+                                color: colors.textDefault,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: PlanBPrimitives.spacing1),
+              PlanBOptionsMenu<String>(
+                items: const [
+                  PlanBOptionsMenuItem<String>(
+                    value: 'delete',
+                    label: 'Delete',
+                    icon: Icons.delete_outline_rounded,
+                    isDestructive: true,
+                  ),
+                ],
+                onSelected: (value) {
+                  if (value == 'delete') onDelete();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DesktopScheduleDumpPanel extends StatelessWidget {
+  const _DesktopScheduleDumpPanel({
+    required this.selectedItem,
+    required this.onDismiss,
+    required this.onScheduled,
+  });
+
+  final DumpTaskModel? selectedItem;
+  final VoidCallback onDismiss;
+  final ValueChanged<DateTime> onScheduled;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.planBColors;
+    if (selectedItem == null) {
+      return PlanBResponsiveCard(
+        key: const Key('dump_desktop_schedule_empty_panel'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Schedule dump task',
+              style: PlanBTypography.bodyBold.copyWith(
+                color: colors.textDefault,
+              ),
+            ),
+            const SizedBox(height: PlanBPrimitives.spacing2),
+            Text(
+              'Select any waiting dump task on the left to pick a day, '
+              'duration, and label. Once scheduled, it moves to Cleared and '
+              'stays linked to the calendar task.',
+              style: PlanBTypography.captionsRegular.copyWith(
+                color: colors.textSecondary,
+                height: 1.45,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return PlanBResponsiveCard(
+      key: const Key('dump_desktop_schedule_panel'),
+      padding: EdgeInsets.zero,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 740),
+        child: CreateEditTaskSheet(
+          key: ValueKey<String>('inline_dump_form_${selectedItem!.id}'),
+          launchArgs: TaskFormLaunchArgs.create(
+            title: selectedItem!.title,
+            fromDumpId: selectedItem!.id,
+          ),
+          embeddedInPanel: true,
+          onDismiss: onDismiss,
+          onSavedWithDate: onScheduled,
+        ),
+      ),
+    );
+  }
 }

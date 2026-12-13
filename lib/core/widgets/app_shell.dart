@@ -4,32 +4,54 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planb/core/theme/tokens.dart';
+import 'package:planb/core/time/clock_provider.dart';
 import 'package:planb/core/widgets/planb_nav_bar.dart';
+import 'package:planb/core/widgets/responsive_layout.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
+import 'package:planb/features/home/presentation/home_countdown_clock.dart';
+import 'package:planb/features/home/presentation/home_providers.dart';
 import 'package:planb/features/settings/domain/settings_models.dart';
+import 'package:planb/features/todo/presentation/todo_providers.dart';
 
 /// Responsive shell hosting PlanB's 5 tab branches via
 /// [StatefulNavigationShell].
 ///
-/// Switches navigation chrome at the Material / PlanB breakpoints:
-/// - `< 600 px`: bottom [PlanBBottomNavBar]
-/// - `600 .. 1024 px`: [PlanBNavRail]
-/// - `> 1024 px`: [PlanBSideNav]
-class PlanBAppShell extends ConsumerWidget {
+/// Switches navigation chrome at PlanB's breakpoints while keeping
+/// [navigationShell] mounted inside a single consistent `Row -> Expanded` slot
+/// with a stable [GlobalKey] so resizing across `< 600 px`, `600..1024 px`,
+/// and `> 1024 px` never unmounts tab state or loses scroll position.
+class PlanBAppShell extends ConsumerStatefulWidget {
   const PlanBAppShell({required this.navigationShell, super.key});
 
   final StatefulNavigationShell navigationShell;
 
+  @override
+  ConsumerState<PlanBAppShell> createState() => _PlanBAppShellState();
+}
+
+class _PlanBAppShellState extends ConsumerState<PlanBAppShell> {
+  final GlobalKey _shellContentKey = GlobalKey(
+    debugLabel: 'planb_shell_content',
+  );
+
   void _onSelectTab(int index) {
-    navigationShell.goBranch(
+    widget.navigationShell.goBranch(
       index,
-      initialLocation: index == navigationShell.currentIndex,
+      initialLocation: index == widget.navigationShell.currentIndex,
     );
   }
 
+  void _openSettings() {
+    unawaited(context.push('/settings'));
+  }
+
+  void _openNewTask() {
+    unawaited(context.push('/task/new'));
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final width = MediaQuery.sizeOf(context).width;
+  Widget build(BuildContext context) {
+    final windowClass = context.planBWindowClass;
     final profile = ref.watch(currentProfileProvider).asData?.value;
     final authUser = ref.watch(authUserStreamProvider).asData?.value;
     final hasIdentity = profile != null || authUser != null;
@@ -43,48 +65,70 @@ class PlanBAppShell extends ConsumerWidget {
     final userName = summary?.displayName ?? 'Saba';
     final accountSubtitle = summary?.providerLabel ?? 'Google account';
 
-    if (width > PlanBMetrics.layoutBreakpointDesktop) {
-      return Scaffold(
-        body: Row(
-          children: [
-            PlanBSideNav(
-              currentIndex: navigationShell.currentIndex,
-              onSelect: _onSelectTab,
-              onNewTask: () => unawaited(context.push('/task/new')),
-              onProfileTap: () => unawaited(context.push('/settings')),
-              userName: userName,
-              accountSubtitle: accountSubtitle,
-              avatarInitials: avatarInitials,
-            ),
-            Expanded(child: navigationShell),
-          ],
+    final todoOverdueCount =
+        ref.watch(todoListSnapshotProvider).asData?.value.overdueCount ?? 0;
+    final dumpActiveCount =
+        ref.watch(activeDumpTaskCountProvider).asData?.value ?? 0;
+
+    Widget? sideNavigation;
+    if (windowClass == PlanBWindowClass.desktop) {
+      final clock = ref.watch(clockProvider);
+      final policy = ref.watch(homeDayPolicyProvider);
+      final tickEnabled = ref.watch(homeLiveTickerEnabledProvider);
+
+      sideNavigation = PlanBSideNav(
+        currentIndex: widget.navigationShell.currentIndex,
+        onSelect: _onSelectTab,
+        onSettingsTap: _openSettings,
+        onNewTask: _openNewTask,
+        onProfileTap: _openSettings,
+        userName: userName,
+        accountSubtitle: accountSubtitle,
+        avatarInitials: avatarInitials,
+        todoOverdueCount: todoOverdueCount,
+        dumpActiveCount: dumpActiveCount,
+        countdownWidget: HomeCountdownClock(
+          clock: clock,
+          policy: policy,
+          tickEnabled: tickEnabled,
+          textAlign: TextAlign.left,
+          textColor: PlanBPrimitives.primaryNeutral0,
+          boundaryKey: const Key('side_nav_countdown_repaint_boundary'),
+          valueKey: const Key('side_nav_countdown_value'),
+          onMidnightCrossed: () {
+            ref.read(homeClockProvider.notifier).syncWithClock();
+          },
         ),
       );
-    }
-
-    if (width >= PlanBMetrics.layoutBreakpointTablet) {
-      return Scaffold(
-        body: Row(
-          children: [
-            PlanBNavRail(
-              currentIndex: navigationShell.currentIndex,
-              onSelect: _onSelectTab,
-              onNewTask: () => unawaited(context.push('/task/new')),
-              onAvatarTap: () => unawaited(context.push('/settings')),
-              avatarInitials: avatarInitials,
-            ),
-            Expanded(child: navigationShell),
-          ],
-        ),
+    } else if (windowClass == PlanBWindowClass.tablet) {
+      sideNavigation = PlanBNavRail(
+        currentIndex: widget.navigationShell.currentIndex,
+        onSelect: _onSelectTab,
+        onSettingsTap: _openSettings,
+        onNewTask: _openNewTask,
+        onAvatarTap: _openSettings,
+        avatarInitials: avatarInitials,
       );
     }
 
     return Scaffold(
-      body: navigationShell,
-      bottomNavigationBar: PlanBBottomNavBar(
-        currentIndex: navigationShell.currentIndex,
-        onSelect: _onSelectTab,
+      body: Row(
+        children: [
+          ?sideNavigation,
+          Expanded(
+            child: KeyedSubtree(
+              key: _shellContentKey,
+              child: widget.navigationShell,
+            ),
+          ),
+        ],
       ),
+      bottomNavigationBar: windowClass == PlanBWindowClass.phone
+          ? PlanBBottomNavBar(
+              currentIndex: widget.navigationShell.currentIndex,
+              onSelect: _onSelectTab,
+            )
+          : null,
     );
   }
 }

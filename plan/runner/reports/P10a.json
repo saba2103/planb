@@ -1,0 +1,34 @@
+{
+  "summary": "Implemented full Tablet (600..1024 px with NavRail) and Desktop/Web (> 1024 px with SideNav + two-pane layouts) responsive layouts across all five tabs (Home, Calendar, Charts, Todo, Task Dump), Profile & Settings master-detail, and task sheets, matching Figma Responsive (Tablet 2184:75128 and Desktop 2185:75142). Upgraded PlanBAppShell to keep StatefulNavigationShell mounted in a single Row/Expanded slot with a stable GlobalKey and shared per-screen ScrollControllers so resizing across breakpoints never loses tab state, typed drafts, or scroll position. Added web polish: global keyboard shortcuts (N new task, T focus Todo, D focus Task Dump, ArrowLeft/ArrowRight move Calendar days, Esc closes sheets, all suppressed while typing), FocusableActionDetector keyboard focus rings and Figma Button hover states, untouched native browser right-click context menu, per-route page titles via PlanBRouteTitle, Montserrat Brand Blue (#002DFF) SVG/PNG favicons and maskable PWA icons, updated web/manifest.json and accessible web/index.html. Verified 505/505 passing Flutter tests (including 26 new rich-data Light/Dark goldens at 834w and 1440w, resize state preservation, keyboard shortcuts, and 7 landscape/split-screen viewports), zero dart format/flutter analyze issues, and Lighthouse v11 100/100 PWA and 100/100 Accessibility on the Wasm web build.",
+  "deviations": [
+    "Omitted the non-MVP 'Search tasks & todos' input pill shown in Figma Desktop top bars (search is not in docs/decisions.md MVP scope).",
+    "Kept PlanBNavRail and PlanBSideNav in the canonical docs/decisions.md 5-tab order (Home, Calendar, Charts, Todo, Task Dump) followed by Settings, rather than Figma Responsive's reordered Charts-after-Task-Dump order.",
+    "Used P09a's live fl_chart cards (WeekPlannedCompletedCard, DayFixedFlexibleCard, ByLabelDonutCard, PatternsSection, WeekTimeAllocationCard, WeekAvailableTrendCard) inside Tablet and Desktop Charts dashboards so all charts remain interactive and domain-backed rather than static Figma illustrations.",
+    "Kept Task Detail (/task/:id) as a right-aligned 480 px side panel on Desktop while presenting Create/Edit Task (/task/new, /task/:id/edit) as a centered 560 px dialog matching Figma Desktop-CreateTask (2186:75834).",
+    "Android verified via debug APK build (flutter build apk --debug) because no Android AVD/emulator is installed on the host."
+  ],
+  "product_questions": [
+    {
+      "question": "Desktop Figma top bars show a 'Search tasks & todos' bar — confirm that global search remains post-MVP (omitted in P10a) or schedule it for a future phase.",
+      "blocking": false
+    },
+    {
+      "question": "Confirm whether Tablet/Desktop NavRail and SideNav should keep the canonical docs/decisions.md 5-tab order (Home · Calendar · Charts · Todo · Task Dump · Settings) or reorder Charts below Task Dump as drawn in Figma Responsive.",
+      "blocking": false
+    }
+  ],
+  "review_items": [
+    "Resize Chrome continuously across 390 px -> 834 px -> 1440 px -> 390 px on Home, Calendar, Todo, and Task Dump to verify zero scroll-position or draft-text loss.",
+    "Inspect Tablet (834x1194) and Desktop (1440x1024) layouts in Light and Dark mode across all 5 tabs, Settings master-detail, and the Desktop Create Task dialog.",
+    "Try web keyboard shortcuts on desktop: N (new task), Esc (close sheet), T (focus Todo input), D (focus Task Dump input), and ArrowLeft/ArrowRight on Calendar.",
+    "Install the web app as a PWA from Chrome and check the Brand Blue P/B icon, browser tab titles per route, button hover states, and Tab keyboard focus rings."
+  ],
+  "platforms_run": [
+    "ios",
+    "web"
+  ],
+  "left_for_later": [
+    "Live Android tablet split-screen emulator smoke test once an Android AVD is installed on the host.",
+    "Physical iPad multitasking split-screen and hardware-keyboard shortcut QA."
+  ]
+}

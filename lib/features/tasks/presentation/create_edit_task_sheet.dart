@@ -36,10 +36,16 @@ class CreateEditTaskSheet extends ConsumerStatefulWidget {
     required this.launchArgs,
     super.key,
     this.onSaved,
+    this.onSavedWithDate,
+    this.onDismiss,
+    this.embeddedInPanel = false,
   });
 
   final TaskFormLaunchArgs launchArgs;
   final VoidCallback? onSaved;
+  final ValueChanged<DateTime>? onSavedWithDate;
+  final VoidCallback? onDismiss;
+  final bool embeddedInPanel;
 
   @override
   ConsumerState<CreateEditTaskSheet> createState() =>
@@ -65,6 +71,10 @@ class _CreateEditTaskSheetState extends ConsumerState<CreateEditTaskSheet> {
   }
 
   void _dismiss([DateTime? scheduledDate]) {
+    if (widget.embeddedInPanel) {
+      widget.onDismiss?.call();
+      return;
+    }
     final router = GoRouter.maybeOf(context);
     if (router != null) {
       if (router.canPop()) {
@@ -196,6 +206,7 @@ class _CreateEditTaskSheetState extends ConsumerState<CreateEditTaskSheet> {
         taskFormControllerProvider(widget.launchArgs),
       );
       widget.onSaved?.call();
+      widget.onSavedWithDate?.call(savedState.storageSchedule.date);
       _dismiss(savedState.storageSchedule.date);
     }
   }
@@ -280,8 +291,8 @@ class _CreateEditTaskSheetState extends ConsumerState<CreateEditTaskSheet> {
         },
       },
       child: Focus(
-        autofocus: true,
-        canRequestFocus: true,
+        autofocus: !widget.embeddedInPanel,
+        canRequestFocus: !widget.embeddedInPanel,
         child: FocusTraversalGroup(
           policy: OrderedTraversalPolicy(),
           child: Column(

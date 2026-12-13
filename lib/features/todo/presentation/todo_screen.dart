@@ -4,18 +4,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planb/core/db/database_provider.dart';
+import 'package:planb/core/router/app_shortcuts_provider.dart';
 import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
 import 'package:planb/core/time/date_math.dart';
 import 'package:planb/core/widgets/widgets.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
 import 'package:planb/features/home/presentation/home_providers.dart';
+import 'package:planb/features/task_dump/presentation/task_dump_responsive_views.dart';
 import 'package:planb/features/todo/data/todo_model.dart';
+import 'package:planb/features/todo/domain/todo_filter.dart';
 import 'package:planb/features/todo/domain/todo_list_snapshot.dart';
 import 'package:planb/features/todo/presentation/todo_date_section.dart';
 import 'package:planb/features/todo/presentation/todo_input_bar.dart';
 import 'package:planb/features/todo/presentation/todo_overdue_banner.dart';
 import 'package:planb/features/todo/presentation/todo_providers.dart';
+import 'package:planb/features/todo/presentation/todo_responsive_views.dart';
 
 /// Production Todo tab (`/todo`): quick dated checklists that never count
 /// against the 24-hour budget and never appear on Home or Calendar.
@@ -56,6 +60,8 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
   String? _editingTodoId;
   bool _isHeaderCollapsed = false;
   bool _isDraggingTodo = false;
+  TodoDesktopFilter _desktopFilter = TodoDesktopFilter.all;
+  int _handledFocusSeq = 0;
 
   static const double _collapseThreshold = 156;
   static const double _maxContentWidth = 640;
@@ -74,7 +80,9 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
       text: widget.initialInputText ?? '',
     );
     _inputFocusNode = FocusNode();
-    if (widget.initialInputFocused) {
+    final pendingFocusSeq = ref.read(todoFocusRequestProvider);
+    if (widget.initialInputFocused || pendingFocusSeq > _handledFocusSeq) {
+      _handledFocusSeq = pendingFocusSeq;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _inputFocusNode.requestFocus();
@@ -301,7 +309,18 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.planBColors;
+    ref.listen<int>(todoFocusRequestProvider, (_, next) {
+      if (next > _handledFocusSeq) {
+        _handledFocusSeq = next;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _focusInput();
+        });
+      }
+    });
+
+    final theme = context.planB;
+    final colors = theme.colors;
+    final windowClass = context.planBWindowClass;
     final profile = ref.watch(currentProfileProvider).asData?.value;
     final authUser = ref.watch(authUserStreamProvider).asData?.value;
     final initials = _resolveInitials(
@@ -315,6 +334,17 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
     final snapshot = snapshotAsync.asData?.value;
     final selectedDate = _effectiveSelectedDate(today);
     final canSubmit = _inputController.text.trim().isNotEmpty;
+
+    if (windowClass != PlanBWindowClass.phone) {
+      return _buildWideTodo(
+        context: context,
+        isDesktop: windowClass == PlanBWindowClass.desktop,
+        today: today,
+        selectedDate: selectedDate,
+        canSubmit: canSubmit,
+        snapshotAsync: snapshotAsync,
+      );
+    }
 
     return ColoredBox(
       color: colors.surfaceDefault,
@@ -372,6 +402,269 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
             onSubmit: () => unawaited(_handleAddTodo(today)),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildWideTodo({
+    required BuildContext context,
+    required bool isDesktop,
+    required DateTime today,
+    required DateTime selectedDate,
+    required bool canSubmit,
+    required AsyncValue<TodoListSnapshot> snapshotAsync,
+  }) {
+    final theme = context.planB;
+    final colors = theme.colors;
+    final snapshot = snapshotAsync.asData?.value;
+    final summary = snapshot != null
+        ? TodoWeekSummary.fromSnapshot(snapshot, today: today)
+        : const TodoWeekSummary(
+            doneCount: 0,
+            openCount: 0,
+            overdueCount: 0,
+            todayDoneCount: 0,
+            todayTotalCount: 0,
+          );
+    final horizontalPad = isDesktop
+        ? PlanBPrimitives.spacing8
+        : PlanBPrimitives.spacing7;
+
+    final desktopSubtitle = summary.overdueCount > 0
+        ? '${summary.todayDoneCount} of ${summary.todayTotalCount} done today'
+              ' \u00B7 ${summary.overdueCount} overdue'
+        : '${summary.todayDoneCount} of ${summary.todayTotalCount} done today';
+
+    final todosCard = PlanBResponsiveCard(
+      key: const Key('todo_wide_main_card'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  isDesktop ? 'All todos' : 'Todos',
+                  style: PlanBTypography.bodyBold.copyWith(
+                    color: colors.textDefault,
+                  ),
+                ),
+              ),
+              Text(
+                isDesktop
+                    ? 'Grouped by date'
+                    : 'Today \u00B7 ${summary.todayDoneCount} of '
+                          '${summary.todayTotalCount} done',
+                style: PlanBTypography.captionsRegular.copyWith(
+                  color: colors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: PlanBPrimitives.spacing4),
+          snapshotAsync.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.all(PlanBPrimitives.spacing8),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+            error: (_, _) => Padding(
+              padding: const EdgeInsets.symmetric(
+                vertical: PlanBPrimitives.spacing6,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    "Couldn't load your todos",
+                    style: PlanBTypography.displayMedium.copyWith(
+                      color: colors.textDefault,
+                    ),
+                  ),
+                  const SizedBox(height: PlanBPrimitives.spacing3),
+                  PlanBButton(
+                    label: 'Retry',
+                    variant: PlanBButtonVariant.secondary,
+                    onPressed: () => ref.invalidate(todoStreamProvider),
+                  ),
+                ],
+              ),
+            ),
+            data: (data) {
+              final groups = isDesktop
+                  ? filterTodoGroups(data, filter: _desktopFilter, today: today)
+                  : data.groups;
+              if (groups.isEmpty) {
+                return PlanBEmptyState(
+                  message: _desktopFilter == TodoDesktopFilter.all
+                      ? 'Nothing logged yet'
+                      : 'No matching todos',
+                  actionLabel: 'Add a Todo',
+                  onAction: _focusInput,
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!isDesktop &&
+                      data.hasOverdue &&
+                      data.oldestOverdueDate != null) ...[
+                    TodoOverdueBanner(
+                      overdueCount: data.overdueCount,
+                      oldestOverdueDate: data.oldestOverdueDate!,
+                      today: today,
+                      onTapShow: () => _scrollToOldestOverdue(data),
+                    ),
+                    const SizedBox(height: PlanBPrimitives.spacing4),
+                  ],
+                  for (var i = 0; i < groups.length; i++) ...[
+                    if (i > 0) const SizedBox(height: PlanBPrimitives.spacing5),
+                    KeyedSubtree(
+                      key: _keyForGroup(groups[i].dateKey),
+                      child: TodoDateSection(
+                        group: groups[i],
+                        today: today,
+                        isCollapsed: _collapsedDates.contains(
+                          groups[i].dateKey,
+                        ),
+                        editingTodoId: _editingTodoId,
+                        onToggleCollapse: () {
+                          final key = groups[i].dateKey;
+                          setState(() {
+                            if (!_collapsedDates.add(key)) {
+                              _collapsedDates.remove(key);
+                            }
+                          });
+                        },
+                        onToggleTodoDone: (todo) =>
+                            unawaited(_handleToggleTodo(todo)),
+                        onStartEditTodo: (todo) {
+                          setState(() => _editingTodoId = todo.id);
+                        },
+                        onCommitEditTodo: (todo, nextTitle) =>
+                            unawaited(_handleCommitEdit(todo, nextTitle)),
+                        onCancelEditTodo: () {
+                          setState(() => _editingTodoId = null);
+                        },
+                        onDeleteTodo: (todo) =>
+                            unawaited(_handleDeleteTodo(todo)),
+                        onDropTodo: (todo) => unawaited(
+                          _handleMoveTodoToDate(todo, groups[i].date),
+                        ),
+                        onDragStarted: () {
+                          if (!_isDraggingTodo) {
+                            setState(() => _isDraggingTodo = true);
+                          }
+                        },
+                        onDragEnded: () {
+                          if (_isDraggingTodo) {
+                            setState(() => _isDraggingTodo = false);
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: PlanBPrimitives.spacing4),
+          TodoInputBar(
+            controller: _inputController,
+            focusNode: _inputFocusNode,
+            today: today,
+            selectedDate: selectedDate,
+            canSubmit: canSubmit,
+            onChanged: (_) => setState(() {}),
+            onSelectDate: (nextDate) {
+              setState(() {
+                _customSelectedDate = isSameCalendarDate(nextDate, today)
+                    ? null
+                    : dateOnly(nextDate);
+              });
+            },
+            onPickDate: () => unawaited(_handlePickDate(today)),
+            onSubmit: () => unawaited(_handleAddTodo(today)),
+          ),
+        ],
+      ),
+    );
+
+    return ColoredBox(
+      color: planBResponsiveCanvasColor(theme),
+      child: SafeArea(
+        left: false,
+        child: ListView(
+          key: const PageStorageKey<String>('todo_tab_scroll'),
+          controller: _scrollController,
+          padding: EdgeInsets.symmetric(
+            horizontal: horizontalPad,
+            vertical: PlanBPrimitives.spacing6,
+          ),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: isDesktop
+                      ? PlanBContentWidth.desktopDashboard
+                      : PlanBContentWidth.tabletContent,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    PlanBPageTopBar(
+                      title: isDesktop ? 'Todo' : 'Todo & Task Dump',
+                      subtitle: isDesktop
+                          ? desktopSubtitle
+                          : 'Quick checklists and unplanned tasks, '
+                                'side by side',
+                      primaryActionLabel: isDesktop ? 'Add Todo' : null,
+                      onPrimaryAction: isDesktop ? _focusInput : null,
+                      onNotificationsTap: () =>
+                          unawaited(context.push('/settings')),
+                    ),
+                    const SizedBox(height: PlanBPrimitives.spacing5),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final twoColumn = constraints.maxWidth >= 560;
+                        final rightPane = isDesktop
+                            ? TodoDesktopSideRail(
+                                selectedFilter: _desktopFilter,
+                                summary: summary,
+                                onSelectFilter: (next) => setState(() {
+                                  _desktopFilter = next;
+                                }),
+                              )
+                            : const TabletCompanionDumpCard();
+
+                        if (!twoColumn) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              todosCard,
+                              const SizedBox(height: PlanBPrimitives.spacing5),
+                              rightPane,
+                            ],
+                          );
+                        }
+
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: isDesktop ? 7 : 1, child: todosCard),
+                            const SizedBox(width: PlanBPrimitives.spacing5),
+                            Expanded(flex: isDesktop ? 4 : 1, child: rightPane),
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: PlanBPrimitives.spacing4),
+                    const PlanBFooter(tagline: PlanBFooter.todoTagline),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
