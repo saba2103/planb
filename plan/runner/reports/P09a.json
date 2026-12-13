@@ -1,0 +1,29 @@
+{
+  "summary": "Built the centre Charts tab (/charts) using fl_chart and lightweight CustomPainters (approved Main design only; deferred D08 R6 revamp excluded), driven entirely from local PowerSync SQLite data via P04's time and recurrence domain rules. Implemented a pure-Dart ChartsService (lib/features/charts/domain/) computing Day, Week, Month, By label, and Patterns series from resolved DayTasks (repeats expanded, exceptions/cancellations applied, midnight-crossing sleep counted on end day, untimed tasks counted on their day, future days shown as planned only, and dump tasks/todos never counted as time) plus DumpTaskRepository.watchClearedDumpTimestamps() for 'Dump tasks cleared' counts. Built Riverpod 3 providers (chartsFilterControllerProvider, chartsRangeTasksProvider, chartsClearedDumpTimestampsProvider, chartsViewSnapshotProvider) and accessible Charts widgets with screen-reader Semantics summaries, >=44px tappable legends, 200% text-scale support, and RepaintBoundary-isolated Month/Patterns/Hourly painters verified well under 16 ms/frame for a 310-task busy month. Verified with 427 passing Flutter tests (24 new P09a domain, SQLite Home-agreement, widget, 200%-scale, busy-month perf, and 12 Light/Dark golden tests + 6 updated P01 Charts shell goldens), zero analyzer warnings, iOS Simulator build+install+launch, Web Wasm build, and Android debug APK build.",
+  "deviations": [
+    "Exposed the Overview / By label / Patterns sub-view chips on both Week and Month views (keeping Day as the single-page Overview matching Charts-Day) and kept the date navigation row visible across sub-views and empty ranges so users can navigate freely without getting trapped on an empty period.",
+    "Rendered all calendar days of the month (e.g. 1–31 Dec with Week 5 when days > 28) instead of Figma's static 30-day December placeholder, and used a subtle 14%–98% Brand Blue intensity scale with dark-mode textBrand (#4D7CFF) tinting for clear contrast on #1A1A1A dark cards.",
+    "Used RepaintBoundary + CustomPainter for the Month calendar heatmap, Patterns 6x7 hour-by-weekday heatmap, and Day 24-hour strip (with fl_chart PieChart and BarChart for Planned vs completed, Time by label donut, Week Time allocation, Week Planned vs completed, and Week Available time trend) to guarantee <16 ms/frame performance.",
+    "Android verified via debug APK build and automated widget-level RepaintBoundary 310-task frame timing (<16 ms/frame) because no physical mid-range Android phone or Android AVD is installed on the host."
+  ],
+  "product_questions": [
+    {
+      "question": "Figma displays the Overview / By label / Patterns sub-view chips on Week's By label and Patterns frames while Day shows all 4 cards inline. We expose these sub-view chips on Week and Month (keeping Day as a single-page Overview). Confirm whether Day should stay single-page or also show sub-view chips.",
+      "blocking": false
+    }
+  ],
+  "review_items": [
+    "Open the centre Charts tab in light and dark mode across Day, Week (Overview, By label, Patterns), Month (Overview, By label, Patterns), and an empty date range.",
+    "Confirm Day's Fixed / Flexible / Available totals match Home's totals on the exact same day (including midnight-crossing sleep and untimed tasks).",
+    "Tap legends, chart bars/slices, Month heatmap days (including 'View day' jump), and Patterns cells to inspect interactive readouts and accessibility summaries."
+  ],
+  "platforms_run": [
+    "ios",
+    "web"
+  ],
+  "left_for_later": [
+    "Run a profile-mode DevTools frame-timing trace on a physical mid-range Android device (or AVD once installed) for the busy Month view.",
+    "Wire avatar tap on Charts TitleBar to Settings (P09b).",
+    "Deferred D08 R6 Charts revamp (day radial, week intensity, weekly review) if approved after the end-to-end build."
+  ]
+}
