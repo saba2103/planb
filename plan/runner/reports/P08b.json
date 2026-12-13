@@ -1,0 +1,29 @@
+{
+  "summary": "Built offline-first local notifications across Android, iOS, and Web using flutter_local_notifications (v23.0.4) + embedded timezone data on mobile and Wasm-safe dart:js_interop browser Notification API + in-tab Dart timers on web. Implemented a pure-Dart 7-day NotificationSchedulePlanner capped strictly at 60 pending notifications (under iOS's 64-pending cap) covering timed task reminders (\"Gym starts in 10 min\", skipping untimed/off/cancelled tasks and handling midnight-crossing evening-before triggers including the day+7 boundary), Morning plan summaries from DayBudget (\"You have 6h Fixed, 3h Flexible and 15h Available today.\"), and Evening open-todo nudges only when that day still has unticked todos (\"3 todos still open today.\"). Built NotificationSchedulerService + reactive NotificationCoordinator that idempotently cancels and re-creates only PlanB-owned IDs (410000..419999) on app start, app resume, and any local or synced SQLite change to tasks, task_series, todos, or profiles, cancels owned IDs on sign-out, and deep-links foreground/cold-start taps to Task Detail, Home, or Todo. Wired a calm system-style NotificationPermissionExplainerDialog (honouring deferred D07 R5 revamp) into Onboarding Step 7 and exposed Settings providers (toggles, times, permission status, web note) ready for P09b, plus fixed ProfileModel.fromJson so nullable notify_task_default_min = null persists cleanly. Verified with 403 passing tests (25 new P08b tests including 4 Light/Dark goldens), zero analyzer warnings, iOS Simulator launch, Web Wasm build, and Android debug APK build.",
+  "deviations": [
+    "Honoured deferred decision D07 (Revamp R5 Onboarding pending review): built a simple system-style NotificationPermissionExplainerDialog instead of Figma R5 frame 2209:78716.",
+    "Physical-device airplane-mode delivery checks on Android and iOS (and live Android AVD run) could not be performed in unattended host mode because no physical devices or Android AVD are attached; verified via unit/SQLite/widget tests, iOS Simulator launch (iPhone 18 Pro, iOS 27.2), Android debug APK build (with desugaring + compileSdk 37 + manifest receivers), and Web Wasm build.",
+    "Represented global task reminders off using existing nullable profiles.notify_task_default_min = null instead of adding a new migration/column (also fixed ProfileModel.fromJson so explicit SQL NULL is not overwritten with 10)."
+  ],
+  "product_questions": [
+    {
+      "question": "Confirm whether global task reminders off in Settings should stay represented by nullable profiles.notify_task_default_min = null (current schema-aligned default) or get a separate notify_task_enabled boolean column in a future migration.",
+      "blocking": false
+    }
+  ],
+  "review_items": [
+    "Physical-device airplane-mode test on Android (13+/14+ POST_NOTIFICATIONS and exact-alarm grant + deny fallback) and iOS: confirm a timed task reminder fires on time offline, morning and evening fire at the configured times, and tapping each opens Task Detail, Home, and Todo.",
+    "Web browser check (Chrome/Safari/Edge): grant notifications in Onboarding, verify an upcoming timed task fires while the PlanB tab is open, click it to open Task Detail, and verify denying browser notification permission never throws errors.",
+    "Review the simple system-style NotificationPermissionExplainerDialog in Light and Dark modes (triggered right after Step 7 Routine in Onboarding) — test/goldens/p08b/explainer_*.png."
+  ],
+  "platforms_run": [
+    "ios",
+    "web"
+  ],
+  "left_for_later": [
+    "Physical-device airplane-mode notification delivery & tap verification on real Android (including Android 14+ exact-alarm deny -> inexact fallback) and real iOS hardware.",
+    "Live Android emulator run once an Android AVD is installed on the host.",
+    "Wire P08b's notificationSettingsProvider, notificationSettingsControllerProvider, notificationPermissionControllerProvider, notificationWebNoteProvider, and explainAndRequestNotificationPermission into Settings -> Notifications UI in P09b.",
+    "Replace the simple system-style explainer dialog with Figma R5 notifications permission screen (2209:78716) if D07 is approved after the end-to-end build."
+  ]
+}

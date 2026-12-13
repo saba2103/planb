@@ -278,7 +278,7 @@ final class AuthControllerProvider
   }
 }
 
-String _$authControllerHash() => r'9e6a02796a8c0557b9c59a809c972220831af308';
+String _$authControllerHash() => r'c7d5b2465c157b8f06a1c0c6732549ae98726503';
 
 /// Coordinates Google/Apple sign-in, calm error/cancel handling, and sign-out
 /// with local PowerSync database clearing.

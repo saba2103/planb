@@ -48,8 +48,14 @@ abstract class ProfileModel with _$ProfileModel {
 
   const ProfileModel._();
 
-  factory ProfileModel.fromJson(Map<String, Object?> json) =>
-      _$ProfileModelFromJson(json);
+  factory ProfileModel.fromJson(Map<String, Object?> json) {
+    final parsed = _$ProfileModelFromJson(json);
+    if (json.containsKey('notify_task_default_min') &&
+        json['notify_task_default_min'] == null) {
+      return parsed.copyWith(notifyTaskDefaultMin: null);
+    }
+    return parsed;
+  }
 
   bool get isDeleted => deletedAt != null;
 }

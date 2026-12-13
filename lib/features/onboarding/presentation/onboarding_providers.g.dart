@@ -8,12 +8,14 @@ part of 'onboarding_providers.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// Provides the platform device IANA time zone resolver (overrideable in tests).
+/// Provides the platform device IANA time zone resolver (overrideable in
+/// tests).
 
 @ProviderFor(deviceTimeZoneResolver)
 final deviceTimeZoneResolverProvider = DeviceTimeZoneResolverProvider._();
 
-/// Provides the platform device IANA time zone resolver (overrideable in tests).
+/// Provides the platform device IANA time zone resolver (overrideable in
+/// tests).
 
 final class DeviceTimeZoneResolverProvider
     extends
@@ -23,7 +25,8 @@ final class DeviceTimeZoneResolverProvider
           DeviceTimeZoneResolver
         >
     with $Provider<DeviceTimeZoneResolver> {
-  /// Provides the platform device IANA time zone resolver (overrideable in tests).
+  /// Provides the platform device IANA time zone resolver (overrideable in
+  /// tests).
   DeviceTimeZoneResolverProvider._()
     : super(
         from: null,
@@ -62,16 +65,14 @@ String _$deviceTimeZoneResolverHash() =>
     r'ac697cc2c91393812edd5ea83d22cf11eb29d0b4';
 
 /// Provides the notification permission hook invoked right after Step 7
-/// (Routine). P08b overrides/replaces this with `flutter_local_notifications`.
-// TODO(P08b): Wire P08b's NotificationPermissionRequester implementation here.
+/// (Routine), wired to P08b's `flutter_local_notifications` + Web helper.
 
 @ProviderFor(notificationPermissionRequester)
 final notificationPermissionRequesterProvider =
     NotificationPermissionRequesterProvider._();
 
 /// Provides the notification permission hook invoked right after Step 7
-/// (Routine). P08b overrides/replaces this with `flutter_local_notifications`.
-// TODO(P08b): Wire P08b's NotificationPermissionRequester implementation here.
+/// (Routine), wired to P08b's `flutter_local_notifications` + Web helper.
 
 final class NotificationPermissionRequesterProvider
     extends
@@ -82,8 +83,7 @@ final class NotificationPermissionRequesterProvider
         >
     with $Provider<NotificationPermissionRequester> {
   /// Provides the notification permission hook invoked right after Step 7
-  /// (Routine). P08b overrides/replaces this with `flutter_local_notifications`.
-  // TODO(P08b): Wire P08b's NotificationPermissionRequester implementation here.
+  /// (Routine), wired to P08b's `flutter_local_notifications` + Web helper.
   NotificationPermissionRequesterProvider._()
     : super(
         from: null,
@@ -121,7 +121,7 @@ final class NotificationPermissionRequesterProvider
 }
 
 String _$notificationPermissionRequesterHash() =>
-    r'55f0a986fc341df6168bc5d467e39568b90fe42a';
+    r'b9c2a91863738c4bd6745d6c30528dc0bd56b679';
 
 /// State controller managing resumable onboarding state, Step 1 profile
 /// identity save, Step 7 -> Step 8 notification permission prompt hook, and
@@ -166,7 +166,7 @@ final class OnboardingControllerProvider
 }
 
 String _$onboardingControllerHash() =>
-    r'd2afef3c378f647f77311da5f734fef1e8bd2eea';
+    r'73f5fd36cb7e06fb8255842e20707bffcdde3543';
 
 /// State controller managing resumable onboarding state, Step 1 profile
 /// identity save, Step 7 -> Step 8 notification permission prompt hook, and
