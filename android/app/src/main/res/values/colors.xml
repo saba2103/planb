@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="planb_brand_blue">#002DFF</color>
+    <color name="planb_splash_light">#FFFFFF</color>
+    <color name="planb_splash_dark">#000000</color>
+</resources>

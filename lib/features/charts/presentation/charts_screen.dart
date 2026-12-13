@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:planb/core/analytics/analytics_provider.dart';
+import 'package:planb/core/analytics/planb_analytics.dart';
 import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
 import 'package:planb/core/time/date_math.dart';
@@ -45,6 +47,24 @@ class ChartsScreen extends ConsumerStatefulWidget {
 
 class _ChartsScreenState extends ConsumerState<ChartsScreen> {
   final ScrollController _scrollController = ScrollController();
+  String? _lastTrackedViewKey;
+
+  void _trackChartViewedIfNeeded({
+    required ChartsFilterState filter,
+    required ChartsViewSnapshot snapshot,
+  }) {
+    final viewKey =
+        '${filter.rangeKind.name}:${filter.subView.name}:${snapshot.isEmpty}';
+    if (_lastTrackedViewKey == viewKey) return;
+    _lastTrackedViewKey = viewKey;
+    ref
+        .read(planBAnalyticsProvider)
+        .trackChartViewed(
+          rangeKind: filter.rangeKind.name,
+          subView: filter.subView.name,
+          isEmpty: snapshot.isEmpty,
+        );
+  }
 
   @override
   void dispose() {
@@ -68,6 +88,10 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     final filter = ref.watch(chartsFilterControllerProvider);
     final controller = ref.read(chartsFilterControllerProvider.notifier);
     final snapshotAsync = ref.watch(chartsViewSnapshotProvider);
+    final resolvedSnapshot = snapshotAsync.asData?.value;
+    if (resolvedSnapshot != null) {
+      _trackChartViewedIfNeeded(filter: filter, snapshot: resolvedSnapshot);
+    }
 
     void openCreateTask() {
       final dateParam = filter.rangeKind == ChartsRangeKind.day

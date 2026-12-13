@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:planb/core/analytics/analytics_provider.dart';
 import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
 import 'package:planb/core/widgets/planb_footer.dart';
 import 'package:planb/core/widgets/planb_title_bar.dart';
+import 'package:planb/core/widgets/planb_toggle.dart';
 import 'package:planb/core/widgets/responsive_layout.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
 import 'package:planb/features/settings/data/label_repository.dart';
@@ -111,6 +113,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ref.watch(routineOverviewProvider).asData?.value ??
         const RoutineOverviewSnapshot.empty();
     final activeTheme = ref.watch(activeThemePreferenceProvider);
+    final shareUsageData = ref.watch(analyticsConsentControllerProvider);
     final actions = ref.read(settingsActionsControllerProvider.notifier);
 
     final labelCount = labels?.length ?? 0;
@@ -126,6 +129,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         labelsSubtitle: labelsSubtitle,
         routine: routine,
         activeTheme: activeTheme,
+        shareUsageData: shareUsageData,
         actions: actions,
       );
     }
@@ -301,6 +305,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   title: 'About',
                   children: [
                     SettingsRowTile(
+                      key: const Key('settings_row_share_usage_data'),
+                      leading: const SettingsIconBadge(
+                        icon: Icons.bar_chart_rounded,
+                      ),
+                      title: 'Share usage data',
+                      subtitle:
+                          'Anonymous feature counts only. Never task, todo, '
+                          'or dump titles.',
+                      trailing: PlanBToggle(
+                        key: const Key('settings_toggle_share_usage_data'),
+                        value: shareUsageData,
+                        semanticLabel: 'Share usage data',
+                        onChanged: (enabled) => unawaited(
+                          ref
+                              .read(analyticsConsentControllerProvider.notifier)
+                              .setShareUsageData(enabled: enabled),
+                        ),
+                      ),
+                    ),
+                    const SettingsDivider(),
+                    SettingsRowTile(
                       key: const Key('settings_row_terms'),
                       leading: const SettingsIconBadge(
                         icon: Icons.description_outlined,
@@ -382,6 +407,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     required String labelsSubtitle,
     required RoutineOverviewSnapshot routine,
     required ThemePreference activeTheme,
+    required bool shareUsageData,
     required SettingsActionsController actions,
   }) {
     final theme = context.planB;
@@ -516,6 +542,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         SettingsSectionGroup(
           title: 'About',
           children: [
+            SettingsRowTile(
+              key: const Key('settings_row_share_usage_data'),
+              leading: const SettingsIconBadge(icon: Icons.bar_chart_rounded),
+              title: 'Share usage data',
+              subtitle:
+                  'Anonymous feature counts only. Never task, todo, or dump '
+                  'titles.',
+              trailing: PlanBToggle(
+                key: const Key('settings_toggle_share_usage_data'),
+                value: shareUsageData,
+                semanticLabel: 'Share usage data',
+                onChanged: (enabled) => unawaited(
+                  ref
+                      .read(analyticsConsentControllerProvider.notifier)
+                      .setShareUsageData(enabled: enabled),
+                ),
+              ),
+            ),
+            const SettingsDivider(),
             SettingsRowTile(
               key: const Key('settings_row_terms'),
               leading: const SettingsIconBadge(

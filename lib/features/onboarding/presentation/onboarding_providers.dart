@@ -161,6 +161,7 @@ class OnboardingController extends _$OnboardingController {
       isHydrating: false,
       clearError: true,
     );
+    _trackOnboardingStep(nextDraft.step, action: 'viewed');
 
     if (savedDraft == null) {
       unawaited(_persistDraft(nextDraft));
@@ -352,6 +353,16 @@ class OnboardingController extends _$OnboardingController {
     _updateDraft(state.draft.copyWith(step: prev));
   }
 
+  void _trackOnboardingStep(OnboardingStep step, {required String action}) {
+    ref
+        .read(planBAnalyticsProvider)
+        .trackOnboardingStep(
+          stepName: step.name,
+          stepIndex: step.index,
+          action: action,
+        );
+  }
+
   /// Skips the intro/personalization steps (Steps 1–5) directly to Step 6
   /// (Sleep), keeping the default starter labels and any entered name.
   // PRODUCT-QUESTION: Confirm whether "Skip" on Steps 1–5 should jump straight
@@ -359,13 +370,16 @@ class OnboardingController extends _$OnboardingController {
   // straight to Home.
   Future<void> skipIntro() async {
     if (state.isSaving || !state.step.showsSkip) return;
-    if (state.step == OnboardingStep.name) {
+    final fromStep = state.step;
+    if (fromStep == OnboardingStep.name) {
       await _persistProfileIdentityIfSignedIn();
     }
     if (!ref.mounted) return;
+    _trackOnboardingStep(fromStep, action: 'skipped');
     _updateDraft(
       state.draft.copyWith(step: OnboardingStep.sleep, skippedIntro: true),
     );
+    _trackOnboardingStep(OnboardingStep.sleep, action: 'viewed');
   }
 
   /// Advances from the current step to the next step, running step-specific
@@ -373,12 +387,15 @@ class OnboardingController extends _$OnboardingController {
   /// permission prompt hook; Step 8 atomic completion).
   Future<bool> nextStep({bool requestNotifications = true}) async {
     if (!state.canContinue) return false;
+    final currentStep = state.step;
 
-    switch (state.step) {
+    switch (currentStep) {
       case OnboardingStep.name:
         await _persistProfileIdentityIfSignedIn();
         if (!ref.mounted) return false;
+        _trackOnboardingStep(currentStep, action: 'continued');
         _updateDraft(state.draft.copyWith(step: OnboardingStep.planBackwards));
+        _trackOnboardingStep(OnboardingStep.planBackwards, action: 'viewed');
         return true;
 
       case OnboardingStep.planBackwards:
@@ -386,9 +403,11 @@ class OnboardingController extends _$OnboardingController {
       case OnboardingStep.todoDump:
       case OnboardingStep.labels:
       case OnboardingStep.sleep:
-        final next = state.step.next;
+        final next = currentStep.next;
         if (next != null) {
+          _trackOnboardingStep(currentStep, action: 'continued');
           _updateDraft(state.draft.copyWith(step: next));
+          _trackOnboardingStep(next, action: 'viewed');
         }
         return true;
 
@@ -405,15 +424,18 @@ class OnboardingController extends _$OnboardingController {
           }
         }
         if (!ref.mounted) return false;
+        _trackOnboardingStep(currentStep, action: 'continued');
         _updateDraft(
           state.draft.copyWith(
             step: OnboardingStep.summary,
             hasRequestedNotifications: true,
           ),
         );
+        _trackOnboardingStep(OnboardingStep.summary, action: 'viewed');
         return true;
 
       case OnboardingStep.summary:
+        _trackOnboardingStep(currentStep, action: 'continued');
         return await completeOnboarding();
     }
   }

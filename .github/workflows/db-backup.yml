@@ -1,27 +1,38 @@
-name: DB Nightly Backup
+name: DB Nightly Backup (Production)
 
 on:
   schedule:
     # 02:00 IST = 20:30 UTC (IST is UTC+05:30, no DST)
     - cron: '30 20 * * *'
   workflow_dispatch:
+    inputs:
+      target:
+        description: 'Database to back up (defaults to prod)'
+        required: true
+        default: prod
+        type: choice
+        options:
+          - prod
+          - staging
 
 concurrency:
-  group: db-backup
+  group: db-backup-${{ inputs.target || 'prod' }}
   cancel-in-progress: false
 
 jobs:
   backup:
-    name: Dump database, gzip, and upload 30-day artifact
+    name: Dump production database, gzip, and upload 30-day private artifact
     runs-on: ubuntu-latest
+    environment: ${{ inputs.target == 'staging' && 'staging' || 'production' }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Select target environment (production if configured, else staging)
+      - name: Select target environment (production on nightly schedule)
         id: target
         env:
+          INPUT_TARGET: ${{ inputs.target }}
           PROD_PROJECT_REF: ${{ secrets.PROD_PROJECT_REF }}
           STAGING_PROJECT_REF: ${{ secrets.STAGING_PROJECT_REF }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -31,15 +42,20 @@ jobs:
             exit 1
           fi
 
-          if [ -n "$PROD_PROJECT_REF" ]; then
-            echo "env_name=prod" >> "$GITHUB_OUTPUT"
-          elif [ -n "$STAGING_PROJECT_REF" ]; then
-            echo "env_name=staging" >> "$GITHUB_OUTPUT"
+          ENV_NAME="${INPUT_TARGET:-prod}"
+          if [ "$ENV_NAME" = "prod" ]; then
+            if [ -z "$PROD_PROJECT_REF" ]; then
+              echo "Missing required production secret: PROD_PROJECT_REF" >&2
+              exit 1
+            fi
           else
-            echo "Missing PROD_PROJECT_REF and STAGING_PROJECT_REF secrets" >&2
-            exit 1
+            if [ -z "$STAGING_PROJECT_REF" ]; then
+              echo "Missing required staging secret: STAGING_PROJECT_REF" >&2
+              exit 1
+            fi
           fi
 
+          echo "env_name=$ENV_NAME" >> "$GITHUB_OUTPUT"
           echo "backup_date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
 
       - name: Set up Supabase CLI
@@ -58,7 +74,7 @@ jobs:
         run: |
           if [ "$ENV_NAME" = "prod" ]; then
             PROJECT_REF="$PROD_PROJECT_REF"
-            DB_PASSWORD="${PROD_DB_PASSWORD:-$SUPABASE_DB_PASSWORD}"
+            DB_PASSWORD="$PROD_DB_PASSWORD"
           else
             PROJECT_REF="$STAGING_PROJECT_REF"
             DB_PASSWORD="$SUPABASE_DB_PASSWORD"

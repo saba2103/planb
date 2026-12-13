@@ -166,7 +166,7 @@ final class OnboardingControllerProvider
 }
 
 String _$onboardingControllerHash() =>
-    r'73f5fd36cb7e06fb8255842e20707bffcdde3543';
+    r'53408d1d61cc0e5ca30885b377387d8aee2d50e9';
 
 /// State controller managing resumable onboarding state, Step 1 profile
 /// identity save, Step 7 -> Step 8 notification permission prompt hook, and
