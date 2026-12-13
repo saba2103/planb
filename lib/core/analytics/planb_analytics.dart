@@ -127,3 +127,37 @@ extension PlanBTaskAnalytics on PlanBAnalytics {
     });
   }
 }
+
+/// Typed, privacy-safe Todo analytics helpers.
+///
+/// Intentionally omits any `title` parameter so todo titles can never be
+/// logged.
+extension PlanBTodoAnalytics on PlanBAnalytics {
+  void trackTodoCreated({required String dateBucket}) {
+    track('todo_created', <String, Object?>{'date_bucket': dateBucket});
+  }
+
+  void trackTodoToggled({required bool isDone, required bool wasOverdue}) {
+    track('todo_toggled', <String, Object?>{
+      'is_done': isDone,
+      'was_overdue': wasOverdue,
+    });
+  }
+
+  void trackTodoEdited() {
+    track('todo_edited', const <String, Object?>{});
+  }
+
+  void trackTodoDeleted({required bool wasDone, required bool wasOverdue}) {
+    track('todo_deleted', <String, Object?>{
+      'was_done': wasDone,
+      'was_overdue': wasOverdue,
+    });
+  }
+
+  void trackTodoMoved({required String targetDateBucket}) {
+    track('todo_moved', <String, Object?>{
+      'target_date_bucket': targetDateBucket,
+    });
+  }
+}
