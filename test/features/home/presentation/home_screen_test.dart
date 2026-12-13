@@ -31,22 +31,18 @@ import 'package:powersync/powersync.dart' hide Column;
 import 'package:sqlite_async/sqlite_async.dart';
 
 class _MutableClock implements Clock {
-  _MutableClock(this._current);
+  _MutableClock(this.current);
 
-  DateTime _current;
-
-  @override
-  DateTime now() => _current;
+  DateTime current;
 
   @override
-  DateTime nowUtc() => _current.toUtc();
+  DateTime now() => current;
+
+  @override
+  DateTime nowUtc() => current.toUtc();
 
   void advance(Duration delta) {
-    _current = _current.add(delta);
-  }
-
-  void set(DateTime value) {
-    _current = value;
+    current = current.add(delta);
   }
 }
 
@@ -87,10 +83,7 @@ LabelModel _label(String id, String name, String colourKey) {
   );
 }
 
-ProfileModel _profile({
-  String displayName = 'Saba',
-  String timeZone = 'UTC',
-}) {
+ProfileModel _profile({String displayName = 'Saba', String timeZone = 'UTC'}) {
   final ts = DateTime.utc(2026, 12, 13);
   return ProfileModel(
     id: 'user-1',
@@ -108,7 +101,10 @@ ProfileModel _profile({
 Offset _donutRingPoint(Offset center, double minuteOfDay) {
   final angle = -math.pi / 2 + (minuteOfDay / minutesPerDay) * 2 * math.pi;
   const r = (HomeDonutChart.outerRadius + HomeDonutChart.innerRadius) / 2;
-  return Offset(center.dx + math.cos(angle) * r, center.dy + math.sin(angle) * r);
+  return Offset(
+    center.dx + math.cos(angle) * r,
+    center.dy + math.sin(angle) * r,
+  );
 }
 
 void main() {
@@ -288,10 +284,23 @@ void main() {
         final router = createAppRouter();
         addTearDown(router.dispose);
 
-        final rawTasks = await taskRepo.getRange(
-          seedToday,
-          addDays(seedToday, 1),
-        );
+        final initialData = await tester.runAsync(() async {
+          final tasks = await taskRepo.getRange(
+            seedToday,
+            addDays(seedToday, 1),
+          );
+          final profile = await profileRepo.getProfile(userId);
+          final activeDumps = await dumpRepo.watchDumpTasks().first;
+          return (
+            tasks: tasks,
+            profile: profile,
+            dumpCount: activeDumps.length,
+          );
+        });
+        final rawTasks = initialData!.tasks;
+        final seedProfile = initialData.profile;
+        final dumpCount = initialData.dumpCount;
+
         final expectedBudget = DayBudget.compute(
           date: seedToday,
           tasks: rawTasks,
@@ -302,6 +311,9 @@ void main() {
           tasks: rawTasks,
           countsTomorrow: expectedBudget.countsTomorrow,
         );
+
+        final tasksController = StreamController<List<DayTask>>.broadcast();
+        addTearDown(tasksController.close);
 
         await tester.pumpWidget(
           ProviderScope(
@@ -317,9 +329,16 @@ void main() {
                   ),
                 ),
               ),
-              profileRepositoryProvider.overrideWithValue(profileRepo),
-              taskRepositoryProvider.overrideWithValue(taskRepo),
-              dumpTaskRepositoryProvider.overrideWithValue(dumpRepo),
+              currentProfileProvider.overrideWith(
+                (ref) => Stream<ProfileModel?>.value(seedProfile),
+              ),
+              homeDayTasksProvider.overrideWith((ref) async* {
+                yield rawTasks;
+                yield* tasksController.stream;
+              }),
+              activeDumpTaskCountProvider.overrideWith(
+                (ref) => Stream<int>.value(dumpCount),
+              ),
             ],
             child: PlanBApp(routerOverride: router),
           ),
@@ -371,7 +390,8 @@ void main() {
           '45m unplaced',
         );
 
-        // 4. Cycle donut centre: Planned -> Available -> Fixed -> Flexible -> Planned.
+        // 4. Cycle donut centre: Planned -> Available -> Fixed -> Flexible
+        //    -> Planned.
         final donutRect = tester.getRect(
           find.byKey(const Key('home_donut_gesture')),
         );
@@ -550,14 +570,18 @@ void main() {
 
         // 8. Live reactivity: insert a new 1h Flexible task into SQLite and
         //    verify Home updates automatically without reload.
-        await taskRepo.createTask(
-          userId: userId,
-          title: 'Evening Walk',
-          kind: TaskKind.flexible,
-          date: seedToday,
-          startMinute: 1200, // 8 PM - 9 PM
-          durationMin: 60,
-        );
+        final updatedTasks = await tester.runAsync(() async {
+          await taskRepo.createTask(
+            userId: userId,
+            title: 'Evening Walk',
+            kind: TaskKind.flexible,
+            date: seedToday,
+            startMinute: 1200, // 8 PM - 9 PM
+            durationMin: 60,
+          );
+          return await taskRepo.getRange(seedToday, addDays(seedToday, 1));
+        });
+        tasksController.add(updatedTasks!);
         await tester.pumpAndSettle();
 
         await tester.scrollUntilVisible(
@@ -611,6 +635,7 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
+          key: UniqueKey(),
           overrides: [
             clockProvider.overrideWithValue(clock ?? fixedClock),
             homeLiveTickerEnabledProvider.overrideWithValue(tickEnabled),
@@ -655,10 +680,7 @@ void main() {
       'empty state shows Planned 0h · 0 Tasks and 24H Add New Task row '
       'that pre-fills Create Task',
       (tester) async {
-        await pumpHome(
-          tester,
-          tasksAsync: const AsyncValue.data(<DayTask>[]),
-        );
+        await pumpHome(tester, tasksAsync: const AsyncValue.data(<DayTask>[]));
 
         expect(
           tester
@@ -770,7 +792,10 @@ void main() {
 
         await pumpHome(tester, tasksAsync: AsyncValue.data(tasks));
 
-        expect(find.byKey(const Key('home_over_budget_banner')), findsOneWidget);
+        expect(
+          find.byKey(const Key('home_over_budget_banner')),
+          findsOneWidget,
+        );
         expect(find.text('Over by 1h 30m'), findsOneWidget);
         expect(find.textContaining('0h Available'), findsOneWidget);
         expect(find.text('Chill · 3h 30m'), findsOneWidget);
@@ -839,13 +864,28 @@ void main() {
       expect(find.byKey(const Key('home_loading_state')), findsOneWidget);
       expect(find.text('Loading your day...'), findsOneWidget);
 
-      await pumpHome(
-        tester,
-        tasksAsync: AsyncValue<List<DayTask>>.error(
-          StateError('disk error'),
-          StackTrace.empty,
+      final errorRouter = createAppRouter();
+      addTearDown(errorRouter.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          key: UniqueKey(),
+          overrides: [
+            clockProvider.overrideWithValue(fixedClock),
+            homeLiveTickerEnabledProvider.overrideWithValue(false),
+            currentProfileProvider.overrideWith(
+              (ref) => Stream<ProfileModel?>.value(_profile()),
+            ),
+            homeDaySnapshotProvider.overrideWithValue(
+              AsyncValue<HomeDaySnapshot>.error(
+                StateError('disk error'),
+                StackTrace.empty,
+              ),
+            ),
+          ],
+          child: PlanBApp(routerOverride: errorRouter),
         ),
       );
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('home_error_state')), findsOneWidget);
       expect(find.text("Couldn't load today's schedule"), findsOneWidget);
       expect(find.text('Try again'), findsOneWidget);
@@ -896,7 +936,7 @@ void main() {
         await pumpHome(
           tester,
           tasksAsync: AsyncValue.data(tasks),
-          textScale: 2.0,
+          textScale: 2,
           displayName: 'Alexandria',
         );
         expect(tester.takeException(), isNull);
@@ -906,7 +946,7 @@ void main() {
     );
   });
 
-  group('HomeCountdownClock ticker isolation, lifecycle & midnight rollover', () {
+  group('HomeCountdownClock ticker isolation & midnight rollover', () {
     testWidgets(
       'ticks smoothly inside isolated RepaintBoundary without rebuilding '
       'siblings, pauses in background, and fires midnight rollover',
@@ -975,8 +1015,9 @@ void main() {
           '0.00028',
         );
 
-        // Resume across midnight -> countdown resets to ~24h and fires rollover!
-        mutableClock.set(DateTime.utc(2026, 12, 16, 0, 0, 1));
+        // Resume across midnight -> countdown resets to ~24h and fires
+        // rollover!
+        mutableClock.current = DateTime.utc(2026, 12, 16, 0, 0, 1);
         tester.binding.handleAppLifecycleStateChanged(
           AppLifecycleState.resumed,
         );

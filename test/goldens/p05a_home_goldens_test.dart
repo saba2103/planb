@@ -39,7 +39,7 @@ ProfileModel _profile() {
 void main() {
   final today = DateTime.utc(2026, 12, 15);
   final tomorrow = DateTime.utc(2026, 12, 16);
-  // 16.78639 hours left today (07:12:49 UTC) -> crisp realistic decimal display.
+  // 16.78639 hours left today (07:12:49 UTC) -> crisp decimal display.
   final goldenClock = FixedClock(DateTime.utc(2026, 12, 15, 7, 12, 49));
 
   final lblSleep = _label('l-sleep', 'Sleep', 'green');
@@ -197,11 +197,12 @@ void main() {
   };
 
   for (final entry in scenarios.entries) {
-    for (final themeMode in const <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
+    for (final themeMode in const <ThemeMode>[
+      ThemeMode.light,
+      ThemeMode.dark,
+    ]) {
       final themeName = themeMode == ThemeMode.dark ? 'dark' : 'light';
-      testWidgets('P05a Home golden ${entry.key} ($themeName)', (
-        tester,
-      ) async {
+      testWidgets('P05a Home golden ${entry.key} ($themeName)', (tester) async {
         tester.view.physicalSize = entry.value.size;
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);

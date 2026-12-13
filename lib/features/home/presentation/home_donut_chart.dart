@@ -31,8 +31,8 @@ class HomeDonutChart extends StatelessWidget {
   static const double ringThickness = PlanBPrimitives.size10;
   static const double outerRadius = ringDiameter / 2;
   static const double innerRadius = outerRadius - ringThickness;
-  static const double canvasWidth = ringDiameter + PlanBPrimitives.size16;
-  static const double canvasHeight = ringDiameter + PlanBPrimitives.size14;
+  static const double canvasWidth = ringDiameter + PlanBPrimitives.spacing17;
+  static const double canvasHeight = ringDiameter + PlanBPrimitives.spacing13;
 
   final HomeDaySnapshot snapshot;
   final HomeDonutSelection selection;
@@ -80,13 +80,19 @@ class HomeDonutChart extends StatelessWidget {
         -math.pi / 2 + (nowMinuteOfDay / minutesPerDay) * 2 * math.pi;
     final chipLabel = _formatClockChip(nowMinuteOfDay);
 
-    // Position the time pill just outside the needle tip, clamped inside the
-    // canvas so it never clips at any time of day.
-    const chipWidthEstimate = 68.0;
+    // Position the time pill cleanly outside the needle tip, clamped inside
+    // the canvas so it never clips at any time of day.
+    const chipWidthEstimate = 66.0;
     const chipHeightEstimate = 24.0;
-    const chipRadius = outerRadius + PlanBPrimitives.spacing4;
-    final rawChipX = canvasWidth / 2 + math.cos(nowAngle) * chipRadius;
-    final rawChipY = canvasHeight / 2 + math.sin(nowAngle) * chipRadius;
+    final cosA = math.cos(nowAngle);
+    final sinA = math.sin(nowAngle);
+    final radialClearance =
+        outerRadius +
+        PlanBPrimitives.spacing3 +
+        (chipWidthEstimate / 2) * cosA.abs() * 0.72 +
+        (chipHeightEstimate / 2) * sinA.abs() * 0.72;
+    final rawChipX = canvasWidth / 2 + cosA * radialClearance;
+    final rawChipY = canvasHeight / 2 + sinA * radialClearance;
     final chipLeft = (rawChipX - chipWidthEstimate / 2).clamp(
       0.0,
       canvasWidth - chipWidthEstimate,
@@ -478,12 +484,12 @@ class _HomeDonutPainter extends CustomPainter {
 
     // 4. Current-time needle crossing the ring.
     final needleStart = Offset(
-      center.dx + math.cos(nowAngle) * (innerR - PlanBPrimitives.spacing1),
-      center.dy + math.sin(nowAngle) * (innerR - PlanBPrimitives.spacing1),
+      center.dx + math.cos(nowAngle) * (innerR - PlanBPrimitives.spacing2),
+      center.dy + math.sin(nowAngle) * (innerR - PlanBPrimitives.spacing2),
     );
     final needleEnd = Offset(
-      center.dx + math.cos(nowAngle) * (outerR + PlanBPrimitives.spacing1),
-      center.dy + math.sin(nowAngle) * (outerR + PlanBPrimitives.spacing1),
+      center.dx + math.cos(nowAngle) * (outerR + PlanBPrimitives.spacing2),
+      center.dy + math.sin(nowAngle) * (outerR + PlanBPrimitives.spacing2),
     );
     canvas.drawLine(
       needleStart,
