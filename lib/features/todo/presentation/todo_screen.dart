@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planb/core/db/database_provider.dart';
 import 'package:planb/core/theme/planb_theme.dart';
@@ -327,7 +328,12 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
             onTapOverduePill: snapshot == null
                 ? null
                 : () => _scrollToOldestOverdue(snapshot),
-            onAvatarTap: () {},
+            onAvatarTap: () {
+              final router = GoRouter.maybeOf(context);
+              if (router != null) {
+                unawaited(router.push('/settings'));
+              }
+            },
           ),
           Expanded(
             child: CustomScrollView(

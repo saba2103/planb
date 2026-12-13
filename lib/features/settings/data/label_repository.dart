@@ -119,6 +119,77 @@ class LabelRepository {
     return label.copyWith(name: label.name.trim(), updatedAt: now);
   }
 
+  /// Watches active task + repeating series usage counts per `label_id`.
+  ///
+  /// Counts active one-off `tasks` (`series_id IS NULL`, not cancelled) plus
+  /// active `task_series` referencing each label.
+  Stream<Map<String, int>> watchLabelUsageCounts() {
+    final db = _db;
+    if (db == null || db.closed) {
+      return Stream<Map<String, int>>.value(const <String, int>{});
+    }
+    return db
+        .watch(
+          'SELECT 1',
+          triggerOnTables: const <String>['labels', 'tasks', 'task_series'],
+        )
+        .asyncMap((_) async {
+          return await db.readTransaction((tx) async {
+            final counts = <String, int>{};
+            final taskRows = await tx.getAll(
+              'SELECT label_id, COUNT(*) AS cnt FROM tasks '
+              'WHERE deleted_at IS NULL AND series_id IS NULL '
+              'AND is_cancelled = 0 AND label_id IS NOT NULL '
+              'GROUP BY label_id',
+            );
+            for (final row in taskRows) {
+              final id = row['label_id'] as String?;
+              final count = (row['cnt'] as num?)?.toInt() ?? 0;
+              if (id != null) {
+                counts[id] = (counts[id] ?? 0) + count;
+              }
+            }
+            final seriesRows = await tx.getAll(
+              'SELECT label_id, COUNT(*) AS cnt FROM task_series '
+              'WHERE deleted_at IS NULL AND label_id IS NOT NULL '
+              'GROUP BY label_id',
+            );
+            for (final row in seriesRows) {
+              final id = row['label_id'] as String?;
+              final count = (row['cnt'] as num?)?.toInt() ?? 0;
+              if (id != null) {
+                counts[id] = (counts[id] ?? 0) + count;
+              }
+            }
+            return counts;
+          });
+        });
+  }
+
+  /// Soft-deletes a label (`deleted_at = now`) and clears `label_id = NULL` on
+  /// all active tasks and repeating series referencing it in a single local
+  /// SQLite transaction. Tasks keep existing with no label (subtle grey).
+  Future<void> deleteLabelAndClearReferences(String id) async {
+    final db = _requireDb;
+    final nowIso = clock.nowUtc().toIso8601String();
+    await db.writeTransaction((tx) async {
+      await tx.execute(
+        'UPDATE tasks SET label_id = NULL, updated_at = ? '
+        'WHERE label_id = ? AND deleted_at IS NULL',
+        <Object?>[nowIso, id],
+      );
+      await tx.execute(
+        'UPDATE task_series SET label_id = NULL, updated_at = ? '
+        'WHERE label_id = ? AND deleted_at IS NULL',
+        <Object?>[nowIso, id],
+      );
+      await tx.execute(
+        'UPDATE labels SET deleted_at = ?, updated_at = ? WHERE id = ?',
+        <Object?>[nowIso, nowIso, id],
+      );
+    });
+  }
+
   /// Soft-deletes a label (`deleted_at = now`). Never hard-deletes.
   Future<void> softDeleteLabel(String id) async {
     final db = _requireDb;

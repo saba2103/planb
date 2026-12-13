@@ -33,6 +33,7 @@ class TaskFormLaunchArgs {
     this.title,
     this.fromDumpId,
     this.initialKind = TaskKind.fixed,
+    this.initialRepeatPreset,
   }) : editId = null,
        initialScope = null;
 
@@ -44,7 +45,8 @@ class TaskFormLaunchArgs {
        durationMin = null,
        title = null,
        fromDumpId = null,
-       initialKind = TaskKind.fixed;
+       initialKind = TaskKind.fixed,
+       initialRepeatPreset = null;
 
   final String? editId;
   final String? date;
@@ -53,6 +55,7 @@ class TaskFormLaunchArgs {
   final String? title;
   final String? fromDumpId;
   final TaskKind initialKind;
+  final TaskRepeatPreset? initialRepeatPreset;
   final SeriesEditScope? initialScope;
 
   bool get isEdit => editId != null && editId!.isNotEmpty;
@@ -68,6 +71,7 @@ class TaskFormLaunchArgs {
           title == other.title &&
           fromDumpId == other.fromDumpId &&
           initialKind == other.initialKind &&
+          initialRepeatPreset == other.initialRepeatPreset &&
           initialScope == other.initialScope;
 
   @override
@@ -79,6 +83,7 @@ class TaskFormLaunchArgs {
     title,
     fromDumpId,
     initialKind,
+    initialRepeatPreset,
     initialScope,
   );
 }
@@ -137,12 +142,20 @@ class TaskFormController extends _$TaskFormController {
           : profile.notifyTaskDefaultMin,
     );
 
+    final initialRepeat = switch (args.initialRepeatPreset) {
+      TaskRepeatPreset.daily => TaskRepeatConfig.daily(),
+      TaskRepeatPreset.weekly => TaskRepeatConfig.weekly(parsedDate),
+      TaskRepeatPreset.weekdays => TaskRepeatConfig.weekdays(),
+      _ => const TaskRepeatConfig.none(),
+    };
+
     final initialState = TaskFormState(
       title: args.title?.trim() ?? '',
       date: parsedDate,
       startMinute: initialStart,
       durationMin: initialDuration,
       kind: initialKind,
+      repeat: initialRepeat,
       remindOffsetMin: initialRemind,
       fromDumpId: args.fromDumpId,
     );

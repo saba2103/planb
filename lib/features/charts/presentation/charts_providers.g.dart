@@ -117,18 +117,21 @@ abstract class _$ChartsFilterController extends $Notifier<ChartsFilterState> {
   }
 }
 
-/// Active inclusive [ChartsDateRange] derived from [chartsFilterControllerProvider].
+/// Active inclusive [ChartsDateRange] derived from
+/// [chartsFilterControllerProvider].
 
 @ProviderFor(chartsDateRange)
 final chartsDateRangeProvider = ChartsDateRangeProvider._();
 
-/// Active inclusive [ChartsDateRange] derived from [chartsFilterControllerProvider].
+/// Active inclusive [ChartsDateRange] derived from
+/// [chartsFilterControllerProvider].
 
 final class ChartsDateRangeProvider
     extends
         $FunctionalProvider<ChartsDateRange, ChartsDateRange, ChartsDateRange>
     with $Provider<ChartsDateRange> {
-  /// Active inclusive [ChartsDateRange] derived from [chartsFilterControllerProvider].
+  /// Active inclusive [ChartsDateRange] derived from
+  /// [chartsFilterControllerProvider].
   ChartsDateRangeProvider._()
     : super(
         from: null,

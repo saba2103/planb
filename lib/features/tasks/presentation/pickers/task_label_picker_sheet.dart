@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planb/core/theme/label_colour.dart';
 import 'package:planb/core/theme/planb_theme.dart';
@@ -124,6 +127,40 @@ class _TaskLabelPickerSheetState extends ConsumerState<TaskLabelPickerSheet> {
                   style: PlanBTypography.h6.copyWith(color: colors.textDefault),
                 ),
               ),
+              if (GoRouter.maybeOf(context) != null)
+                Semantics(
+                  button: true,
+                  label: 'Manage labels',
+                  child: InkWell(
+                    key: const Key('task_label_picker_manage_button'),
+                    onTap: () {
+                      final router = GoRouter.of(context);
+                      Navigator.of(context).pop();
+                      unawaited(router.push('/settings/labels'));
+                    },
+                    borderRadius: BorderRadius.circular(
+                      PlanBPrimitives.border8,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: PlanBMetrics.layoutMinTapTarget,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: PlanBPrimitives.spacing2,
+                        ),
+                        child: Center(
+                          child: Text(
+                            'Manage',
+                            style: PlanBTypography.captionsMedium.copyWith(
+                              color: colors.textBrand,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: PlanBPrimitives.spacing1),
