@@ -94,6 +94,9 @@ ThemeData buildPlanBThemeData(Brightness brightness) {
     scaffoldBackgroundColor: c.surfaceDefault,
     canvasColor: c.surfaceDefault,
     dividerColor: c.borderDefault,
+    focusColor: c.surfaceBrand.withValues(alpha: isDark ? 0.28 : 0.16),
+    hoverColor: c.textDefault.withValues(alpha: isDark ? 0.08 : 0.05),
+    highlightColor: c.surfaceBrand.withValues(alpha: isDark ? 0.16 : 0.10),
     textTheme: textTheme,
     extensions: <ThemeExtension<dynamic>>[extension],
   );

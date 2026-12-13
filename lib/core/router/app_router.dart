@@ -5,6 +5,7 @@ import 'package:planb/core/recurrence/series_editor.dart';
 import 'package:planb/core/widgets/app_shell.dart';
 import 'package:planb/core/widgets/dev_gallery_screen.dart';
 import 'package:planb/core/widgets/dev_sync_screen.dart';
+import 'package:planb/core/widgets/responsive_layout.dart';
 import 'package:planb/features/auth/domain/auth_route_state.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
 import 'package:planb/features/auth/presentation/auth_screen.dart';
@@ -57,17 +58,26 @@ GoRouter createAppRouter({
         path: '/auth',
         name: 'auth',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const AuthScreen(),
+        builder: (context, state) => PlanBRouteTitle(
+          title: planBRouteTitleForPath(state.uri.path),
+          child: const AuthScreen(),
+        ),
       ),
       GoRoute(
         path: '/onboarding',
         name: 'onboarding',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const OnboardingScreen(),
+        builder: (context, state) => PlanBRouteTitle(
+          title: planBRouteTitleForPath(state.uri.path),
+          child: const OnboardingScreen(),
+        ),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          return PlanBAppShell(navigationShell: navigationShell);
+          return PlanBRouteTitle(
+            title: planBRouteTitleForPath(state.uri.path),
+            child: PlanBAppShell(navigationShell: navigationShell),
+          );
         },
         branches: <StatefulShellBranch>[
           StatefulShellBranch(
@@ -148,7 +158,11 @@ GoRouter createAppRouter({
           return PlanBTaskSheetPage<DateTime?>(
             key: state.pageKey,
             name: state.name,
-            child: CreateEditTaskSheet(launchArgs: args),
+            desktopPresentation: PlanBDesktopSheetPresentation.dialog,
+            child: PlanBRouteTitle(
+              title: planBRouteTitleForPath(state.uri.path),
+              child: CreateEditTaskSheet(launchArgs: args),
+            ),
           );
         },
       ),
@@ -167,7 +181,11 @@ GoRouter createAppRouter({
           return PlanBTaskSheetPage<DateTime?>(
             key: state.pageKey,
             name: state.name,
-            child: CreateEditTaskSheet(launchArgs: args),
+            desktopPresentation: PlanBDesktopSheetPresentation.dialog,
+            child: PlanBRouteTitle(
+              title: planBRouteTitleForPath(state.uri.path),
+              child: CreateEditTaskSheet(launchArgs: args),
+            ),
           );
         },
       ),
@@ -181,7 +199,10 @@ GoRouter createAppRouter({
           return PlanBTaskSheetPage<void>(
             key: state.pageKey,
             name: state.name,
-            child: TaskDetailSheet(taskId: taskId, occurrenceDate: date),
+            child: PlanBRouteTitle(
+              title: planBRouteTitleForPath(state.uri.path),
+              child: TaskDetailSheet(taskId: taskId, occurrenceDate: date),
+            ),
           );
         },
       ),
@@ -189,31 +210,46 @@ GoRouter createAppRouter({
         path: '/settings',
         name: 'settings',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const SettingsScreen(),
+        builder: (context, state) => PlanBRouteTitle(
+          title: planBRouteTitleForPath(state.uri.path),
+          child: const SettingsScreen(),
+        ),
         routes: <RouteBase>[
           GoRoute(
             path: 'labels',
             name: 'settings-labels',
             parentNavigatorKey: rootNavigatorKey,
-            builder: (context, state) => const LabelsSettingsScreen(),
+            builder: (context, state) => PlanBRouteTitle(
+              title: planBRouteTitleForPath(state.uri.path),
+              child: const LabelsSettingsScreen(),
+            ),
           ),
           GoRoute(
             path: 'routine',
             name: 'settings-routine',
             parentNavigatorKey: rootNavigatorKey,
-            builder: (context, state) => const RoutineSettingsScreen(),
+            builder: (context, state) => PlanBRouteTitle(
+              title: planBRouteTitleForPath(state.uri.path),
+              child: const RoutineSettingsScreen(),
+            ),
           ),
           GoRoute(
             path: 'appearance',
             name: 'settings-appearance',
             parentNavigatorKey: rootNavigatorKey,
-            builder: (context, state) => const AppearanceSettingsScreen(),
+            builder: (context, state) => PlanBRouteTitle(
+              title: planBRouteTitleForPath(state.uri.path),
+              child: const AppearanceSettingsScreen(),
+            ),
           ),
           GoRoute(
             path: 'delete-account',
             name: 'settings-delete-account',
             parentNavigatorKey: rootNavigatorKey,
-            builder: (context, state) => const DeleteAccountScreen(),
+            builder: (context, state) => PlanBRouteTitle(
+              title: planBRouteTitleForPath(state.uri.path),
+              child: const DeleteAccountScreen(),
+            ),
           ),
         ],
       ),
@@ -222,14 +258,20 @@ GoRouter createAppRouter({
           path: '/dev/gallery',
           name: 'dev-gallery',
           parentNavigatorKey: rootNavigatorKey,
-          builder: (context, state) => const DevGalleryScreen(),
+          builder: (context, state) => PlanBRouteTitle(
+            title: planBRouteTitleForPath(state.uri.path),
+            child: const DevGalleryScreen(),
+          ),
         ),
       if (enableDevSync)
         GoRoute(
           path: '/dev/sync',
           name: 'dev-sync',
           parentNavigatorKey: rootNavigatorKey,
-          builder: (context, state) => const DevSyncScreen(),
+          builder: (context, state) => PlanBRouteTitle(
+            title: planBRouteTitleForPath(state.uri.path),
+            child: const DevSyncScreen(),
+          ),
         ),
     ],
   );

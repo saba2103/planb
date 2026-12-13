@@ -218,16 +218,16 @@ class _SelectedBumpPainter extends CustomPainter {
 /// Tablet navigation rail (`600..1024 px`) matching Figma Responsive/Tablet
 /// (`2184:75151`).
 ///
-/// PRODUCT-QUESTION: Tablet/Desktop Figma frames show 6 items ordered
-/// Home, Calendar, Todo, Task Dump, Charts, Settings, while `docs/decisions.md`
-/// sets the 5 shell tabs as Home · Calendar · Charts · Todo · Task Dump.
-/// P01 follows `docs/decisions.md` for the 5 tabs; confirm if Tablet/Desktop
-/// should reorder Charts after Task Dump and add a Settings item in P09b.
+/// Keeps PlanB's canonical 5-tab order from `docs/decisions.md`
+/// (`Home · Calendar · Charts · Todo · Task Dump`), followed by a `Settings`
+/// navigation item matching the Figma Responsive rail.
 class PlanBNavRail extends StatelessWidget {
   const PlanBNavRail({
     required this.currentIndex,
     required this.onSelect,
     super.key,
+    this.isSettingsSelected = false,
+    this.onSettingsTap,
     this.onNewTask,
     this.onAvatarTap,
     this.avatarInitials = 'S',
@@ -235,6 +235,8 @@ class PlanBNavRail extends StatelessWidget {
 
   final int currentIndex;
   final ValueChanged<int> onSelect;
+  final bool isSettingsSelected;
+  final VoidCallback? onSettingsTap;
   final VoidCallback? onNewTask;
   final VoidCallback? onAvatarTap;
   final String avatarInitials;
@@ -242,6 +244,9 @@ class PlanBNavRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.planBColors;
+    final viewportHeight = MediaQuery.sizeOf(context).height;
+    final isShort = viewportHeight < 520;
+
     return Container(
       width: PlanBMetrics.layoutNavRailWidth,
       decoration: BoxDecoration(
@@ -251,9 +256,11 @@ class PlanBNavRail extends StatelessWidget {
       child: SafeArea(
         right: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(
+          padding: EdgeInsets.symmetric(
             horizontal: PlanBPrimitives.spacing3,
-            vertical: PlanBPrimitives.spacing6,
+            vertical: isShort
+                ? PlanBPrimitives.spacing2
+                : PlanBPrimitives.spacing6,
           ),
           child: Column(
             children: [
@@ -261,60 +268,87 @@ class PlanBNavRail extends StatelessWidget {
                 'P/B',
                 style: PlanBTypography.h6.copyWith(color: colors.textDefault),
               ),
-              const SizedBox(height: PlanBPrimitives.spacing3),
+              SizedBox(
+                height: isShort
+                    ? PlanBPrimitives.spacing2
+                    : PlanBPrimitives.spacing3,
+              ),
               Semantics(
                 button: true,
                 label: 'New Task',
                 child: Tooltip(
-                  message: 'New Task',
-                  child: InkWell(
-                    onTap: onNewTask,
+                  message: 'New Task (N)',
+                  child: Material(
+                    color: colors.surfaceBrand,
                     borderRadius: BorderRadius.circular(
                       PlanBPrimitives.border10,
                     ),
-                    child: Container(
-                      width: PlanBPrimitives.size16,
-                      height: PlanBPrimitives.size16,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: colors.surfaceBrand,
-                        borderRadius: BorderRadius.circular(
-                          PlanBPrimitives.border10,
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: onNewTask,
+                      child: SizedBox(
+                        width: isShort
+                            ? PlanBPrimitives.size15
+                            : PlanBPrimitives.size16,
+                        height: isShort
+                            ? PlanBPrimitives.size15
+                            : PlanBPrimitives.size16,
+                        child: Icon(
+                          Icons.add_rounded,
+                          size: PlanBPrimitives.size10,
+                          color: colors.iconOnBrand,
                         ),
-                      ),
-                      child: Icon(
-                        Icons.add_rounded,
-                        size: PlanBPrimitives.size10,
-                        color: colors.iconOnBrand,
                       ),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(height: PlanBPrimitives.spacing3),
+              SizedBox(
+                height: isShort
+                    ? PlanBPrimitives.spacing2
+                    : PlanBPrimitives.spacing3,
+              ),
               Container(
                 width: PlanBPrimitives.size14,
                 height: PlanBPrimitives.border2,
                 color: colors.borderDefault,
               ),
-              const SizedBox(height: PlanBPrimitives.spacing3),
+              SizedBox(
+                height: isShort
+                    ? PlanBPrimitives.spacing2
+                    : PlanBPrimitives.spacing3,
+              ),
               Expanded(
                 child: SingleChildScrollView(
                   child: Column(
                     children: [
                       for (var i = 0; i < PlanBNavTab.values.length; i++) ...[
                         _RailNavItem(
-                          tab: PlanBNavTab.values[i],
-                          isSelected: i == currentIndex,
+                          label: PlanBNavTab.values[i].label,
+                          icon: PlanBNavTab.values[i].icon,
+                          selectedIcon: PlanBNavTab.values[i].selectedIcon,
+                          isSelected: !isSettingsSelected && i == currentIndex,
                           onTap: () => onSelect(i),
                         ),
                         const SizedBox(height: PlanBPrimitives.spacing2),
                       ],
+                      if (onSettingsTap != null)
+                        _RailNavItem(
+                          key: const Key('nav_rail_settings'),
+                          label: 'Settings',
+                          icon: Icons.person_outline_rounded,
+                          selectedIcon: Icons.person_rounded,
+                          isSelected: isSettingsSelected,
+                          onTap: onSettingsTap!,
+                        ),
                     ],
                   ),
                 ),
               ),
-              PlanBAvatar(initials: avatarInitials, onTap: onAvatarTap),
+              if (!isShort) ...[
+                const SizedBox(height: PlanBPrimitives.spacing2),
+                PlanBAvatar(initials: avatarInitials, onTap: onAvatarTap),
+              ],
             ],
           ),
         ),
@@ -325,12 +359,17 @@ class PlanBNavRail extends StatelessWidget {
 
 class _RailNavItem extends StatelessWidget {
   const _RailNavItem({
-    required this.tab,
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
     required this.isSelected,
     required this.onTap,
+    super.key,
   });
 
-  final PlanBNavTab tab;
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
   final bool isSelected;
   final VoidCallback onTap;
 
@@ -344,43 +383,46 @@ class _RailNavItem extends StatelessWidget {
     return Semantics(
       button: true,
       selected: isSelected,
-      label: tab.label,
-      child: InkWell(
-        onTap: onTap,
+      label: label,
+      child: Material(
+        color: bgColor,
         borderRadius: BorderRadius.circular(PlanBPrimitives.border9),
-        child: Container(
-          width: PlanBPrimitives.size19,
-          constraints: const BoxConstraints(minHeight: PlanBPrimitives.size17),
-          padding: const EdgeInsets.symmetric(
-            horizontal: PlanBPrimitives.spacing1,
-            vertical: PlanBPrimitives.spacing2,
-          ),
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(PlanBPrimitives.border9),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                isSelected ? tab.selectedIcon : tab.icon,
-                size: PlanBPrimitives.size9,
-                color: iconColor,
-              ),
-              const SizedBox(height: PlanBPrimitives.spacing1),
-              Text(
-                tab.label,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style:
-                    (isSelected
-                            ? PlanBTypography.captionsSmBold
-                            : PlanBTypography.captionsSmMedium)
-                        .copyWith(color: fgColor),
-              ),
-            ],
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(PlanBPrimitives.border9),
+          child: Container(
+            width: PlanBPrimitives.size19,
+            constraints: const BoxConstraints(
+              minHeight: PlanBPrimitives.size17,
+            ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: PlanBPrimitives.spacing1,
+              vertical: PlanBPrimitives.spacing2,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  isSelected ? selectedIcon : icon,
+                  size: PlanBPrimitives.size9,
+                  color: iconColor,
+                ),
+                const SizedBox(height: PlanBPrimitives.spacing1),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style:
+                      (isSelected
+                              ? PlanBTypography.captionsSmBold
+                              : PlanBTypography.captionsSmMedium)
+                          .copyWith(color: fgColor),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -395,24 +437,37 @@ class PlanBSideNav extends StatelessWidget {
     required this.currentIndex,
     required this.onSelect,
     super.key,
+    this.isSettingsSelected = false,
+    this.onSettingsTap,
     this.onNewTask,
     this.onProfileTap,
     this.userName = 'Saba',
     this.accountSubtitle = 'Google account',
     this.avatarInitials = 'S',
+    this.todoOverdueCount = 0,
+    this.dumpActiveCount = 0,
+    this.countdownWidget,
   });
 
   final int currentIndex;
   final ValueChanged<int> onSelect;
+  final bool isSettingsSelected;
+  final VoidCallback? onSettingsTap;
   final VoidCallback? onNewTask;
   final VoidCallback? onProfileTap;
   final String userName;
   final String accountSubtitle;
   final String avatarInitials;
+  final int todoOverdueCount;
+  final int dumpActiveCount;
+  final Widget? countdownWidget;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.planBColors;
+    final viewportHeight = MediaQuery.sizeOf(context).height;
+    final showCountdownCard = viewportHeight >= 660;
+
     return Container(
       width: PlanBMetrics.layoutSideNavWidth,
       decoration: BoxDecoration(
@@ -424,7 +479,7 @@ class PlanBSideNav extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: PlanBPrimitives.spacing5,
-            vertical: PlanBPrimitives.spacing7,
+            vertical: PlanBPrimitives.spacing6,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -481,98 +536,119 @@ class PlanBSideNav extends StatelessWidget {
                     children: [
                       for (var i = 0; i < PlanBNavTab.values.length; i++) ...[
                         _SideNavItem(
-                          tab: PlanBNavTab.values[i],
-                          isSelected: i == currentIndex,
+                          label: PlanBNavTab.values[i].label,
+                          icon: PlanBNavTab.values[i].icon,
+                          selectedIcon: PlanBNavTab.values[i].selectedIcon,
+                          isSelected: !isSettingsSelected && i == currentIndex,
+                          badge: _badgeForTab(context, PlanBNavTab.values[i]),
                           onTap: () => onSelect(i),
                         ),
                         const SizedBox(height: PlanBPrimitives.spacing1),
+                      ],
+                      if (onSettingsTap != null) ...[
+                        _SideNavItem(
+                          key: const Key('side_nav_settings'),
+                          label: 'Settings',
+                          icon: Icons.person_outline_rounded,
+                          selectedIcon: Icons.person_rounded,
+                          isSelected: isSettingsSelected,
+                          onTap: onSettingsTap!,
+                        ),
                       ],
                     ],
                   ),
                 ),
               ),
-              const SizedBox(height: PlanBPrimitives.spacing4),
-              // Static countdown card placeholder (live ticker in P05a).
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(PlanBPrimitives.spacing4),
-                decoration: BoxDecoration(
-                  color: PlanBPrimitives.primaryNeutral950,
-                  borderRadius: BorderRadius.circular(PlanBPrimitives.border9),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Hours left today',
-                      style: PlanBTypography.captionsSmMedium.copyWith(
-                        color: PlanBPrimitives.primaryNeutral300,
-                      ),
+              if (showCountdownCard) ...[
+                const SizedBox(height: PlanBPrimitives.spacing4),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(PlanBPrimitives.spacing4),
+                  decoration: BoxDecoration(
+                    color: PlanBPrimitives.primaryNeutral950,
+                    borderRadius: BorderRadius.circular(
+                      PlanBPrimitives.border9,
                     ),
-                    const SizedBox(height: PlanBPrimitives.spacing1),
-                    Text(
-                      '24.00000',
-                      style: PlanBTypography.h5.copyWith(
-                        color: PlanBPrimitives.primaryNeutral0,
-                      ),
-                    ),
-                    const SizedBox(height: PlanBPrimitives.spacing1),
-                    Text(
-                      'Live countdown in Home',
-                      style: PlanBTypography.captionsSmRegular.copyWith(
-                        color: PlanBPrimitives.primaryNeutral300,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: PlanBPrimitives.spacing3),
-              InkWell(
-                onTap: onProfileTap,
-                borderRadius: BorderRadius.circular(PlanBPrimitives.border8),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: PlanBPrimitives.spacing2,
-                    vertical: PlanBPrimitives.spacing2,
                   ),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      PlanBAvatar(
-                        initials: avatarInitials,
-                        size: PlanBPrimitives.size13,
-                      ),
-                      const SizedBox(width: PlanBPrimitives.spacing2),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              userName,
-                              style: PlanBTypography.bodyBold.copyWith(
-                                color: colors.textDefault,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            Text(
-                              accountSubtitle,
-                              style: PlanBTypography.captionsSmRegular.copyWith(
-                                color: colors.textSecondary,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
+                      Text(
+                        'Hours left today',
+                        style: PlanBTypography.captionsSmMedium.copyWith(
+                          color: PlanBPrimitives.primaryNeutral300,
                         ),
                       ),
-                      Icon(
-                        Icons.more_vert_rounded,
-                        size: PlanBPrimitives.size8,
-                        color: colors.textSecondary,
+                      const SizedBox(height: PlanBPrimitives.spacing1),
+                      countdownWidget ??
+                          Text(
+                            '24.00000',
+                            style: PlanBTypography.h5.copyWith(
+                              color: PlanBPrimitives.primaryNeutral0,
+                            ),
+                          ),
+                      const SizedBox(height: PlanBPrimitives.spacing1),
+                      Text(
+                        'Ticks down every second',
+                        style: PlanBTypography.captionsSmRegular.copyWith(
+                          color: PlanBPrimitives.primaryNeutral300,
+                        ),
                       ),
                     ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: PlanBPrimitives.spacing3),
+              Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(PlanBPrimitives.border8),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: onProfileTap,
+                  borderRadius: BorderRadius.circular(PlanBPrimitives.border8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: PlanBPrimitives.spacing2,
+                      vertical: PlanBPrimitives.spacing2,
+                    ),
+                    child: Row(
+                      children: [
+                        PlanBAvatar(
+                          initials: avatarInitials,
+                          size: PlanBPrimitives.size13,
+                        ),
+                        const SizedBox(width: PlanBPrimitives.spacing2),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                userName,
+                                style: PlanBTypography.bodyBold.copyWith(
+                                  color: colors.textDefault,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                accountSubtitle,
+                                style: PlanBTypography.captionsSmRegular
+                                    .copyWith(color: colors.textSecondary),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          Icons.more_vert_rounded,
+                          size: PlanBPrimitives.size8,
+                          color: colors.textSecondary,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -582,18 +658,68 @@ class PlanBSideNav extends StatelessWidget {
       ),
     );
   }
+
+  Widget? _badgeForTab(BuildContext context, PlanBNavTab tab) {
+    final colors = context.planBColors;
+    if (tab == PlanBNavTab.todo && todoOverdueCount > 0) {
+      return Container(
+        key: const Key('side_nav_todo_overdue_badge'),
+        padding: const EdgeInsets.symmetric(
+          horizontal: PlanBPrimitives.spacing2,
+          vertical: PlanBPrimitives.border4,
+        ),
+        decoration: BoxDecoration(
+          color: colors.colorsErrorLight,
+          borderRadius: BorderRadius.circular(PlanBPrimitives.border100),
+        ),
+        child: Text(
+          '$todoOverdueCount overdue',
+          style: PlanBTypography.captionsSmBold.copyWith(
+            color: colors.colorsError,
+          ),
+        ),
+      );
+    }
+    if (tab == PlanBNavTab.taskDump && dumpActiveCount > 0) {
+      return Container(
+        key: const Key('side_nav_dump_count_badge'),
+        padding: const EdgeInsets.symmetric(
+          horizontal: PlanBPrimitives.spacing2,
+          vertical: PlanBPrimitives.border4,
+        ),
+        decoration: BoxDecoration(
+          color: colors.sectionTaskDump.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(PlanBPrimitives.border100),
+        ),
+        child: Text(
+          '$dumpActiveCount',
+          style: PlanBTypography.captionsSmBold.copyWith(
+            color: colors.sectionTaskDump,
+          ),
+        ),
+      );
+    }
+    return null;
+  }
 }
 
 class _SideNavItem extends StatelessWidget {
   const _SideNavItem({
-    required this.tab,
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
     required this.isSelected,
     required this.onTap,
+    this.badge,
+    super.key,
   });
 
-  final PlanBNavTab tab;
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
   final bool isSelected;
   final VoidCallback onTap;
+  final Widget? badge;
 
   @override
   Widget build(BuildContext context) {
@@ -604,44 +730,49 @@ class _SideNavItem extends StatelessWidget {
     return Semantics(
       button: true,
       selected: isSelected,
-      label: tab.label,
-      child: InkWell(
-        onTap: onTap,
+      label: label,
+      child: Material(
+        color: bgColor,
         borderRadius: BorderRadius.circular(PlanBPrimitives.border8),
-        child: Container(
-          width: double.infinity,
-          constraints: const BoxConstraints(
-            minHeight: PlanBMetrics.layoutMinTapTarget,
-          ),
-          padding: const EdgeInsets.symmetric(
-            horizontal: PlanBPrimitives.spacing3,
-            vertical: PlanBPrimitives.spacing3,
-          ),
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(PlanBPrimitives.border8),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                isSelected ? tab.selectedIcon : tab.icon,
-                size: PlanBPrimitives.size9,
-                color: fgColor,
-              ),
-              const SizedBox(width: PlanBPrimitives.spacing3),
-              Expanded(
-                child: Text(
-                  tab.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style:
-                      (isSelected
-                              ? PlanBTypography.bodyBold
-                              : PlanBTypography.bodyMedium)
-                          .copyWith(color: fgColor),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(PlanBPrimitives.border8),
+          child: Container(
+            width: double.infinity,
+            constraints: const BoxConstraints(
+              minHeight: PlanBMetrics.layoutMinTapTarget,
+            ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: PlanBPrimitives.spacing3,
+              vertical: PlanBPrimitives.spacing3,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  isSelected ? selectedIcon : icon,
+                  size: PlanBPrimitives.size9,
+                  color: fgColor,
                 ),
-              ),
-            ],
+                const SizedBox(width: PlanBPrimitives.spacing3),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        (isSelected
+                                ? PlanBTypography.bodyBold
+                                : PlanBTypography.bodyMedium)
+                            .copyWith(color: fgColor),
+                  ),
+                ),
+                if (badge != null) ...[
+                  const SizedBox(width: PlanBPrimitives.spacing2),
+                  badge!,
+                ],
+              ],
+            ),
           ),
         ),
       ),
