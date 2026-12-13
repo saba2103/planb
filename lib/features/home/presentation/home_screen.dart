@@ -68,9 +68,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final snapshotAsync = ref.watch(homeDaySnapshotProvider);
     final selection = ref.watch(homeDonutSelectionControllerProvider);
 
-    void onCenterTap() => ref
-        .read(homeDonutSelectionControllerProvider.notifier)
-        .onCenterTap();
+    void onCenterTap() =>
+        ref.read(homeDonutSelectionControllerProvider.notifier).onCenterTap();
     void onMidnightCrossed() =>
         ref.read(homeClockProvider.notifier).syncWithClock();
 
