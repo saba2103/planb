@@ -54,6 +54,12 @@ class _FakeAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> deleteAccount() async {
+    _current = null;
+    _controller.add(null);
+  }
+
+  @override
   Future<AuthResult> signInWithEmailForDev({
     required String email,
     required String password,
