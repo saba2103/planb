@@ -1,0 +1,35 @@
+{
+  "summary": "Built PlanB's design-token pipeline, Light/Dark theme, label colour palette, hatched Available painter, shared UI component library with debug gallery (/dev/gallery), and responsive 5-tab go_router shell. Committed exported Figma variables and 26 Montserrat text styles to tool/figma_variables.json and generated lib/core/theme/tokens.dart via tool/generate_tokens.dart. Implemented PlanBTheme (ThemeExtension), themeModeControllerProvider (defaults to ThemeMode.system), LabelColour enum, HatchedFillPainter, all requested Atoms/Molecules widgets with standalone material_ui and zero hard-coded styling, and StatefulShellRoute navigation across /home, /calendar, /charts, /todo, and /dump that preserves per-tab scroll position and switches cleanly between bottom navbar (<600 px), nav rail (600-1024 px), and side nav (>1024 px). All 60 tests (unit, widget, and 36 Light/Dark golden tests at 390/834/1440 widths) pass with zero analyzer warnings.",
+  "deviations": [
+    "Dark mode contrast fixes over raw Figma variables: dimmed text/secondary to #999999 (known flag in docs/figma-map.md), dimmed footer tagline text/tertiary-light to #666666, kept foreground white (#FFFFFF) on #002DFF primary buttons / Charts centre icon / coloured section headers (Figma's dark invert alias produced black-on-blue and black-on-green/orange), fixed dark error surface/border to #FA3532 (Figma had #FB8B28/#002DFF), and lifted dark secondary badge fills to #333333 so TaskTypeIcon and duration chips stay legible.",
+    "Enforced >= 44 px minimum tap targets on buttons, inputs, chips, toggles, colour swatches, and icon triggers per AGENTS.md accessibility rules (Figma buttons/inputs measure 40 px height visually).",
+    "Used MaterialIcons rounded/outlined glyphs matching Figma's iconography concepts rather than downloading temporary Figma SVG URLs; custom SVG icons can be swapped in later if desired.",
+    "Tablet/Desktop NavRail and SideNav display the 5 canonical tabs in docs/decisions.md order (Home, Calendar, Charts, Todo, Task Dump) without a 6th Settings item yet (Settings arrives in P09b).",
+    "Android verified via `flutter build apk --debug` only because no Android AVD/emulator is installed on the host; live runs completed on iOS Simulator (iPhone 18 Pro) and Chrome (--wasm)."
+  ],
+  "product_questions": [
+    {
+      "question": "Tablet and Desktop Figma frames (2184:75151, 2185:75171) order rail/side-nav items as Home, Calendar, Todo, Task Dump, Charts, Settings (6 items), whereas docs/decisions.md sets the 5 shell tabs as Home · Calendar · Charts · Todo · Task Dump. Should Tablet/Desktop keep the 5-tab canonical order or reorder Charts after Task Dump and add a dedicated Settings entry in P09b?",
+      "blocking": false
+    },
+    {
+      "question": "Figma's Footer component includes both 'Crafted for the chaos of everyday life' (Default) and 'Life's messy. We're your clean-up crew.' (Variant2) without showing a footer on Calendar frames. P01 uses 'Crafted for the chaos of everyday life' for Calendar — confirm which tagline you prefer.",
+      "blocking": false
+    }
+  ],
+  "review_items": [
+    "Open /dev/gallery (via the 'Open Component Gallery' button on Home in debug mode) and toggle between Light and Dark mode to inspect all tokens, hatched fill, button states, inputs, chips, toggle, colour swatches, task items, options menu, title bars, empty state, and footer.",
+    "Resize Chrome across 600 px and 1024 px to verify smooth switching between Phone bottom navbar (with filled blue Charts square + selected bump), Tablet nav rail, and Desktop side nav.",
+    "Scroll down on Home, switch across Calendar, Charts, Todo, and Task Dump (confirming URL updates and browser back/forward), and return to Home to verify scroll position preservation.",
+    "Review dark-mode hierarchy (dimmed secondary text and footer tagline, white text/icons on brand blue and coloured section headers)."
+  ],
+  "platforms_run": [
+    "ios",
+    "web"
+  ],
+  "left_for_later": [
+    "Real screen content, data persistence/sync, auth, and live Home countdown ticker (P02+).",
+    "Install an Android AVD on the host to run live Android emulator checks alongside debug APK builds.",
+    "Replace placeholder desktop countdown card and wire New Task / Avatar taps to Create Task sheet and Profile/Settings routes in P05b/P09b."
+  ]
+}
