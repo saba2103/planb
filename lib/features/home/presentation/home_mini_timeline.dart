@@ -122,10 +122,7 @@ class _HomeMiniTimelinePainter extends CustomPainter {
         !_sameSegments(oldDelegate.segments, segments);
   }
 
-  bool _sameSegments(
-    List<HomeTimelineSegment> a,
-    List<HomeTimelineSegment> b,
-  ) {
+  bool _sameSegments(List<HomeTimelineSegment> a, List<HomeTimelineSegment> b) {
     if (identical(a, b)) return true;
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {

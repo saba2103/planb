@@ -178,10 +178,9 @@ class HomeDaySnapshot {
       policy: policy,
     );
 
-    final todayTasks = taskList
-        .where((t) => isSameCalendarDate(t.date, targetDate))
-        .toList()
-      ..sort(DayTask.compare);
+    final todayTasks =
+        taskList.where((t) => isSameCalendarDate(t.date, targetDate)).toList()
+          ..sort(DayTask.compare);
 
     final timedTasks = todayTasks.where((t) => t.isTimed).toList();
     final untimedTasks = todayTasks.where((t) => t.isUntimed).toList();
@@ -208,19 +207,20 @@ class HomeDaySnapshot {
 
     // Interleave timed tasks and free slots in chronological order.
     // Tasks at a given minute appear before a free slot starting there.
-    final entries = <HomeListEntry>[
-      for (final task in timedTasks) HomeTaskListEntry(task),
-      for (final slot in freeSlots) HomeFreeSlotListEntry(slot),
-    ]..sort((a, b) {
-      final startCmp = a.sortStartMinute.compareTo(b.sortStartMinute);
-      if (startCmp != 0) return startCmp;
-      if (a is HomeTaskListEntry && b is HomeFreeSlotListEntry) return -1;
-      if (a is HomeFreeSlotListEntry && b is HomeTaskListEntry) return 1;
-      if (a is HomeTaskListEntry && b is HomeTaskListEntry) {
-        return DayTask.compare(a.task, b.task);
-      }
-      return 0;
-    });
+    final entries =
+        <HomeListEntry>[
+          for (final task in timedTasks) HomeTaskListEntry(task),
+          for (final slot in freeSlots) HomeFreeSlotListEntry(slot),
+        ]..sort((a, b) {
+          final startCmp = a.sortStartMinute.compareTo(b.sortStartMinute);
+          if (startCmp != 0) return startCmp;
+          if (a is HomeTaskListEntry && b is HomeFreeSlotListEntry) return -1;
+          if (a is HomeFreeSlotListEntry && b is HomeTaskListEntry) return 1;
+          if (a is HomeTaskListEntry && b is HomeTaskListEntry) {
+            return DayTask.compare(a.task, b.task);
+          }
+          return 0;
+        });
 
     // Build 24h visual segments (`0..1440`) for the mini timeline and donut.
     final segments = <HomeTimelineSegment>[];
