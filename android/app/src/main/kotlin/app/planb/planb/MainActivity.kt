@@ -6,6 +6,7 @@ import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.util.TimeZone
 
 class MainActivity : FlutterActivity() {
   override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -14,15 +15,19 @@ class MainActivity : FlutterActivity() {
       flutterEngine.dartExecutor.binaryMessenger,
       "app.planb/system_settings",
     ).setMethodCallHandler { call, result ->
-      if (call.method == "openAppSettings") {
-        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-          data = Uri.fromParts("package", packageName, null)
-          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      when (call.method) {
+        "openAppSettings" -> {
+          val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", packageName, null)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+          }
+          startActivity(intent)
+          result.success(true)
         }
-        startActivity(intent)
-        result.success(true)
-      } else {
-        result.notImplemented()
+        "getTimeZone" -> {
+          result.success(TimeZone.getDefault().id)
+        }
+        else -> result.notImplemented()
       }
     }
   }

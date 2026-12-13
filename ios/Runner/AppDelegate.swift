@@ -27,6 +27,8 @@ import UIKit
             result(opened)
           }
         }
+      } else if call.method == "getTimeZone" {
+        result(TimeZone.current.identifier)
       } else {
         result(FlutterMethodNotImplemented)
       }
