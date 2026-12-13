@@ -38,13 +38,13 @@ jobs:
         run: flutter pub get
 
       - name: Check formatting
-        run: dart format --output=none --set-exit-if-changed lib test
+        run: dart format --output=none --set-exit-if-changed lib test integration_test test_driver
 
       - name: Run static analysis
         run: flutter analyze
 
-      - name: Run tests
-        run: flutter test
+      - name: Run unit, widget, and golden tests
+        run: flutter test --timeout 120s
 
       - name: Build web (Wasm)
-        run: flutter build web --wasm --dart-define-from-file=env/staging.example.json
+        run: flutter build web --wasm --release --dart-define-from-file=env/staging.example.json
