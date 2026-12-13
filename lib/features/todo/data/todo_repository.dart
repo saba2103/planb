@@ -136,6 +136,37 @@ class TodoRepository {
     return todo.copyWith(title: todo.title.trim(), updatedAt: now);
   }
 
+  Future<void> updateTodoTitle(String id, String title) async {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError.value(title, 'title', 'Todo title cannot be empty');
+    }
+    final db = _requireDb;
+    final nowIso = clock.nowUtc().toIso8601String();
+    await db.execute(
+      'UPDATE todos SET title = ?, updated_at = ? '
+      'WHERE id = ? AND deleted_at IS NULL',
+      <Object?>[trimmed, nowIso, id],
+    );
+  }
+
+  Future<void> moveTodoToDate(String id, DateTime targetDate) async {
+    final db = _requireDb;
+    final nowIso = clock.nowUtc().toIso8601String();
+    final dateStr = DateOnlyConverter.formatDateOnly(targetDate);
+    final maxRow = await db.getOptional(
+      'SELECT COALESCE(MAX(sort_order), -1) AS max_order FROM todos '
+      'WHERE date = ? AND deleted_at IS NULL',
+      <Object?>[dateStr],
+    );
+    final nextOrder = ((maxRow?['max_order'] as num?)?.toInt() ?? -1) + 1;
+    await db.execute(
+      'UPDATE todos SET date = ?, sort_order = ?, updated_at = ? '
+      'WHERE id = ? AND deleted_at IS NULL',
+      <Object?>[dateStr, nextOrder, nowIso, id],
+    );
+  }
+
   Future<void> toggleTodoDone(String id, {required bool isDone}) async {
     final db = _requireDb;
     final nowIso = clock.nowUtc().toIso8601String();
@@ -152,6 +183,15 @@ class TodoRepository {
     await db.execute(
       'UPDATE todos SET deleted_at = ?, updated_at = ? WHERE id = ?',
       <Object?>[nowIso, nowIso, id],
+    );
+  }
+
+  Future<void> restoreTodo(String id) async {
+    final db = _requireDb;
+    final nowIso = clock.nowUtc().toIso8601String();
+    await db.execute(
+      'UPDATE todos SET deleted_at = NULL, updated_at = ? WHERE id = ?',
+      <Object?>[nowIso, id],
     );
   }
 }
