@@ -108,4 +108,22 @@ extension PlanBTaskAnalytics on PlanBAnalytics {
       if (editScope != null) 'edit_scope': editScope.name,
     });
   }
+
+  void trackTaskDeleted({
+    required TaskKind kind,
+    required int durationMin,
+    required bool hasTime,
+    required bool isRepeating,
+    required bool hasLabel,
+    SeriesEditScope? deleteScope,
+  }) {
+    track('task_deleted', <String, Object?>{
+      'kind': kind.name,
+      'duration_bucket': durationBucket(durationMin),
+      'has_time': hasTime,
+      'is_repeating': isRepeating,
+      'has_label': hasLabel,
+      if (deleteScope != null) 'delete_scope': deleteScope.name,
+    });
+  }
 }

@@ -62,6 +62,26 @@ class TaskSeriesRepository {
     return TaskSeriesModel.fromJson(Map<String, Object?>.from(row));
   }
 
+  /// Watches a single active `task_series` row by [id], emitting `null` if
+  /// missing or soft-deleted.
+  Stream<TaskSeriesModel?> watchTaskSeriesById(String id) {
+    final db = _db;
+    if (db == null || db.closed || id.isEmpty) {
+      return Stream<TaskSeriesModel?>.value(null);
+    }
+    return db
+        .watch(
+          'SELECT * FROM task_series '
+          'WHERE id = ? AND deleted_at IS NULL LIMIT 1',
+          parameters: <Object?>[id],
+        )
+        .map(
+          (rows) => rows.isEmpty
+              ? null
+              : TaskSeriesModel.fromJson(Map<String, Object?>.from(rows.first)),
+        );
+  }
+
   Future<TaskSeriesModel> createTaskSeries({
     required String userId,
     required String title,

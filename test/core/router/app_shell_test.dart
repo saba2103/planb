@@ -61,7 +61,7 @@ void main() {
         await tester.tap(find.byTooltip('Calendar'));
         await tester.pumpAndSettle();
         expect(router.routeInformationProvider.value.uri.path, '/calendar');
-        expect(find.text('Day Timeline'), findsOneWidget);
+        expect(find.byKey(const Key('calendar_hour_grid')), findsOneWidget);
 
         // Switch to Charts tab and verify navbar does NOT become full blue.
         await tester.tap(find.byTooltip('Charts'));
