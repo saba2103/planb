@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planb/core/theme/planb_theme.dart';
@@ -69,7 +71,23 @@ class TaskDetailPlaceholderScreen extends StatelessWidget {
                       ],
                       const SizedBox(height: PlanBPrimitives.spacing5),
                       PlanBButton(
+                        label: 'Edit Task',
+                        onPressed: () {
+                          final uri = Uri(
+                            path: '/task/${Uri.encodeComponent(taskId)}/edit',
+                            queryParameters:
+                                occurrenceDate != null &&
+                                    occurrenceDate!.isNotEmpty
+                                ? <String, String>{'date': occurrenceDate!}
+                                : null,
+                          );
+                          unawaited(context.push(uri.toString()));
+                        },
+                      ),
+                      const SizedBox(height: PlanBPrimitives.spacing3),
+                      PlanBButton(
                         label: 'Back to Home',
+                        variant: PlanBButtonVariant.outline,
                         onPressed: () {
                           if (context.canPop()) {
                             context.pop();
