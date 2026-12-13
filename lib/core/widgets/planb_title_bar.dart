@@ -1,4 +1,7 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:planb/core/db/database_provider.dart';
+import 'package:planb/core/db/sync_status.dart';
 import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
 import 'package:planb/core/widgets/planb_avatar.dart';
@@ -12,7 +15,7 @@ enum PlanBTitleBarTone { surface, blue, green, orange }
 /// Use [PlanBTitleBar.brand] on Home/Charts (Plan B logo + New Task CTA +
 /// avatar) and [PlanBTitleBar.section] on Calendar (blue), Todo (green),
 /// Task Dump (orange), or secondary screens (surface).
-class PlanBTitleBar extends StatelessWidget {
+class PlanBTitleBar extends ConsumerWidget {
   const PlanBTitleBar.brand({
     super.key,
     this.logoText = 'Plan B',
@@ -22,6 +25,7 @@ class PlanBTitleBar extends StatelessWidget {
     this.avatarInitials = 'S',
     this.onAvatarTap,
     this.trailingAction,
+    this.syncStateOverride,
   }) : _isBrand = true,
        title = null,
        tone = PlanBTitleBarTone.surface,
@@ -39,6 +43,7 @@ class PlanBTitleBar extends StatelessWidget {
     this.onAvatarTap,
     this.subtitle,
     this.trailingAction,
+    this.syncStateOverride,
   }) : _isBrand = false,
        logoText = null,
        ctaLabel = null,
@@ -58,12 +63,15 @@ class PlanBTitleBar extends StatelessWidget {
   final String avatarInitials;
   final VoidCallback? onAvatarTap;
   final Widget? trailingAction;
+  final SyncIndicatorState? syncStateOverride;
 
   bool get _isColoredHeader => tone != PlanBTitleBarTone.surface;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.planBColors;
+    final syncState =
+        syncStateOverride ?? ref.watch(titleBarSyncIndicatorProvider);
     final bgColor = switch (tone) {
       PlanBTitleBarTone.surface => colors.surfaceDefault,
       PlanBTitleBarTone.blue => colors.sectionCalendar,
@@ -82,14 +90,14 @@ class PlanBTitleBar extends StatelessWidget {
             vertical: PlanBMetrics.headerPaddingY,
           ),
           child: _isBrand
-              ? _buildBrandRow(fgColor)
-              : _buildSectionContent(fgColor),
+              ? _buildBrandRow(fgColor, syncState)
+              : _buildSectionContent(fgColor, syncState),
         ),
       ),
     );
   }
 
-  Widget _buildBrandRow(Color fgColor) {
+  Widget _buildBrandRow(Color fgColor, SyncIndicatorState? syncState) {
     return Row(
       children: [
         Expanded(
@@ -114,12 +122,16 @@ class PlanBTitleBar extends StatelessWidget {
           trailingAction!,
         ],
         const SizedBox(width: PlanBPrimitives.spacing3),
-        PlanBAvatar(initials: avatarInitials, onTap: onAvatarTap),
+        PlanBAvatar(
+          initials: avatarInitials,
+          onTap: onAvatarTap,
+          syncState: syncState,
+        ),
       ],
     );
   }
 
-  Widget _buildSectionContent(Color fgColor) {
+  Widget _buildSectionContent(Color fgColor, SyncIndicatorState? syncState) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -167,6 +179,7 @@ class PlanBTitleBar extends StatelessWidget {
               initials: avatarInitials,
               onTap: onAvatarTap,
               invertOnColorHeader: _isColoredHeader,
+              syncState: syncState,
             ),
           ],
         ),
