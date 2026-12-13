@@ -65,6 +65,9 @@ class _CalendarDateStripState extends State<CalendarDateStrip> {
   void _scrollToSelected({required bool animate}) {
     if (!mounted || !_scrollController.hasClients) return;
     final position = _scrollController.position;
+    if (!position.hasViewportDimension || !position.hasContentDimensions) {
+      return;
+    }
     final viewportWidth = position.viewportDimension;
     final index = (widget.selectedDate.day - 1).clamp(0, 30);
     final chipCenter =

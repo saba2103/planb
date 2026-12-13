@@ -706,48 +706,44 @@ void main() {
       },
     );
 
-    testWidgets(
-      'tapping a task opens Task Detail placeholder and tapping free slot '
-      'pre-fills Create Task',
-      (tester) async {
-        final workLabel = _label('l-work', 'Work', 'blue');
-        final tasks = <DayTask>[
-          DayTask(
-            id: 'task-work-1',
-            title: 'Client Workshop',
-            label: workLabel,
-            kind: TaskKind.fixed,
-            date: today,
-            startMinute: 540, // 9 AM - 12 PM
-            durationMin: 180,
-          ),
-        ];
+    testWidgets('tapping a task opens Task Detail sheet and tapping free slot '
+        'pre-fills Create Task', (tester) async {
+      final workLabel = _label('l-work', 'Work', 'blue');
+      final tasks = <DayTask>[
+        DayTask(
+          id: 'task-work-1',
+          title: 'Client Workshop',
+          label: workLabel,
+          kind: TaskKind.fixed,
+          date: today,
+          startMinute: 540, // 9 AM - 12 PM
+          durationMin: 180,
+        ),
+      ];
 
-        await pumpHome(tester, tasksAsync: AsyncValue.data(tasks));
+      await pumpHome(tester, tasksAsync: AsyncValue.data(tasks));
 
-        // Tap the task row -> opens Task Detail placeholder.
-        await tester.ensureVisible(find.text('Client Workshop'));
-        await tester.tap(find.text('Client Workshop'));
-        await tester.pumpAndSettle();
-        expect(find.text('Task Detail'), findsOneWidget);
-        expect(find.text('Task ID: task-work-1'), findsOneWidget);
+      // Tap the task row -> opens Task Detail sheet.
+      await tester.ensureVisible(find.text('Client Workshop'));
+      await tester.tap(find.text('Client Workshop'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('task_detail_not_found')), findsOneWidget);
 
-        // Pop back to Home.
-        await tester.tap(find.text('Back to Home'));
-        await tester.pumpAndSettle();
+      // Close Task Detail back to Home.
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
 
-        // Tap the 12 PM - 12 AM free slot -> pre-fills Create Task.
-        final afternoonSlot = find.byKey(
-          const ValueKey<String>('home_slot_720_1440'),
-        );
-        await tester.ensureVisible(afternoonSlot);
-        await tester.tap(afternoonSlot);
-        await tester.pumpAndSettle();
-        expect(find.text('Create a New Task'), findsOneWidget);
-        expect(find.text('12 PM'), findsOneWidget);
-        expect(find.text('12h'), findsOneWidget);
-      },
-    );
+      // Tap the 12 PM - 12 AM free slot -> pre-fills Create Task.
+      final afternoonSlot = find.byKey(
+        const ValueKey<String>('home_slot_720_1440'),
+      );
+      await tester.ensureVisible(afternoonSlot);
+      await tester.tap(afternoonSlot);
+      await tester.pumpAndSettle();
+      expect(find.text('Create a New Task'), findsOneWidget);
+      expect(find.text('12 PM'), findsOneWidget);
+      expect(find.text('12h'), findsOneWidget);
+    });
 
     testWidgets(
       'over-24h state shows Available 0h and Over by 1h 30m warning with '

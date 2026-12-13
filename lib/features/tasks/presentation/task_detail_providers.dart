@@ -2,6 +2,7 @@ import 'package:planb/core/analytics/analytics_provider.dart';
 import 'package:planb/core/analytics/planb_analytics.dart';
 import 'package:planb/core/db/id_generator.dart';
 import 'package:planb/core/recurrence/series_editor.dart';
+import 'package:planb/core/time/clock.dart';
 import 'package:planb/core/time/clock_provider.dart';
 import 'package:planb/core/time/date_math.dart';
 import 'package:planb/core/time/day_task.dart';
@@ -41,26 +42,38 @@ Stream<TaskSeriesModel?> taskDetailSeries(Ref ref, String seriesId) {
 }
 
 /// Actions for deleting and restoring tasks from Task Detail.
+///
+/// Captures its concrete dependencies up front so async delete/restore calls
+/// (including SnackBar Undo callbacks after the sheet closes) never depend on
+/// a disposed Riverpod `Ref`.
 class TaskDetailActions {
-  const TaskDetailActions(this._ref);
+  const TaskDetailActions({
+    required this.taskRepository,
+    required this.taskSeriesRepository,
+    required this.clock,
+    required this.idGenerator,
+    required this.analytics,
+  });
 
-  final Ref _ref;
+  final TaskRepository taskRepository;
+  final TaskSeriesRepository taskSeriesRepository;
+  final Clock clock;
+  final IdGenerator idGenerator;
+  final PlanBAnalytics analytics;
 
   Future<void> deleteOneOff(DayTask task) async {
-    await _ref.read(taskRepositoryProvider).softDeleteTask(task.id);
-    _ref
-        .read(planBAnalyticsProvider)
-        .trackTaskDeleted(
-          kind: task.kind,
-          durationMin: task.durationMin,
-          hasTime: task.isTimed,
-          isRepeating: false,
-          hasLabel: task.label != null,
-        );
+    await taskRepository.softDeleteTask(task.id);
+    analytics.trackTaskDeleted(
+      kind: task.kind,
+      durationMin: task.durationMin,
+      hasTime: task.isTimed,
+      isRepeating: false,
+      hasLabel: task.label != null,
+    );
   }
 
   Future<void> undoDeleteOneOff(String taskId) async {
-    await _ref.read(taskRepositoryProvider).restoreTask(taskId);
+    await taskRepository.restoreTask(taskId);
   }
 
   Future<bool> deleteRepeating({
@@ -70,37 +83,41 @@ class TaskDetailActions {
     final seriesId = task.seriesId;
     if (seriesId == null || seriesId.isEmpty) return false;
 
-    final seriesRepo = _ref.read(taskSeriesRepositoryProvider);
-    final taskRepo = _ref.read(taskRepositoryProvider);
-    final series = await seriesRepo.getTaskSeries(seriesId);
+    final series = await taskSeriesRepository.getTaskSeries(seriesId);
     if (series == null) return false;
 
-    final existingExceptions = await taskRepo.getExceptionsForSeries(seriesId);
+    final existingExceptions = await taskRepository.getExceptionsForSeries(
+      seriesId,
+    );
     final occurrenceDate = dateOnly(task.occurrenceDate ?? task.date);
 
     final plan = SeriesEditor.planDelete(
       series: series,
       occurrenceDate: occurrenceDate,
       scope: scope,
-      clock: _ref.read(clockProvider),
-      idGenerator: _ref.read(idGeneratorProvider),
+      clock: clock,
+      idGenerator: idGenerator,
       existingExceptions: existingExceptions,
     );
 
-    await taskRepo.applySeriesMutationPlan(plan);
-    _ref
-        .read(planBAnalyticsProvider)
-        .trackTaskDeleted(
-          kind: task.kind,
-          durationMin: task.durationMin,
-          hasTime: task.isTimed,
-          isRepeating: true,
-          hasLabel: task.label != null,
-          deleteScope: scope,
-        );
+    await taskRepository.applySeriesMutationPlan(plan);
+    analytics.trackTaskDeleted(
+      kind: task.kind,
+      durationMin: task.durationMin,
+      hasTime: task.isTimed,
+      isRepeating: true,
+      hasLabel: task.label != null,
+      deleteScope: scope,
+    );
     return true;
   }
 }
 
 @riverpod
-TaskDetailActions taskDetailActions(Ref ref) => TaskDetailActions(ref);
+TaskDetailActions taskDetailActions(Ref ref) => TaskDetailActions(
+  taskRepository: ref.watch(taskRepositoryProvider),
+  taskSeriesRepository: ref.watch(taskSeriesRepositoryProvider),
+  clock: ref.watch(clockProvider),
+  idGenerator: ref.watch(idGeneratorProvider),
+  analytics: ref.watch(planBAnalyticsProvider),
+);

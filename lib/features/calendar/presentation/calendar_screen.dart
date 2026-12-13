@@ -83,9 +83,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       _scrolledForIsoDate = isoDate;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !controller.hasClients) return;
+        final pos = controller.position;
+        if (!pos.hasViewportDimension || !pos.hasContentDimensions) return;
         final clamped = targetOffset.clamp(
-          controller.position.minScrollExtent,
-          controller.position.maxScrollExtent,
+          pos.minScrollExtent,
+          pos.maxScrollExtent,
         );
         controller.jumpTo(clamped);
       });
