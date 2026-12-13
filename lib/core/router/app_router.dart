@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:planb/core/recurrence/series_editor.dart';
 import 'package:planb/core/widgets/app_shell.dart';
 import 'package:planb/core/widgets/dev_gallery_screen.dart';
 import 'package:planb/core/widgets/dev_sync_screen.dart';
@@ -12,8 +13,10 @@ import 'package:planb/features/charts/presentation/charts_placeholder_screen.dar
 import 'package:planb/features/home/presentation/home_screen.dart';
 import 'package:planb/features/onboarding/presentation/onboarding_placeholder_screen.dart';
 import 'package:planb/features/task_dump/presentation/task_dump_placeholder_screen.dart';
-import 'package:planb/features/tasks/presentation/create_task_placeholder_screen.dart';
+import 'package:planb/features/tasks/presentation/create_edit_task_sheet.dart';
 import 'package:planb/features/tasks/presentation/task_detail_placeholder_screen.dart';
+import 'package:planb/features/tasks/presentation/task_form_controller.dart';
+import 'package:planb/features/tasks/presentation/task_sheet_page.dart';
 import 'package:planb/features/todo/presentation/todo_placeholder_screen.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -117,14 +120,38 @@ GoRouter createAppRouter({
         path: '/task/new',
         name: 'task-new',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final q = state.uri.queryParameters;
-          return CreateTaskPlaceholderScreen(
+          final args = TaskFormLaunchArgs.create(
             date: q['date'],
             startMinute: int.tryParse(q['start'] ?? ''),
             durationMin: int.tryParse(q['duration'] ?? ''),
             title: q['title'],
             fromDumpId: q['fromDump'],
+          );
+          return PlanBTaskSheetPage<void>(
+            key: state.pageKey,
+            name: state.name,
+            child: CreateEditTaskSheet(launchArgs: args),
+          );
+        },
+      ),
+      GoRoute(
+        path: '/task/:id/edit',
+        name: 'task-edit',
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (context, state) {
+          final taskId = state.pathParameters['id'] ?? '';
+          final q = state.uri.queryParameters;
+          final args = TaskFormLaunchArgs.edit(
+            editId: taskId,
+            date: q['date'],
+            initialScope: _parseEditScope(q['scope']),
+          );
+          return PlanBTaskSheetPage<void>(
+            key: state.pageKey,
+            name: state.name,
+            child: CreateEditTaskSheet(launchArgs: args),
           );
         },
       ),
@@ -180,4 +207,13 @@ GoRouter appRouter(Ref ref) {
   );
   ref.onDispose(router.dispose);
   return router;
+}
+
+SeriesEditScope? _parseEditScope(String? raw) {
+  return switch (raw) {
+    'thisTask' => SeriesEditScope.thisTask,
+    'thisAndFollowing' => SeriesEditScope.thisAndFollowing,
+    'allTasks' => SeriesEditScope.allTasks,
+    _ => null,
+  };
 }

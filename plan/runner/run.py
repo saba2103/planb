@@ -160,7 +160,7 @@ def gate(b, p):
         elif missing:
             return f"{p['id']} needs these keys in env/staging.json: {', '.join(missing)}"
     dirty = [l for l in git("status", "--porcelain").splitlines() if "plan/runner/" not in l]
-    if dirty:
+    if dirty and p["status"] != "interrupted":
         return "The working tree has uncommitted changes outside plan/runner. Commit or stash them first:\n  " + "\n  ".join(dirty[:10])
     return None
 
@@ -215,7 +215,26 @@ def run_agy(b, p, text, conversation=None):
 
     t = threading.Thread(target=read_err, daemon=True)
     t.start()
+    last_out = {"t": time.time()}
+
+    def watchdog():
+        # A test that never finishes leaves agy waiting forever. After stall_minutes of
+        # silence, kill hung flutter test processes started under this agy process.
+        limit = s.get("stall_minutes", 15) * 60
+        while proc.poll() is None:
+            time.sleep(30)
+            if time.time() - last_out["t"] < limit:
+                continue
+            killed = kill_hung_tests(proc.pid)
+            log.write(f"\n[runner] no output for {limit // 60} min; killed hung test processes: {killed or 'none found'}\n")
+            log.flush()
+            if not killed:
+                notify("agy looks stuck", f"{p['id']}: no output for {limit // 60} min and no hung test to stop.", "high", b)
+            last_out["t"] = time.time()
+
+    threading.Thread(target=watchdog, daemon=True).start()
     for line in proc.stdout:
+        last_out["t"] = time.time()
         log.write(line)
         if STOP["flag"]:
             proc.send_signal(signal.SIGINT)
@@ -243,6 +262,31 @@ def run_agy(b, p, text, conversation=None):
     t.join(timeout=5)
     log.close()
     return proc.returncode, result or {}, steps, denied
+
+
+def kill_hung_tests(root_pid):
+    """Kill flutter/dart test processes that descend from root_pid. Returns their pids."""
+    ps = sh(["ps", "-axo", "pid=,ppid=,command="]).stdout.splitlines()
+    kids, cmds = {}, {}
+    for line in ps:
+        parts = line.strip().split(None, 2)
+        if len(parts) < 3:
+            continue
+        pid, ppid, cmd = int(parts[0]), int(parts[1]), parts[2]
+        kids.setdefault(ppid, []).append(pid)
+        cmds[pid] = cmd
+    desc, stack = [], [root_pid]
+    while stack:
+        for c in kids.get(stack.pop(), []):
+            desc.append(c)
+            stack.append(c)
+    hung = [x for x in desc if re.search(r"flutter_tester|flutter(_tools)?\S*\s+test\b|flutter\s+test\b|dart\s+test\b", cmds.get(x, ""))]
+    for x in hung:
+        try:
+            os.kill(x, signal.SIGTERM)
+        except OSError:
+            pass
+    return hung
 
 
 # ---------- verification ----------
@@ -301,8 +345,9 @@ def core_coverage():
 def run_prompt(b, p):
     s = b["settings"]
     resume = p["status"] == "interrupted" and p.get("conversation")
-    git("checkout", "main")
-    base = git("rev-parse", "HEAD")
+    if not (resume and p.get("branch") and git("branch", "--show-current") == p["branch"]):
+        git("checkout", "main")
+    base = git("rev-parse", "main")
     branch = p.get("branch") or slug_of(p)
     if branch in git("branch", "--list", branch):
         git("checkout", branch)
@@ -338,6 +383,13 @@ def run_prompt(b, p):
         run["result"] = "permission-denied"
         event(b, f"{p['id']} blocked by agy permissions: {blocked[0][:160]}")
         return False
+    if res.get("error") == "interrupted" and p.get("auto_resumes", 0) < 2:
+        # agy sometimes stops itself mid-run; resume the same conversation instead of stopping.
+        p["auto_resumes"] = p.get("auto_resumes", 0) + 1
+        p["status"] = "interrupted"
+        run["result"] = "interrupted"
+        event(b, f"{p['id']} agy stopped itself; resuming (try {p['auto_resumes']})")
+        return run_prompt(b, p)
     if code != 0 or res.get("status") not in (None, "SUCCESS"):
         p["status"] = "failed"
         p["note"] = f"agy ended with {res.get('status') or code}: {str(res.get('error'))[:200]}"

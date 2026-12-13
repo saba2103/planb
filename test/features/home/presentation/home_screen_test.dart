@@ -699,10 +699,10 @@ void main() {
         await tester.tap(find.text('Add New Task'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Create Task'), findsOneWidget);
-        expect(find.text('Date: 2026-12-15'), findsOneWidget);
-        expect(find.text('Start: 12 AM'), findsOneWidget);
-        expect(find.text('Duration: 24h'), findsOneWidget);
+        expect(find.text('Create a New Task'), findsOneWidget);
+        expect(find.text('Tue, 15 Dec 2026'), findsOneWidget);
+        expect(find.text('12 AM'), findsOneWidget);
+        expect(find.text('24h'), findsOneWidget);
       },
     );
 
@@ -743,9 +743,9 @@ void main() {
         await tester.ensureVisible(afternoonSlot);
         await tester.tap(afternoonSlot);
         await tester.pumpAndSettle();
-        expect(find.text('Create Task'), findsOneWidget);
-        expect(find.text('Start: 12 PM'), findsOneWidget);
-        expect(find.text('Duration: 12h'), findsOneWidget);
+        expect(find.text('Create a New Task'), findsOneWidget);
+        expect(find.text('12 PM'), findsOneWidget);
+        expect(find.text('12h'), findsOneWidget);
       },
     );
 
