@@ -189,3 +189,23 @@ extension PlanBDumpAnalytics on PlanBAnalytics {
     });
   }
 }
+
+/// Typed, privacy-safe Onboarding analytics helpers.
+///
+/// Intentionally omits user display name, label names, and custom routine
+/// titles so personal text is never logged.
+extension PlanBOnboardingAnalytics on PlanBAnalytics {
+  void trackOnboardingCompleted({
+    required int labelCount,
+    required int routineCount,
+    required int sleepDurationMin,
+    required bool skippedIntro,
+  }) {
+    track('onboarding_completed', <String, Object?>{
+      'label_count': labelCount,
+      'routine_count': routineCount,
+      'sleep_duration_min': sleepDurationMin,
+      'skipped_intro': skippedIntro,
+    });
+  }
+}

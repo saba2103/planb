@@ -129,4 +129,12 @@ const planBPowerSyncSchema = Schema([
       Index('dump_tasks_user_id', [IndexedColumn('user_id')]),
     ],
   ),
+  // Local-only table for resumable onboarding progress; never queued to
+  // ps_crud / Supabase and automatically wiped on sign-out via
+  // disconnectAndClear().
+  Table.localOnly('onboarding_progress', [
+    Column.integer('step_index'),
+    Column.text('draft_json'),
+    Column.text('updated_at'),
+  ]),
 ]);

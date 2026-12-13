@@ -37,6 +37,20 @@ class DayPolicy {
     _tzInitialized = true;
   }
 
+  /// Validates [candidate] against the embedded IANA timezone database,
+  /// returning its canonical identifier or [defaultTimeZone] (`'UTC'`) if
+  /// missing or unrecognized.
+  static String normalizeTimeZone(String? candidate) {
+    final trimmed = candidate?.trim();
+    if (trimmed == null || trimmed.isEmpty) return defaultTimeZone;
+    ensureTimeZonesInitialized();
+    try {
+      return tz.getLocation(trimmed).name;
+    } on tz.LocationNotFoundException {
+      return defaultTimeZone;
+    }
+  }
+
   /// IANA timezone name from the user's profile (e.g. `'Asia/Kolkata'`,
   /// `'America/New_York'`, `'UTC'`).
   final String timeZone;

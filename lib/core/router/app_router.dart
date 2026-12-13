@@ -11,7 +11,7 @@ import 'package:planb/features/auth/presentation/auth_screen.dart';
 import 'package:planb/features/calendar/presentation/calendar_screen.dart';
 import 'package:planb/features/charts/presentation/charts_placeholder_screen.dart';
 import 'package:planb/features/home/presentation/home_screen.dart';
-import 'package:planb/features/onboarding/presentation/onboarding_placeholder_screen.dart';
+import 'package:planb/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:planb/features/task_dump/presentation/task_dump_screen.dart';
 import 'package:planb/features/tasks/presentation/create_edit_task_sheet.dart';
 import 'package:planb/features/tasks/presentation/task_detail_sheet.dart';
@@ -57,7 +57,7 @@ GoRouter createAppRouter({
         path: '/onboarding',
         name: 'onboarding',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const OnboardingPlaceholderScreen(),
+        builder: (context, state) => const OnboardingScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
