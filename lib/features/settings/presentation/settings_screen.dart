@@ -392,10 +392,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ? PlanBPrimitives.spacing8
         : PlanBPrimitives.spacing7;
 
-    Widget wrapMasterRow({
-      required bool selected,
-      required Widget child,
-    }) {
+    Widget wrapMasterRow({required bool selected, required Widget child}) {
       return ColoredBox(
         color: selected ? colors.surfaceBrandTint : Colors.transparent,
         child: child,

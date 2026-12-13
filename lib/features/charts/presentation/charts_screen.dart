@@ -363,7 +363,10 @@ class _WideChartsContent extends StatelessWidget {
                 leftFlex: 7,
                 rightFlex: 4,
                 left: WeekPlannedCompletedCard(data: week),
-                right: DayFixedFlexibleCard(budget: weekBudget),
+                right: DayFixedFlexibleCard(
+                  budget: weekBudget,
+                  subtitleOverride: 'This week',
+                ),
               ),
               const SizedBox(height: PlanBPrimitives.spacing5),
               _ResponsivePairRow(
@@ -393,7 +396,10 @@ class _WideChartsContent extends StatelessWidget {
             WeekPlannedCompletedCard(data: week),
             const SizedBox(height: PlanBPrimitives.spacing5),
             _ResponsivePairRow(
-              left: DayFixedFlexibleCard(budget: weekBudget),
+              left: DayFixedFlexibleCard(
+                budget: weekBudget,
+                subtitleOverride: 'This week',
+              ),
               right: ByLabelDonutCard(
                 entries: week.labelBreakdown,
                 totalPlannedMin: week.plannedMin,

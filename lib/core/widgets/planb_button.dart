@@ -136,15 +136,7 @@ class _PlanBButtonState extends State<PlanBButton> {
         mouseCursor: _isDisabled
             ? SystemMouseCursors.basic
             : SystemMouseCursors.click,
-        onShowHoverHighlight: (hovered) {
-          if (_isHovered != hovered) {
-            setState(() {
-              _isHovered = hovered;
-              if (!hovered) _isPressed = false;
-            });
-          }
-        },
-        onShowFocusHighlight: (focused) {
+        onFocusChange: (focused) {
           if (_isFocused != focused) {
             setState(() => _isFocused = focused);
           }
@@ -159,19 +151,29 @@ class _PlanBButtonState extends State<PlanBButton> {
                   },
                 ),
               },
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: _isDisabled ? null : widget.onPressed,
-          onTapDown: _isDisabled
-              ? null
-              : (_) => setState(() => _isPressed = true),
-          onTapUp: _isDisabled
-              ? null
-              : (_) => setState(() => _isPressed = false),
-          onTapCancel: _isDisabled
-              ? null
-              : () => setState(() => _isPressed = false),
-          child: Opacity(opacity: _isDisabled ? 0.45 : 1, child: child),
+        child: MouseRegion(
+          cursor: _isDisabled
+              ? SystemMouseCursors.basic
+              : SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _isHovered = true),
+          onExit: (_) => setState(() {
+            _isHovered = false;
+            _isPressed = false;
+          }),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _isDisabled ? null : widget.onPressed,
+            onTapDown: _isDisabled
+                ? null
+                : (_) => setState(() => _isPressed = true),
+            onTapUp: _isDisabled
+                ? null
+                : (_) => setState(() => _isPressed = false),
+            onTapCancel: _isDisabled
+                ? null
+                : () => setState(() => _isPressed = false),
+            child: Opacity(opacity: _isDisabled ? 0.45 : 1, child: child),
+          ),
         ),
       ),
     );
