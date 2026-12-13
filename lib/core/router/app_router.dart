@@ -9,7 +9,7 @@ import 'package:planb/features/auth/domain/auth_route_state.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
 import 'package:planb/features/auth/presentation/auth_screen.dart';
 import 'package:planb/features/calendar/presentation/calendar_screen.dart';
-import 'package:planb/features/charts/presentation/charts_placeholder_screen.dart';
+import 'package:planb/features/charts/presentation/charts_screen.dart';
 import 'package:planb/features/home/presentation/home_screen.dart';
 import 'package:planb/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:planb/features/task_dump/presentation/task_dump_screen.dart';
@@ -99,7 +99,7 @@ GoRouter createAppRouter({
               GoRoute(
                 path: '/charts',
                 name: 'charts',
-                builder: (context, state) => const ChartsPlaceholderScreen(),
+                builder: (context, state) => const ChartsScreen(),
               ),
             ],
           ),
