@@ -5,6 +5,7 @@ import 'package:planb/core/db/json_converters.dart';
 import 'package:planb/core/recurrence/recurrence_engine.dart';
 import 'package:planb/core/recurrence/recurrence_provider.dart';
 import 'package:planb/core/recurrence/recurrence_spec.dart';
+import 'package:planb/core/recurrence/rrule_recurrence_engine.dart';
 import 'package:planb/core/time/clock.dart';
 import 'package:planb/core/time/clock_provider.dart';
 import 'package:planb/core/time/day_policy.dart';
@@ -120,10 +121,9 @@ class OnboardingRepository {
   Future<void> clearDraft(String userId) async {
     final db = _db;
     if (db == null || db.closed) return;
-    await db.execute(
-      'DELETE FROM onboarding_progress WHERE id = ?',
-      <Object?>[userId],
-    );
+    await db.execute('DELETE FROM onboarding_progress WHERE id = ?', <Object?>[
+      userId,
+    ]);
   }
 
   /// Persists `profiles.display_name` and `profiles.time_zone` early (after

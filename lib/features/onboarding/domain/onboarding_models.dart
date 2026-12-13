@@ -5,7 +5,6 @@ import 'package:planb/core/recurrence/recurrence_engine.dart';
 import 'package:planb/core/recurrence/recurrence_spec.dart';
 import 'package:planb/core/time/date_math.dart';
 import 'package:planb/core/time/day_budget.dart';
-import 'package:planb/core/time/day_task.dart';
 import 'package:planb/core/time/duration_formatting.dart';
 import 'package:planb/features/settings/data/label_model.dart';
 import 'package:planb/features/tasks/data/task_series_model.dart';
@@ -37,10 +36,9 @@ enum OnboardingStep {
   bool get canGoBack => index > 0;
 
   /// Next step, or `null` when already at [summary].
-  OnboardingStep? get next =>
-      index + 1 < OnboardingStep.values.length
-          ? OnboardingStep.values[index + 1]
-          : null;
+  OnboardingStep? get next => index + 1 < OnboardingStep.values.length
+      ? OnboardingStep.values[index + 1]
+      : null;
 
   /// Previous step, or `null` when already at [name].
   OnboardingStep? get previous =>
@@ -128,8 +126,10 @@ class OnboardingSleepDraft {
     final bedtime = (json['bedtime_minute'] as num?)?.toInt();
     final wake = (json['wake_minute'] as num?)?.toInt();
     return OnboardingSleepDraft(
-      bedtimeMinute:
-          (bedtime ?? defaultBedtimeMinute).clamp(0, minutesPerDay - 1),
+      bedtimeMinute: (bedtime ?? defaultBedtimeMinute).clamp(
+        0,
+        minutesPerDay - 1,
+      ),
       wakeMinute: (wake ?? defaultWakeMinute).clamp(0, minutesPerDay - 1),
     );
   }
@@ -226,10 +226,14 @@ class OnboardingRoutineItemDraft {
         }
       }
     }
-    final startMin = ((json['start_minute'] as num?)?.toInt() ?? 9 * 60)
-        .clamp(0, minutesPerDay - 1);
-    final duration = ((json['duration_min'] as num?)?.toInt() ?? 60)
-        .clamp(1, minutesPerDay);
+    final startMin = ((json['start_minute'] as num?)?.toInt() ?? 9 * 60).clamp(
+      0,
+      minutesPerDay - 1,
+    );
+    final duration = ((json['duration_min'] as num?)?.toInt() ?? 60).clamp(
+      1,
+      minutesPerDay,
+    );
     return OnboardingRoutineItemDraft(
       id: (json['id'] as String?) ?? '',
       title: (json['title'] as String?) ?? '',
@@ -308,8 +312,10 @@ class OnboardingRoutineItemDraft {
   }
 
   /// Subtitle matching Figma `2178:71402`:
-  /// - Blocks >= 3h show range + duration + repeat (e.g. `"9 AM – 6 PM · 9h · Mon–Fri"`).
-  /// - Shorter items show start + duration + repeat (e.g. `"7:30 AM · 1h · Daily"`).
+  /// - Blocks >= 3h show range + duration + repeat
+  ///   (e.g. `"9 AM – 6 PM · 9h · Mon–Fri"`).
+  /// - Shorter items show start + duration + repeat
+  ///   (e.g. `"7:30 AM · 1h · Daily"`).
   String get subtitle {
     final dur = formatDurationLower(durationMin);
     final timePart = durationMin >= 180
@@ -404,7 +410,7 @@ class OnboardingDraft {
          routineItems,
        );
 
-  /// Default starter onboarding state matching Figma `2178:70771`..`2178:71543`.
+  /// Default starter onboarding state matching Figma `2178:70771`..`71543`.
   factory OnboardingDraft.initial({String? displayName}) {
     return OnboardingDraft(
       step: OnboardingStep.name,
@@ -422,9 +428,8 @@ class OnboardingDraft {
         ? rawLabels
               .whereType<Map<Object?, Object?>>()
               .map(
-                (m) => OnboardingLabelDraft.fromJson(
-                  Map<String, Object?>.from(m),
-                ),
+                (m) =>
+                    OnboardingLabelDraft.fromJson(Map<String, Object?>.from(m)),
               )
               .where((l) => l.key.isNotEmpty && l.name.trim().isNotEmpty)
               .toList(growable: false)
@@ -781,7 +786,7 @@ OnboardingSummary computeOnboardingSummary(
 
   final segments = weekdayTasks
       .map(
-        (DayTask task) => OnboardingDonutSegment(
+        (task) => OnboardingDonutSegment(
           title: task.title,
           durationMin: task.durationMin,
           colourKey: task.label?.colourKey,
