@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planb/core/recurrence/rrule_recurrence_engine.dart';
 import 'package:planb/core/time/date_math.dart';
-import 'package:planb/core/time/day_policy.dart';
 import 'package:planb/core/time/day_task.dart';
 import 'package:planb/features/charts/domain/charts_models.dart';
 import 'package:planb/features/charts/domain/charts_service.dart';
@@ -14,7 +13,6 @@ import 'package:planb/features/tasks/domain/task_kind.dart';
 void main() {
   const service = ChartsService();
   const recurrenceEngine = RruleRecurrenceEngine();
-  const policy = DayPolicy(); // UTC
 
   final createdAt = DateTime.utc(2026, 12);
   const userId = 'user-1';
@@ -240,25 +238,21 @@ void main() {
           weekStart: DateTime.utc(2026, 12, 7),
           tasks: tasks,
           now: now,
-          policy: policy,
           clearedDumpTimestamps: clearedDumps,
         );
 
         // Hand-calculated daily Fixed & Flexible minutes:
-        // Mon 7 Dec:  Sleep(480) + Ready(45) + DeepWork(180) = 705 Fixed; Lunch(45) = 45 Flex -> 750 Planned, 690 Avail (4 tasks)
-        // Tue 8 Dec:  Sleep(480) + Ready(45) + DeepWork(180) + Gym(60) = 765 Fixed; Lunch(45) + Read(45) + Roadmap(60) = 150 Flex -> 915 Planned, 525 Avail (7 tasks)
-        // Wed 9 Dec:  Sleep(480) + Ready(45) + DeepWorkEdt(150) = 675 Fixed; Lunch(45) = 45 Flex -> 720 Planned, 720 Avail (4 tasks)
-        // Thu 10 Dec: Sleep(480) + Ready(45) + DeepWork(180) = 705 Fixed; Lunch(45) = 45 Flex -> 750 Planned, 690 Avail (4 tasks)
-        // Fri 11 Dec: Sleep(480) + Ready(45) [DeepWork CANCELLED] = 525 Fixed; Lunch(45) = 45 Flex -> 570 Planned, 870 Avail (3 tasks)
-        // Sat 12 Dec: Sleep(480) + Ready(45) = 525 Fixed; Lunch(45) = 45 Flex -> 570 Planned, 870 Avail (3 tasks)
-        // Sun 13 Dec: Sleep(480) + Ready(45) = 525 Fixed; Lunch(45) = 45 Flex -> 570 Planned, 870 Avail (3 tasks)
+        // Mon 7:  Sleep(480)+Ready(45)+Work(180)=705 Fix; Lunch=45 Flx -> 750
+        // Tue 8:  705+Gym(60)=765 Fix; Lunch+Read+Road=150 Flx -> 915
+        // Wed 9:  Sleep+Ready+WorkEdt(150)=675 Fix; Lunch=45 Flx -> 720
+        // Thu 10: Sleep+Ready+Work(180)=705 Fix; Lunch=45 Flx -> 750
+        // Fri 11: Sleep+Ready (Work cancelled)=525 Fix; Lunch=45 Flx -> 570
+        // Sat 12: Sleep+Ready=525 Fix; Lunch=45 Flx -> 570
+        // Sun 13: Sleep+Ready=525 Fix; Lunch=45 Flx -> 570
         //
         // Weekly Totals:
-        // Fixed    = 705 + 765 + 675 + 705 + 525 + 525 + 525 = 4425 min (73h 45m)
-        // Flexible = 45 + 150 + 45 + 45 + 45 + 45 + 45       = 420 min  (7h)
-        // Planned  = 4425 + 420                              = 4845 min (80h 45m)
-        // Avail    = 7 * 1440 - 4845 = 10080 - 4845          = 5235 min (87h 15m)
-        // Tasks    = 4 + 7 + 4 + 4 + 3 + 3 + 3               = 28 tasks
+        // Fixed = 4425m (73h 45m), Flexible = 420m (7h),
+        // Planned = 4845m (80h 45m), Avail = 5235m (87h 15m), 28 tasks.
 
         expect(week.range.start, DateTime.utc(2026, 12, 7));
         expect(week.range.end, DateTime.utc(2026, 12, 13));
@@ -278,8 +272,8 @@ void main() {
         expect(wednesday.budget.fixedMin, 675);
         expect(wednesday.budget.plannedMin, 720);
 
-        // Verify Sunday still saw Monday's midnight-crossing sleep in countsTomorrow
-        // without double-counting it on Sunday's budget.
+        // Verify Sunday still saw Monday's midnight-crossing sleep in
+        // countsTomorrow without double-counting it on Sunday's budget.
         final sunday = week.days[6];
         expect(sunday.budget.fixedMin, 525);
         expect(sunday.budget.countsTomorrow.length, 1);
@@ -287,11 +281,9 @@ void main() {
 
         // Completion at Tue 8 Dec 14:00:
         // Mon 7 Dec: all 4 tasks completed (750 min).
-        // Tue 8 Dec: Sleep (ends 7:00), Ready (ends 7:45), DeepWork (ends 12:30),
-        //            Lunch (ends 13:45) -> 4 completed (750 min).
-        //            Remaining on Tue: Roadmap (15:00-16:00), Gym (18:00-19:00),
-        //            Read (untimed -> ends at midnight).
-        // Wed..Sun (future): 0 completed (planned only!).
+        // Tue 8 Dec: Sleep, Ready, DeepWork, Lunch -> 4 completed (750 min).
+        // Remaining on Tue: Roadmap (15:00), Gym (18:00), Read (untimed).
+        // Wed..Sun (future): 0 completed (planned only).
         expect(week.days[0].completion.completedCount, 4);
         expect(week.days[0].completion.completedMin, 750);
         expect(week.days[1].completion.completedCount, 4);
@@ -349,16 +341,11 @@ void main() {
         final tuesday = DateTime.utc(2026, 12, 8);
         final now = DateTime.utc(2026, 12, 8, 14);
 
-        final homeSnapshot = HomeDaySnapshot.build(
-          date: tuesday,
-          tasks: tasks,
-          policy: policy,
-        );
+        final homeSnapshot = HomeDaySnapshot.build(date: tuesday, tasks: tasks);
         final dayChart = service.computeDay(
           date: tuesday,
           tasks: tasks,
           now: now,
-          policy: policy,
         );
 
         expect(dayChart.budget, homeSnapshot.budget);
@@ -403,7 +390,6 @@ void main() {
         date: DateTime.utc(2026, 12, 10),
         tasks: tasks,
         now: DateTime.utc(2026, 12, 8, 10),
-        policy: policy,
       );
 
       expect(futureDay.isFuture, isTrue);
@@ -426,7 +412,6 @@ void main() {
         date: DateTime.utc(2026, 12, 8),
         tasks: [untimed],
         now: DateTime.utc(2026, 12, 8, 23, 59),
-        policy: policy,
       );
       expect(at2359.completion.completedCount, 0);
       expect(at2359.hourlyBins.every((b) => b.busyMin == 0), isTrue);
@@ -435,7 +420,6 @@ void main() {
         date: DateTime.utc(2026, 12, 8),
         tasks: [untimed],
         now: DateTime.utc(2026, 12, 9),
-        policy: policy,
       );
       expect(atNextMidnight.completion.completedCount, 1);
       expect(atNextMidnight.completionPercent, 100);
@@ -453,7 +437,6 @@ void main() {
           month: 12,
           tasks: tasks,
           now: DateTime.utc(2026, 12, 9, 12),
-          policy: policy,
           clearedDumpTimestamps: [
             DateTime.utc(2026, 12, 1, 9),
             DateTime.utc(2026, 12, 15, 18),
@@ -500,7 +483,6 @@ void main() {
         month: 12,
         tasks: tasks,
         now: DateTime.utc(2026, 12, 15, 12),
-        policy: policy,
       );
       sw.stop();
 
@@ -518,10 +500,7 @@ void main() {
       final today = DateTime.utc(2026, 12, 9);
       final dayRange = ChartsDateRange.forAnchor(ChartsRangeKind.day, today);
       expect(dayRange.formatHeaderLabel(today: today), 'Today · Wed, 9 Dec');
-      expect(
-        dayRange.previous().formatHeaderLabel(today: today),
-        'Tue, 8 Dec',
-      );
+      expect(dayRange.previous().formatHeaderLabel(today: today), 'Tue, 8 Dec');
       expect(dayRange.next().formatHeaderLabel(today: today), 'Thu, 10 Dec');
 
       final weekRange = ChartsDateRange.forAnchor(ChartsRangeKind.week, today);
@@ -548,10 +527,7 @@ void main() {
         monthRange.previous().formatHeaderLabel(today: today),
         'November 2026',
       );
-      expect(
-        monthRange.next().formatHeaderLabel(today: today),
-        'January 2027',
-      );
+      expect(monthRange.next().formatHeaderLabel(today: today), 'January 2027');
       expect(addDays(monthRange.end, 1), monthRange.fetchEndDate);
     });
   });
