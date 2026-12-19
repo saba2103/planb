@@ -34,6 +34,7 @@ jobs:
           cache: true
 
       - name: Install Chrome and ChromeDriver
+        id: setup-chrome
         uses: browser-actions/setup-chrome@v2
         with:
           chrome-version: stable
@@ -59,14 +60,15 @@ jobs:
           flutter drive \
             --driver=test_driver/integration_test.dart \
             --target=integration_test/app_flows_test.dart \
-            -d chrome \
-            --browser-flag=--headless=new \
-            --browser-flag=--no-sandbox \
-            --browser-flag=--disable-gpu
+            -d web-server \
+            --browser-name=chrome \
+            --chrome-binary="${{ steps.setup-chrome.outputs.chrome-path }}" \
+            --headless
 
   android:
     name: Integration tests · Android Emulator
-    runs-on: macos-14
+    # Hosted macOS arm64 runners can't run the Android emulator; Linux with KVM can.
+    runs-on: ubuntu-latest
     timeout-minutes: 35
 
     steps:
@@ -88,11 +90,17 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Enable KVM for the Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
       - name: Run integration_test flows on Android Emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          arch: arm64-v8a
+          arch: x86_64
           profile: pixel_7
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: true
@@ -101,7 +109,8 @@ jobs:
 
   ios:
     name: Integration tests · iOS Simulator
-    runs-on: macos-15
+    # posthog-ios 4.x needs Swift tools 6.2 (Xcode 26+); macos-15's default Xcode is older.
+    runs-on: macos-26
     timeout-minutes: 35
 
     steps:
