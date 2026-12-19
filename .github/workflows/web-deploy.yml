@@ -33,6 +33,13 @@ jobs:
     name: Build Wasm web app and deploy to Cloudflare Pages
     runs-on: ubuntu-latest
     environment: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.target == 'prod') && 'production' || 'staging' }}
+    # `secrets` can't be read in step `if:` conditions, so expose them as env vars and test those.
+    env:
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+      SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
     steps:
       - name: Checkout repository
@@ -126,7 +133,7 @@ jobs:
           grep -q "Cross-Origin-Embedder-Policy: credentialless" build/web/_headers
 
       - name: Upload Web source maps to Sentry
-        if: ${{ steps.meta.outputs.target != 'preview' && secrets.SENTRY_AUTH_TOKEN != '' && secrets.SENTRY_ORG != '' && secrets.SENTRY_PROJECT != '' }}
+        if: ${{ steps.meta.outputs.target != 'preview' && env.SENTRY_AUTH_TOKEN != '' && env.SENTRY_ORG != '' && env.SENTRY_PROJECT != '' }}
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
@@ -146,7 +153,7 @@ jobs:
 
       - name: Deploy to Cloudflare Pages
         id: deploy
-        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        if: ${{ env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -159,7 +166,7 @@ jobs:
 
       - name: Extract Cloudflare Pages deployment URL
         id: url
-        if: ${{ steps.deploy.outcome == 'success' && secrets.CLOUDFLARE_API_TOKEN != '' }}
+        if: ${{ steps.deploy.outcome == 'success' && env.CLOUDFLARE_API_TOKEN != '' }}
         env:
           DEPLOY_OUT: ${{ steps.deploy.outputs.command-output }}
         run: |
