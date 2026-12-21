@@ -30,12 +30,15 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>app.planb.planb</string>
+			<string>club.planbapp.saba</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>app.planb.planb</string>
+				<string>club.planbapp.saba</string>
 			</array>
 		</dict>
+		<!-- TODO: Google sign-in needs a second entry here whose URL scheme is the
+		     reversed iOS client ID (com.googleusercontent.apps.<id>). Add it once the
+		     Google iOS client exists; the app reads that ID as GOOGLE_IOS_CLIENT_ID. -->
 	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>

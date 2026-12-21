@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 
-const _channel = MethodChannel('app.planb/system_settings');
+const _channel = MethodChannel('club.planbapp/system_settings');
 
 /// Reads the native iOS (`TimeZone.current.identifier`) or Android
 /// (`TimeZone.getDefault().id`) IANA time zone identifier via MethodChannel.

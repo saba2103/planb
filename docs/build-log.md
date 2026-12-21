@@ -165,3 +165,12 @@ Template:
 - Android test cause: the emulator's real keyboard sent the old title back after the test typed the new one, so the edit saved the old title. The test now registers Flutter's simulated keyboard. No app change was needed for this.
 - Files: `lib/features/tasks/presentation/task_detail_sheet.dart`, `test/features/calendar/presentation/calendar_and_task_detail_test.dart` (4 new tests), `integration_test/app_flows_test.dart`.
 - PRODUCT-QUESTION (non-blocking): after "This and following tasks", or moving a task to another day, should Task Detail close (current, simplest) or stay open on the updated task?
+
+## App ID and revamp decisions · 2026-12-21
+- D01: the app ID is now `club.planbapp.saba` on Android and iOS (was the placeholder `app.planb.planb`). This covers the Android namespace, application ID and Kotlin package, the iOS app and test bundle IDs, the login scheme on both, the auth redirect, Codemagic, and the release and store docs. The display name stays "PlanB".
+- The internal method channel is now `club.planbapp/system_settings` in all 4 places.
+- D02-D09: the revamp is approved (R1 Home to R7 Settings). Recorded in `docs/decisions.md` and `docs/figma-map.md`. No revamp screens are built yet.
+- Phones with an older test build will show PlanB as a second app; delete the old one.
+- Left for later: the hosted setup for the new ID (Supabase redirect URL, Google clients, Apple App ID and Services ID).
+- iOS: added the Sign in with Apple capability (`ios/Runner/Runner.entitlements`, set for Debug, Profile and Release). The Google return URL scheme is a TODO in `Info.plist` until the iOS client ID exists.
+- Plan: added the revamp prompts P11-P14c, `plan/prompts/queue-revamp.json` and `run.py add`. They aren't queued yet.

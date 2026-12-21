@@ -1,6 +1,6 @@
 # PlanB · Google Play Data Safety Notes
 
-Use these answers when filling out **App content -> Data safety** in Google Play Console for `app.planb.planb`.
+Use these answers when filling out **App content -> Data safety** in Google Play Console for `club.planbapp.saba`.
 
 ## 1. Overview
 - **Does your app collect or share any of the required user data types?** **Yes** (collected for app functionality, optional opt-in analytics, and crash diagnostics; **never shared with third-party ad networks or data brokers**).

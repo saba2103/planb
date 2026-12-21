@@ -11,7 +11,7 @@ class MethodChannelSystemSettingsOpener implements SystemSettingsOpener {
   const MethodChannelSystemSettingsOpener();
 
   static const MethodChannel _channel = MethodChannel(
-    'app.planb/system_settings',
+    'club.planbapp/system_settings',
   );
 
   @override

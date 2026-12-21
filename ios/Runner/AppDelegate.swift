@@ -17,7 +17,7 @@ import UserNotifications
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     let settingsChannel = FlutterMethodChannel(
-      name: "app.planb/system_settings",
+      name: "club.planbapp/system_settings",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
     )
     settingsChannel.setMethodCallHandler { call, result in
