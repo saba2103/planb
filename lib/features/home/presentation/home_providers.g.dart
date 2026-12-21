@@ -755,21 +755,21 @@ String _$homeRevampSnapshotHash() =>
     r'cf2ebf48644904fb3ff57cce2abb4c2d6a1f791c';
 
 /// Coordinates local-first SQLite mutations triggered by Home's R1 cards:
-/// Slack one-tap shorten/move (with Undo, reusing [SeriesEditor] for repeating
-/// tasks), Past task check-ins (with Undo), and Fresh Start dismissal.
+/// Past task check-ins (with Undo) and Fresh Start dismissal. Slack
+/// suggestions open the Edit Task screen instead (Q30).
 
 @ProviderFor(HomeRevampActionsController)
 final homeRevampActionsControllerProvider =
     HomeRevampActionsControllerProvider._();
 
 /// Coordinates local-first SQLite mutations triggered by Home's R1 cards:
-/// Slack one-tap shorten/move (with Undo, reusing [SeriesEditor] for repeating
-/// tasks), Past task check-ins (with Undo), and Fresh Start dismissal.
+/// Past task check-ins (with Undo) and Fresh Start dismissal. Slack
+/// suggestions open the Edit Task screen instead (Q30).
 final class HomeRevampActionsControllerProvider
     extends $NotifierProvider<HomeRevampActionsController, void> {
   /// Coordinates local-first SQLite mutations triggered by Home's R1 cards:
-  /// Slack one-tap shorten/move (with Undo, reusing [SeriesEditor] for repeating
-  /// tasks), Past task check-ins (with Undo), and Fresh Start dismissal.
+  /// Past task check-ins (with Undo) and Fresh Start dismissal. Slack
+  /// suggestions open the Edit Task screen instead (Q30).
   HomeRevampActionsControllerProvider._()
     : super(
         from: null,
@@ -798,11 +798,11 @@ final class HomeRevampActionsControllerProvider
 }
 
 String _$homeRevampActionsControllerHash() =>
-    r'adcb684e724a409659a9202bc968b74331ecbf4c';
+    r'f134b64e4dada451db2d81e4a5f2e750b21a5276';
 
 /// Coordinates local-first SQLite mutations triggered by Home's R1 cards:
-/// Slack one-tap shorten/move (with Undo, reusing [SeriesEditor] for repeating
-/// tasks), Past task check-ins (with Undo), and Fresh Start dismissal.
+/// Past task check-ins (with Undo) and Fresh Start dismissal. Slack
+/// suggestions open the Edit Task screen instead (Q30).
 
 abstract class _$HomeRevampActionsController extends $Notifier<void> {
   void build();

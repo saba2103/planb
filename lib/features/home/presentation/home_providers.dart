@@ -2,8 +2,6 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meta/meta.dart';
-import 'package:planb/core/db/id_generator.dart';
-import 'package:planb/core/recurrence/series_editor.dart';
 import 'package:planb/core/time/clock.dart';
 import 'package:planb/core/time/clock_provider.dart';
 import 'package:planb/core/time/completion.dart';
@@ -23,7 +21,6 @@ import 'package:planb/features/task_dump/data/dump_task_model.dart';
 import 'package:planb/features/task_dump/data/dump_task_repository.dart';
 import 'package:planb/features/tasks/data/checkin_repository.dart';
 import 'package:planb/features/tasks/data/task_checkin_model.dart';
-import 'package:planb/features/tasks/data/task_model.dart';
 import 'package:planb/features/tasks/data/task_repository.dart';
 import 'package:planb/features/tasks/domain/checkin_outcome.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -347,26 +344,19 @@ AsyncValue<HomeRevampSnapshot> homeRevampSnapshot(Ref ref) {
   );
 }
 
-/// Result of a one-tap Slack suggestion or check-in mutation, carrying an
-/// optional async [undo] closure that restores the exact prior database state.
+/// Result of a check-in mutation, carrying an optional async [undo] closure
+/// that restores the exact prior database state.
 @immutable
 class HomeActionOutcome {
-  const HomeActionOutcome({
-    required this.message,
-    this.undo,
-    this.editedTaskId,
-    this.editedTaskDate,
-  });
+  const HomeActionOutcome({required this.message, this.undo});
 
   final String message;
   final Future<void> Function()? undo;
-  final String? editedTaskId;
-  final DateTime? editedTaskDate;
 }
 
 /// Coordinates local-first SQLite mutations triggered by Home's R1 cards:
-/// Slack one-tap shorten/move (with Undo, reusing [SeriesEditor] for repeating
-/// tasks), Past task check-ins (with Undo), and Fresh Start dismissal.
+/// Past task check-ins (with Undo) and Fresh Start dismissal. Slack
+/// suggestions open the Edit Task screen instead (Q30).
 @Riverpod(keepAlive: true)
 class HomeRevampActionsController extends _$HomeRevampActionsController {
   @override
@@ -375,110 +365,6 @@ class HomeRevampActionsController extends _$HomeRevampActionsController {
   String? get _activeUserId =>
       ref.read(authUserStreamProvider).asData?.value?.id ??
       ref.read(currentProfileProvider).asData?.value?.userId;
-
-  /// Shortens a Flexible task (one-off or single repeating occurrence) to
-  /// [targetDurationMin] and returns an undo callback.
-  Future<HomeActionOutcome?> shortenFlexibleTask({
-    required DayTask task,
-    required int targetDurationMin,
-  }) {
-    return _mutateFlexibleTask(
-      task: task,
-      nextDurationMin: targetDurationMin,
-      nextDate: task.date,
-      successMessage: 'Shortened ${task.title}',
-    );
-  }
-
-  /// Moves a Flexible task (one-off or single repeating occurrence) to
-  /// `task.date + 1 day` and returns an undo callback.
-  Future<HomeActionOutcome?> moveFlexibleTaskToTomorrow({
-    required DayTask task,
-  }) {
-    final tomorrow = addDays(task.date, 1);
-    return _mutateFlexibleTask(
-      task: task,
-      nextDurationMin: task.durationMin,
-      nextDate: tomorrow,
-      successMessage: 'Moved ${task.title} to tomorrow',
-    );
-  }
-
-  Future<HomeActionOutcome?> _mutateFlexibleTask({
-    required DayTask task,
-    required int nextDurationMin,
-    required DateTime nextDate,
-    required String successMessage,
-  }) async {
-    final taskRepo = ref.read(taskRepositoryProvider);
-    final clock = ref.read(clockProvider);
-    final idGenerator = ref.read(idGeneratorProvider);
-
-    final target = await taskRepo.resolveEditTarget(
-      id: task.id,
-      occurrenceDate: task.occurrenceDate ?? task.date,
-    );
-    if (target == null) return null;
-
-    if (!target.isRepeating) {
-      final existing = target.task!;
-      final updated = existing.copyWith(
-        durationMin: nextDurationMin,
-        date: dateOnly(nextDate),
-      );
-      await taskRepo.updateTask(updated);
-      return HomeActionOutcome(
-        message: successMessage,
-        editedTaskId: existing.id,
-        editedTaskDate: dateOnly(nextDate),
-        undo: () async {
-          await taskRepo.updateTask(existing);
-        },
-      );
-    }
-
-    final series = target.series!;
-    final occDate = target.occurrenceDate!;
-    final priorException = target.existingException;
-    final plan = SeriesEditor.planEdit(
-      series: series,
-      occurrenceDate: occDate,
-      scope: SeriesEditScope.thisTask,
-      changes: SeriesTaskChanges(
-        title: priorException?.title ?? series.title,
-        kind: priorException?.kind ?? series.kind,
-        labelId: priorException?.labelId ?? series.labelId,
-        startMinute: priorException?.startMinute ?? series.startMinute,
-        durationMin: nextDurationMin,
-        remindOffsetMin:
-            priorException?.remindOffsetMin ?? series.remindOffsetMin,
-        date: dateOnly(nextDate),
-      ),
-      clock: clock,
-      idGenerator: idGenerator,
-      existingExceptions: priorException == null
-          ? const <TaskModel>[]
-          : <TaskModel>[priorException],
-    );
-    await taskRepo.applySeriesMutationPlan(plan);
-
-    final insertedId = plan.tasksToInsert.isNotEmpty
-        ? plan.tasksToInsert.first.id
-        : priorException?.id;
-
-    return HomeActionOutcome(
-      message: successMessage,
-      editedTaskId: insertedId ?? task.id,
-      editedTaskDate: dateOnly(nextDate),
-      undo: () async {
-        if (priorException != null) {
-          await taskRepo.updateTask(priorException);
-        } else if (insertedId != null) {
-          await taskRepo.softDeleteTask(insertedId);
-        }
-      },
-    );
-  }
 
   /// Records a past Flexible task check-in offline in local SQLite and returns
   /// an Undo callback that clears (soft-deletes) the check-in.

@@ -26,6 +26,46 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'task_form_controller.g.dart';
 
+/// Suggested values shown on top of a task's saved values when the Edit Task
+/// screen opens (Home slack note, Q30). Nothing is written until the user
+/// saves. Round-trips through the edit route's query so it survives a web
+/// refresh. Never carries titles.
+@immutable
+class TaskEditPrefill {
+  const TaskEditPrefill({this.durationMin, this.date});
+
+  /// Reads `prefillDuration` / `prefillDate`; returns `null` when neither
+  /// holds a valid value.
+  static TaskEditPrefill? fromQueryParameters(Map<String, String> query) {
+    final duration = int.tryParse(query[durationKey] ?? '');
+    final date = TaskFormController._tryParseIsoDate(query[dateKey]);
+    final validDuration = duration != null && duration > 0 ? duration : null;
+    if (validDuration == null && date == null) return null;
+    return TaskEditPrefill(durationMin: validDuration, date: date);
+  }
+
+  static const String durationKey = 'prefillDuration';
+  static const String dateKey = 'prefillDate';
+
+  final int? durationMin;
+  final DateTime? date;
+
+  Map<String, String> toQueryParameters() => <String, String>{
+    if (durationMin != null) durationKey: '$durationMin',
+    if (date != null) dateKey: formatIsoDate(date!),
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TaskEditPrefill &&
+          durationMin == other.durationMin &&
+          date == other.date;
+
+  @override
+  int get hashCode => Object.hash(durationMin, date);
+}
+
 /// Launch arguments for `/task/new` and `/task/:id/edit`.
 @immutable
 class TaskFormLaunchArgs {
@@ -38,12 +78,14 @@ class TaskFormLaunchArgs {
     this.initialKind = TaskKind.fixed,
     this.initialRepeatPreset,
   }) : editId = null,
-       initialScope = null;
+       initialScope = null,
+       prefill = null;
 
   const TaskFormLaunchArgs.edit({
     required String this.editId,
     this.date,
     this.initialScope,
+    this.prefill,
   }) : startMinute = null,
        durationMin = null,
        title = null,
@@ -61,6 +103,9 @@ class TaskFormLaunchArgs {
   final TaskRepeatPreset? initialRepeatPreset;
   final SeriesEditScope? initialScope;
 
+  /// Edit only: suggested values applied over the loaded task.
+  final TaskEditPrefill? prefill;
+
   bool get isEdit => editId != null && editId!.isNotEmpty;
 
   @override
@@ -75,7 +120,8 @@ class TaskFormLaunchArgs {
           fromDumpId == other.fromDumpId &&
           initialKind == other.initialKind &&
           initialRepeatPreset == other.initialRepeatPreset &&
-          initialScope == other.initialScope;
+          initialScope == other.initialScope &&
+          prefill == other.prefill;
 
   @override
   int get hashCode => Object.hash(
@@ -88,6 +134,7 @@ class TaskFormLaunchArgs {
     initialKind,
     initialRepeatPreset,
     initialScope,
+    prefill,
   );
 }
 
@@ -222,7 +269,12 @@ class TaskFormController extends _$TaskFormController {
         recurrenceEngine: engine,
         fixedScope: args.initialScope,
       );
-      state = loaded.copyWith(isLeisure: _isLeisureLabelId(loaded.labelId));
+      final prefill = args.prefill;
+      state = loaded.copyWith(
+        isLeisure: _isLeisureLabelId(loaded.labelId),
+        durationMin: prefill?.durationMin?.clamp(1, kMaxTaskDurationMin),
+        date: prefill?.date == null ? null : dateOnly(prefill!.date!),
+      );
       await _refreshScheduleFeedback();
       await _loadHintSamples();
     } on Object {

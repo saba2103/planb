@@ -279,11 +279,7 @@ class HomeRevampSnapshot {
 
   /// Whether the Countdown payoff strip under the countdown should be shown.
   ///
-  /// PRODUCT-QUESTION: Countdown payoff is hidden when `countdown_format` is
-  /// `off` (no countdown for "it" to refer to) and during Wind-down (matching
-  /// Figma `2195:76044`, where the evening wind-down replaces urgency framing).
-  /// Confirm if payoff should ever appear while in wind-down or with countdown
-  /// off.
+  /// Hidden when `countdown_format` is `off` and during Wind-down (Q29).
   bool get shouldShowPayoff =>
       countdownFormat != CountdownFormat.off &&
       !isWindDown &&

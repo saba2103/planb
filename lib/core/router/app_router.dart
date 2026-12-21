@@ -201,6 +201,7 @@ GoRouter createAppRouter({
             editId: taskId,
             date: q['date'],
             initialScope: _parseEditScope(q['scope']),
+            prefill: TaskEditPrefill.fromQueryParameters(q),
           );
           return PlanBTaskSheetPage<DateTime?>(
             key: state.pageKey,

@@ -18,6 +18,7 @@ import 'package:planb/core/time/clock_provider.dart';
 import 'package:planb/core/time/time.dart';
 import 'package:planb/features/auth/domain/auth_models.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
+import 'package:planb/features/home/domain/home_revamp_snapshot.dart';
 import 'package:planb/features/home/presentation/home_countdown_clock.dart';
 import 'package:planb/features/home/presentation/home_providers.dart';
 import 'package:planb/features/settings/data/label_model.dart';
@@ -407,6 +408,57 @@ void main() {
       expect(find.byKey(const Key('home_countdown_payoff_card')), findsNothing);
     });
 
+    testWidgets('Q29: payoff hidden with the countdown off and during '
+        'wind-down, even when there is payoff content', (tester) async {
+      final tasks = <DayTask>[
+        DayTask(
+          id: 'w1',
+          title: 'Work',
+          label: lblWork,
+          kind: TaskKind.fixed,
+          date: tuesday,
+          startMinute: 540,
+          durationMin: 600, // 9 AM – 7 PM
+        ),
+        DayTask(
+          id: 'c1',
+          title: 'Chill',
+          label: lblChill,
+          kind: TaskKind.flexible,
+          date: tuesday,
+          startMinute: 1260,
+          durationMin: 120, // 9 PM – 11 PM
+        ),
+      ];
+      HomeRevampSnapshot snapshotOf(ProviderContainer c) =>
+          c.read(homeRevampSnapshotProvider).requireValue;
+
+      // Daytime, countdown on → shown (control).
+      final day = FixedClock(DateTime.utc(2026, 12, 15, 10));
+      var h = await pumpRevampHome(tester, clock: day, tasks: tasks);
+      expect(find.byKey(const Key('home_countdown_payoff_card')), findsOne);
+
+      // Countdown off → hidden.
+      h = await pumpRevampHome(
+        tester,
+        clock: day,
+        tasks: tasks,
+        profile: _profile(countdownFormat: CountdownFormat.off),
+      );
+      expect(snapshotOf(h.container).payoff.hasContent, isTrue);
+      expect(find.byKey(const Key('home_countdown_payoff_card')), findsNothing);
+
+      // Wind-down (after the last Fixed task) → hidden.
+      h = await pumpRevampHome(
+        tester,
+        clock: FixedClock(DateTime.utc(2026, 12, 15, 21, 30)),
+        tasks: tasks,
+      );
+      expect(snapshotOf(h.container).isWindDown, isTrue);
+      expect(snapshotOf(h.container).payoff.hasContent, isTrue);
+      expect(find.byKey(const Key('home_countdown_payoff_card')), findsNothing);
+    });
+
     testWidgets(
       'Monday fresh start shows waiting & fitting dump counts, Not now hides '
       'for period, and Plan my week navigates to Task Dump',
@@ -664,7 +716,7 @@ void main() {
     );
   });
 
-  group('Real offline PowerSync SQLite mutations (Slack + Check-in)', () {
+  group('Real offline PowerSync SQLite mutations (Check-in)', () {
     late Directory tempDir;
     late PowerSyncDatabase db;
     late _MutableClock clock;
@@ -740,77 +792,6 @@ void main() {
         ],
       );
     }
-
-    test(
-      'Slack shorten and move-to-tomorrow persist offline for both one-off and '
-      'repeating tasks, and Undo restores exact prior state',
-      () async {
-        final chill = await taskRepo.createTask(
-          userId: userId,
-          title: 'Chill',
-          kind: TaskKind.flexible,
-          date: today,
-          startMinute: 1280,
-          durationMin: 90,
-        );
-        final gymSeries = await seriesRepo.createTaskSeries(
-          userId: userId,
-          title: 'Gym',
-          kind: TaskKind.flexible,
-          startMinute: 1080,
-          durationMin: 60,
-          rrule: 'FREQ=DAILY',
-          startsOn: addDays(today, -7),
-        );
-
-        final container = makeContainer();
-        addTearDown(container.dispose);
-
-        final dayTasks = await taskRepo.getRange(today, addDays(today, 1));
-        final chillDayTask = dayTasks.firstWhere((t) => t.id == chill.id);
-        final gymDayTask = dayTasks.firstWhere(
-          (t) => t.seriesId == gymSeries.id && t.date == today,
-        );
-
-        final actions = container.read(
-          homeRevampActionsControllerProvider.notifier,
-        );
-
-        // One-tap shorten one-off Flexible task + Undo.
-        final shortenOutcome = await actions.shortenFlexibleTask(
-          task: chillDayTask,
-          targetDurationMin: 60,
-        );
-        expect(shortenOutcome, isNotNull);
-        expect((await taskRepo.getTask(chill.id))?.durationMin, 60);
-
-        await shortenOutcome!.undo!();
-        expect((await taskRepo.getTask(chill.id))?.durationMin, 90);
-
-        // One-tap move repeating Flexible occurrence to tomorrow + Undo.
-        final moveOutcome = await actions.moveFlexibleTaskToTomorrow(
-          task: gymDayTask,
-        );
-        expect(moveOutcome, isNotNull);
-        final afterMoveToday = await taskRepo.getDay(today);
-        expect(
-          afterMoveToday.where((t) => t.seriesId == gymSeries.id),
-          isEmpty,
-        );
-        final afterMoveTomorrow = await taskRepo.getDay(addDays(today, 1));
-        expect(
-          afterMoveTomorrow.where((t) => t.seriesId == gymSeries.id).length,
-          2, // tomorrow's regular occurrence + moved occurrence
-        );
-
-        await moveOutcome!.undo!();
-        final afterUndoToday = await taskRepo.getDay(today);
-        expect(
-          afterUndoToday.where((t) => t.seriesId == gymSeries.id),
-          hasLength(1),
-        );
-      },
-    );
 
     test(
       'Check-in records As planned, Skipped, and Ran over offline with Undo; '
