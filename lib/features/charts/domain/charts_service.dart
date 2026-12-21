@@ -292,8 +292,7 @@ class ChartsService {
         previousPeriodLabel: 'the week before',
       );
       final prevTasks = <DayTask>[
-        for (var i = 0; i < 7; i++)
-          ...?byDate[addDays(prevRange.start, i)],
+        for (var i = 0; i < 7; i++) ...?byDate[addDays(prevRange.start, i)],
       ];
       weeklyReview = WeeklyReviewData(
         range: prev.range,

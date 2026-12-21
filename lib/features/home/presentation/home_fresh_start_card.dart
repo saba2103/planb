@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
@@ -118,6 +119,16 @@ class HomeFreshStartCard extends StatelessWidget {
                 borderColor: colors.textOnBrand.withValues(alpha: 0.45),
                 onTap: onNotNow,
               ),
+              if (evaluation.trigger != FreshStartTrigger.newMonth)
+                _FreshStartPillButton(
+                  key: const Key('home_fresh_start_last_week'),
+                  label: 'Last week',
+                  backgroundColor: colors.surfaceBrand,
+                  foregroundColor: colors.textOnBrand,
+                  borderColor: colors.textOnBrand.withValues(alpha: 0.45),
+                  // R6: opens the Charts weekly review.
+                  onTap: () => context.go('/charts?review=week'),
+                ),
             ],
           ),
         ],

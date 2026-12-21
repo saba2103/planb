@@ -8,7 +8,6 @@ import 'package:planb/core/analytics/planb_analytics.dart';
 import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
 import 'package:planb/core/time/date_math.dart';
-import 'package:planb/core/time/day_budget.dart';
 import 'package:planb/core/widgets/widgets.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
 import 'package:planb/features/charts/domain/charts_models.dart';
@@ -18,18 +17,20 @@ import 'package:planb/features/charts/presentation/widgets/charts_card.dart';
 import 'package:planb/features/charts/presentation/widgets/charts_date_navigator.dart';
 import 'package:planb/features/charts/presentation/widgets/charts_empty_card.dart';
 import 'package:planb/features/charts/presentation/widgets/charts_segmented_control.dart';
+import 'package:planb/features/charts/presentation/widgets/completion_split_card.dart';
 import 'package:planb/features/charts/presentation/widgets/day_by_label_card.dart';
-import 'package:planb/features/charts/presentation/widgets/day_fixed_flexible_card.dart';
 import 'package:planb/features/charts/presentation/widgets/day_hourly_availability_card.dart';
-import 'package:planb/features/charts/presentation/widgets/day_planned_completed_card.dart';
+import 'package:planb/features/charts/presentation/widgets/day_radial_card.dart';
 import 'package:planb/features/charts/presentation/widgets/month_heatmap_card.dart';
 import 'package:planb/features/charts/presentation/widgets/month_summary_card.dart';
 import 'package:planb/features/charts/presentation/widgets/month_weekly_breakdown_card.dart';
 import 'package:planb/features/charts/presentation/widgets/patterns_heatmap_card.dart';
 import 'package:planb/features/charts/presentation/widgets/week_available_trend_card.dart';
+import 'package:planb/features/charts/presentation/widgets/week_intensity_card.dart';
 import 'package:planb/features/charts/presentation/widgets/week_kpi_row.dart';
-import 'package:planb/features/charts/presentation/widgets/week_planned_completed_card.dart';
+import 'package:planb/features/charts/presentation/widgets/week_realism_card.dart';
 import 'package:planb/features/charts/presentation/widgets/week_time_allocation_card.dart';
+import 'package:planb/features/charts/presentation/widgets/weekly_review_section.dart';
 import 'package:planb/features/home/presentation/home_providers.dart';
 
 /// Centre Charts tab (`/charts`), driven entirely by local PowerSync streams
@@ -39,7 +40,10 @@ import 'package:planb/features/home/presentation/home_providers.dart';
 /// (`> 1024 px`) while sharing a single [ScrollController] so resizing across
 /// breakpoints never loses scroll offset or active filter state.
 class ChartsScreen extends ConsumerStatefulWidget {
-  const ChartsScreen({super.key});
+  const ChartsScreen({super.key, this.openWeeklyReview = false});
+
+  /// Opens Week > Overview with the weekly review (`/charts?review=week`).
+  final bool openWeeklyReview;
 
   @override
   ConsumerState<ChartsScreen> createState() => _ChartsScreenState();
@@ -64,6 +68,27 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
           subView: filter.subView.name,
           isEmpty: snapshot.isEmpty,
         );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.openWeeklyReview) _scheduleOpenReview();
+  }
+
+  @override
+  void didUpdateWidget(ChartsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.openWeeklyReview && !oldWidget.openWeeklyReview) {
+      _scheduleOpenReview();
+    }
+  }
+
+  void _scheduleOpenReview() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(chartsFilterControllerProvider.notifier).openWeeklyReview();
+    });
   }
 
   @override
@@ -197,6 +222,8 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                           data: (snapshot) => _ChartsContent(
                             snapshot: snapshot,
                             subView: filter.subView,
+                            today: today,
+                            showReview: filter.showsWeeklyReview(today),
                             onCreateTask: openCreateTask,
                             onOpenDay: (date) => controller.goToDate(
                               date,
@@ -289,6 +316,12 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                       data: (snapshot) => _WideChartsContent(
                         snapshot: snapshot,
                         isDesktop: isDesktop,
+                        today: today,
+                        showReview:
+                            filter.rangeKind == ChartsRangeKind.week &&
+                            filter.range.contains(today) &&
+                            (filter.reviewRequested ||
+                                today.weekday == DateTime.monday),
                         onCreateTask: openCreateTask,
                         onOpenDay: (date) => controller.goToDate(
                           date,
@@ -329,19 +362,37 @@ class _WideChartsContent extends StatelessWidget {
   const _WideChartsContent({
     required this.snapshot,
     required this.isDesktop,
+    required this.today,
+    required this.showReview,
     required this.onCreateTask,
     required this.onOpenDay,
   });
 
   final ChartsViewSnapshot snapshot;
   final bool isDesktop;
+  final DateTime today;
+  final bool showReview;
   final VoidCallback onCreateTask;
   final ValueChanged<DateTime> onOpenDay;
 
   @override
   Widget build(BuildContext context) {
+    final review = snapshot.week?.weeklyReview;
+    final reviewSection = showReview && review != null
+        ? <Widget>[
+            WeeklyReviewSection(data: review, today: today),
+            const SizedBox(height: PlanBPrimitives.spacing5),
+          ]
+        : const <Widget>[];
+
     if (snapshot.isEmpty) {
-      return ChartsEmptyCard(onCreateTask: onCreateTask);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ...reviewSection,
+          ChartsEmptyCard(onCreateTask: onCreateTask),
+        ],
+      );
     }
 
     switch (snapshot.kind) {
@@ -351,8 +402,14 @@ class _WideChartsContent extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _ResponsivePairRow(
-              left: DayFixedFlexibleCard(budget: day.budget),
-              right: DayPlannedCompletedCard(data: day),
+              left: day.radial == null
+                  ? const SizedBox.shrink()
+                  : DayRadialCard(data: day.radial!),
+              right: CompletionSplitCard(
+                key: const Key('charts_day_completion_split_card'),
+                stats: day.checkinStats,
+                subtitle: _daySplitSubtitle(day),
+              ),
             ),
             const SizedBox(height: PlanBPrimitives.spacing5),
             _ResponsivePairRow(
@@ -367,77 +424,35 @@ class _WideChartsContent extends StatelessWidget {
 
       case ChartsRangeKind.week:
         final week = snapshot.week!;
-        final weekBudget = DayBudget(
-          date: week.range.start,
-          fixedMin: week.fixedMin,
-          flexibleMin: week.flexibleMin,
-          plannedMin: week.plannedMin,
-          availableMin: week.availableMin,
-          overByMin: 0,
-          untimedMin: 0,
-          budgetMin: minutesPerDay * week.days.length,
-          taskCount: week.days.fold<int>(0, (s, d) => s + d.budget.taskCount),
-        );
-
-        if (isDesktop) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _ResponsivePairRow(
-                leftFlex: 7,
-                rightFlex: 4,
-                left: WeekPlannedCompletedCard(data: week),
-                right: DayFixedFlexibleCard(
-                  budget: weekBudget,
-                  subtitleOverride: 'This week',
-                ),
-              ),
-              const SizedBox(height: PlanBPrimitives.spacing5),
-              _ResponsivePairRow(
-                left: ByLabelDonutCard(
-                  entries: week.labelBreakdown,
-                  totalPlannedMin: week.plannedMin,
-                  rangeSubtitle: week.range.formatCompactSubtitle(),
-                ),
-                right: PatternsSection(patterns: week.patterns),
-              ),
-              const SizedBox(height: PlanBPrimitives.spacing5),
-              WeekKpiRow(data: week),
-              const SizedBox(height: PlanBPrimitives.spacing5),
-              _ResponsivePairRow(
-                left: WeekTimeAllocationCard(data: week),
-                right: WeekAvailableTrendCard(data: week),
-              ),
-            ],
-          );
-        }
-
-        // Tablet: Planned vs Completed full-width, Fixed/Flexible + By label
-        // pair, Patterns full-width, then allocation & availability trend.
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            WeekPlannedCompletedCard(data: week),
+            ...reviewSection,
+            WeekKpiRow(data: week),
             const SizedBox(height: PlanBPrimitives.spacing5),
             _ResponsivePairRow(
-              left: DayFixedFlexibleCard(
-                budget: weekBudget,
-                subtitleOverride: 'This week',
-              ),
-              right: ByLabelDonutCard(
+              leftFlex: isDesktop ? 6 : 1,
+              rightFlex: isDesktop ? 5 : 1,
+              left: week.intensity == null
+                  ? const SizedBox.shrink()
+                  : WeekIntensityCard(data: week.intensity!),
+              right: WeekTimeAllocationCard(data: week),
+            ),
+            const SizedBox(height: PlanBPrimitives.spacing5),
+            _ResponsivePairRow(
+              left: week.realism == null
+                  ? const SizedBox.shrink()
+                  : WeekRealismCard(data: week.realism!),
+              right: WeekAvailableTrendCard(data: week),
+            ),
+            const SizedBox(height: PlanBPrimitives.spacing5),
+            _ResponsivePairRow(
+              left: ByLabelDonutCard(
                 entries: week.labelBreakdown,
                 totalPlannedMin: week.plannedMin,
                 rangeSubtitle: week.range.formatCompactSubtitle(),
               ),
-            ),
-            const SizedBox(height: PlanBPrimitives.spacing5),
-            PatternsSection(patterns: week.patterns),
-            const SizedBox(height: PlanBPrimitives.spacing5),
-            WeekKpiRow(data: week),
-            const SizedBox(height: PlanBPrimitives.spacing5),
-            _ResponsivePairRow(
-              left: WeekTimeAllocationCard(data: week),
-              right: WeekAvailableTrendCard(data: week),
+              right: PatternsSection(patterns: week.patterns),
             ),
           ],
         );
@@ -451,7 +466,18 @@ class _WideChartsContent extends StatelessWidget {
               leftFlex: 6,
               rightFlex: 4,
               left: MonthHeatmapCard(data: month, onOpenDay: onOpenDay),
-              right: MonthSummaryCard(data: month),
+              right: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  MonthSummaryCard(data: month),
+                  const SizedBox(height: PlanBPrimitives.spacing5),
+                  CompletionSplitCard(
+                    key: const Key('charts_month_completion_split_card'),
+                    stats: month.checkinStats,
+                    subtitle: 'this month',
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: PlanBPrimitives.spacing5),
             _ResponsivePairRow(
@@ -469,6 +495,9 @@ class _WideChartsContent extends StatelessWidget {
     }
   }
 }
+
+String _daySplitSubtitle(DayChartData day) =>
+    day.isToday ? 'so far today' : (day.isFuture ? 'planned only' : 'this day');
 
 class _ResponsivePairRow extends StatelessWidget {
   const _ResponsivePairRow({
@@ -514,19 +543,37 @@ class _ChartsContent extends StatelessWidget {
   const _ChartsContent({
     required this.snapshot,
     required this.subView,
+    required this.today,
+    required this.showReview,
     required this.onCreateTask,
     required this.onOpenDay,
   });
 
   final ChartsViewSnapshot snapshot;
   final ChartsSubView subView;
+  final DateTime today;
+  final bool showReview;
   final VoidCallback onCreateTask;
   final ValueChanged<DateTime> onOpenDay;
 
   @override
   Widget build(BuildContext context) {
+    final review = snapshot.week?.weeklyReview;
+    final reviewSection = showReview && review != null
+        ? <Widget>[
+            WeeklyReviewSection(data: review, today: today),
+            const SizedBox(height: PlanBPrimitives.spacing4),
+          ]
+        : const <Widget>[];
+
     if (snapshot.isEmpty) {
-      return ChartsEmptyCard(onCreateTask: onCreateTask);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ...reviewSection,
+          ChartsEmptyCard(onCreateTask: onCreateTask),
+        ],
+      );
     }
 
     switch (snapshot.kind) {
@@ -535,9 +582,15 @@ class _ChartsContent extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            DayFixedFlexibleCard(budget: day.budget),
-            const SizedBox(height: PlanBPrimitives.spacing4),
-            DayPlannedCompletedCard(data: day),
+            if (day.radial != null) ...[
+              DayRadialCard(data: day.radial!),
+              const SizedBox(height: PlanBPrimitives.spacing4),
+            ],
+            CompletionSplitCard(
+              key: const Key('charts_day_completion_split_card'),
+              stats: day.checkinStats,
+              subtitle: _daySplitSubtitle(day),
+            ),
             const SizedBox(height: PlanBPrimitives.spacing4),
             DayByLabelCard(
               entries: day.labelBreakdown,
@@ -555,11 +608,18 @@ class _ChartsContent extends StatelessWidget {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                ...reviewSection,
                 WeekKpiRow(data: week),
+                if (week.intensity != null) ...[
+                  const SizedBox(height: PlanBPrimitives.spacing4),
+                  WeekIntensityCard(data: week.intensity!),
+                ],
                 const SizedBox(height: PlanBPrimitives.spacing4),
                 WeekTimeAllocationCard(data: week),
-                const SizedBox(height: PlanBPrimitives.spacing4),
-                WeekPlannedCompletedCard(data: week),
+                if (week.realism != null) ...[
+                  const SizedBox(height: PlanBPrimitives.spacing4),
+                  WeekRealismCard(data: week.realism!),
+                ],
                 const SizedBox(height: PlanBPrimitives.spacing4),
                 WeekAvailableTrendCard(data: week),
               ],
@@ -584,6 +644,12 @@ class _ChartsContent extends StatelessWidget {
                 MonthHeatmapCard(data: month, onOpenDay: onOpenDay),
                 const SizedBox(height: PlanBPrimitives.spacing4),
                 MonthSummaryCard(data: month),
+                const SizedBox(height: PlanBPrimitives.spacing4),
+                CompletionSplitCard(
+                  key: const Key('charts_month_completion_split_card'),
+                  stats: month.checkinStats,
+                  subtitle: 'this month',
+                ),
                 const SizedBox(height: PlanBPrimitives.spacing4),
                 MonthWeeklyBreakdownCard(data: month),
               ],

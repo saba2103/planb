@@ -63,9 +63,8 @@ class ChartsDateRange {
 
   /// Inclusive first query date. Week ranges also load [weekHistoryDays] of
   /// history.
-  DateTime get fetchStartDate => kind == ChartsRangeKind.week
-      ? addDays(start, -weekHistoryDays)
-      : start;
+  DateTime get fetchStartDate =>
+      kind == ChartsRangeKind.week ? addDays(start, -weekHistoryDays) : start;
 
   /// Previous range of the same [kind].
   ChartsDateRange previous() {

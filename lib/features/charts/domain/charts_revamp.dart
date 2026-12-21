@@ -218,6 +218,7 @@ class WeekIntensityData {
   static const int blockMin = 180;
 
   final List<DateTime> dates;
+
   /// `layer -> [row][col]` shares in `0..1`.
   final Map<IntensityLayer, List<List<double>>> fractions;
 
@@ -279,8 +280,7 @@ WeekIntensityData computeWeekIntensity({
     IntensityLayer.free: grid(),
   };
   final totals = <IntensityLayer, List<int>>{
-    for (final l in IntensityLayer.values)
-      l: List<int>.filled(dates.length, 0),
+    for (final l in IntensityLayer.values) l: List<int>.filled(dates.length, 0),
   };
 
   for (var col = 0; col < dates.length; col++) {
@@ -370,9 +370,8 @@ class PlanRealismData {
   final OverrunRepeat? overrunRepeat;
 
   /// Share of checked tasks that ran as planned, or `null` with no check-ins.
-  int? get asPlannedPercent => checkedCount == 0
-      ? null
-      : (asPlannedCount * 100 / checkedCount).round();
+  int? get asPlannedPercent =>
+      checkedCount == 0 ? null : (asPlannedCount * 100 / checkedCount).round();
 }
 
 /// Computes [PlanRealismData] from the week's ended tasks and check-ins, using

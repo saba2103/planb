@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -328,9 +329,9 @@ void main() {
         expect(chartSnap.day!.budget.availableMin, 720);
         expect(chartSnap.day!.clearedDumpCount, 1);
 
-        expect(find.text('11h'), findsWidgets);
-        expect(find.text('1h'), findsWidgets);
-        expect(find.text('12h'), findsWidgets);
+        expect(find.byKey(const Key('charts_day_radial_card')), findsOneWidget);
+        // 480 + 180 + 60 = 720m planned in the By label card.
+        expect(find.text('12h planned'), findsOneWidget);
 
         // Insert a new 2h Flexible task into SQLite -> Charts & Home stay
         // aligned and update reactively.
@@ -426,13 +427,13 @@ void main() {
         (tester) async {
           await pumpCharts(tester);
 
-          // Day view cards present.
+          // Day view cards present (R6).
           expect(
-            find.byKey(const Key('charts_day_fixed_flexible_card')),
+            find.byKey(const Key('charts_day_radial_card')),
             findsOneWidget,
           );
           expect(
-            find.byKey(const Key('charts_day_planned_completed_card')),
+            find.byKey(const Key('charts_day_completion_split_card')),
             findsOneWidget,
           );
           expect(
@@ -440,10 +441,17 @@ void main() {
             findsOneWidget,
           );
 
-          // Tap Fixed legend -> readout appears.
-          await tester.tap(find.byKey(const Key('charts_day_legend_fixed')));
+          // Tap the Deep Work slice (9 AM – 1 PM) at 11 AM -> readout.
+          final radial = find.byKey(const Key('charts_day_radial'));
+          final size = tester.getSize(radial).width;
+          final outer = size / 2 - size * 0.12;
+          const angle = -math.pi / 2 + 660 / 1440 * 2 * math.pi;
+          await tester.tapAt(
+            tester.getCenter(radial) +
+                Offset(math.cos(angle), math.sin(angle)) * outer,
+          );
           await tester.pump(const Duration(milliseconds: 150));
-          expect(find.textContaining('Fixed: 12h'), findsOneWidget);
+          expect(find.text('Deep Work · 9 AM – 1 PM · Work'), findsOneWidget);
 
           // Navigate to next day -> shows "Today" jump pill, then jump back.
           await tester.tap(find.byKey(const Key('charts_date_next')));
@@ -462,8 +470,17 @@ void main() {
             findsOneWidget,
           );
           expect(
-            find.byKey(const Key('charts_week_planned_completed_card')),
+            find.byKey(const Key('charts_week_intensity_card')),
             findsOneWidget,
+          );
+          expect(
+            find.byKey(const Key('charts_week_realism_card')),
+            findsOneWidget,
+          );
+          // Not Monday and not requested -> no weekly review.
+          expect(
+            find.byKey(const Key('charts_weekly_review_section')),
+            findsNothing,
           );
           expect(
             find.byKey(const Key('charts_subview_byLabel')),
