@@ -46,27 +46,30 @@ void main() {
       all.where((n) => n.kind == NotificationKind.eveningDump).toList();
 
   group('NotificationSchedulePlanner evening dump', () {
-    test('schedules one prompt 30 min before Sleep for the next 7 evenings', () {
-      final planned = eveningDumps(
-        planner.plan(
-          clock: clock,
-          settings: settings,
-          tasks: nightlySleep(),
-          todos: const <TodoModel>[],
-        ),
-      );
-      expect(planned, hasLength(7));
-      expect(planned.first.fireAtUtc, DateTime.utc(2026, 12, 15, 21, 30));
-      expect(planned.last.fireAtUtc, DateTime.utc(2026, 12, 21, 21, 30));
-      expect(planned.first.body, 'Anything on your mind for tomorrow?');
-      expect(planned.first.body, isNot(contains('sleep')));
-      expect(planned.first.payload.toRouteLocation(), '/dump?evening=1');
-      expect(planned.map((n) => n.id).toSet(), hasLength(7));
-      expect(
-        planned.every((n) => PlanBNotificationIds.isOwnedId(n.id)),
-        isTrue,
-      );
-    });
+    test(
+      'schedules one prompt 30 min before Sleep for the next 7 evenings',
+      () {
+        final planned = eveningDumps(
+          planner.plan(
+            clock: clock,
+            settings: settings,
+            tasks: nightlySleep(),
+            todos: const <TodoModel>[],
+          ),
+        );
+        expect(planned, hasLength(7));
+        expect(planned.first.fireAtUtc, DateTime.utc(2026, 12, 15, 21, 30));
+        expect(planned.last.fireAtUtc, DateTime.utc(2026, 12, 21, 21, 30));
+        expect(planned.first.body, 'Anything on your mind for tomorrow?');
+        expect(planned.first.body, isNot(contains('sleep')));
+        expect(planned.first.payload.toRouteLocation(), '/dump?evening=1');
+        expect(planned.map((n) => n.id).toSet(), hasLength(7));
+        expect(
+          planned.every((n) => PlanBNotificationIds.isOwnedId(n.id)),
+          isTrue,
+        );
+      },
+    );
 
     test('skips tonight once the prompt time has passed', () {
       final late = FakeClock(DateTime.utc(2026, 12, 15, 21, 45));
@@ -156,8 +159,9 @@ void main() {
     ) => NotificationSchedulerService(
       adapter: adapter,
       clock: clock,
-      loadSettings: () async =>
-          NotificationSettings.fromProfile(await profileRepo.getProfile(userId)),
+      loadSettings: () async => NotificationSettings.fromProfile(
+        await profileRepo.getProfile(userId),
+      ),
       loadTasks: taskRepo.getRange,
       loadTodos: todoRepo.getActiveTodos,
     );
@@ -170,33 +174,38 @@ void main() {
             .toList()
           ..sort();
 
-    test('reschedules when the Sleep task moves and when toggled off', () async {
-      final adapter = FakeNotificationPlatformAdapter();
-      addTearDown(adapter.dispose);
-      final svc = service(adapter);
+    test(
+      'reschedules when the Sleep task moves and when toggled off',
+      () async {
+        final adapter = FakeNotificationPlatformAdapter();
+        addTearDown(adapter.dispose);
+        final svc = service(adapter);
 
-      final sleep = await taskRepo.createTask(
-        userId: userId,
-        title: 'Sleep',
-        kind: TaskKind.fixed,
-        date: DateTime.utc(2026, 12, 16),
-        startMinute: -60, // 11 PM on the 15th
-        durationMin: 480,
-      );
-      await svc.reschedule();
-      expect(pendingEveningDumps(adapter), [DateTime.utc(2026, 12, 15, 22, 30)]);
+        final sleep = await taskRepo.createTask(
+          userId: userId,
+          title: 'Sleep',
+          kind: TaskKind.fixed,
+          date: DateTime.utc(2026, 12, 16),
+          startMinute: -60, // 11 PM on the 15th
+          durationMin: 480,
+        );
+        await svc.reschedule();
+        expect(pendingEveningDumps(adapter), [
+          DateTime.utc(2026, 12, 15, 22, 30),
+        ]);
 
-      await taskRepo.updateTask(sleep.copyWith(startMinute: -90));
-      await svc.reschedule();
-      expect(pendingEveningDumps(adapter), [DateTime.utc(2026, 12, 15, 22)]);
+        await taskRepo.updateTask(sleep.copyWith(startMinute: -90));
+        await svc.reschedule();
+        expect(pendingEveningDumps(adapter), [DateTime.utc(2026, 12, 15, 22)]);
 
-      await profileRepo.updateEveningDumpEnabled(
-        userId: userId,
-        enabled: false,
-      );
-      await svc.reschedule();
-      expect(pendingEveningDumps(adapter), isEmpty);
-    });
+        await profileRepo.updateEveningDumpEnabled(
+          userId: userId,
+          enabled: false,
+        );
+        await svc.reschedule();
+        expect(pendingEveningDumps(adapter), isEmpty);
+      },
+    );
 
     test('nothing scheduled without permission or on web', () async {
       await taskRepo.createTask(

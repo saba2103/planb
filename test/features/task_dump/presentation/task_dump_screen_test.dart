@@ -908,10 +908,7 @@ void main() {
         expect(addSize.height, greaterThanOrEqualTo(44));
 
         // The P13b review card sits above the list; scroll the row into view.
-        await tester.drag(
-          find.byType(CustomScrollView),
-          const Offset(0, -400),
-        );
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
         await tester.pump(const Duration(milliseconds: 80));
         expect(tester.takeException(), isNull);
 
