@@ -44,6 +44,15 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
   DateTime? _selectedOccurrenceDate;
   bool _isDeleting = false;
 
+  /// Set after a saved edit, which can move the task to another day or give it
+  /// a new id ("This and following tasks"). The sheet then closes instead of
+  /// saying the task wasn't found.
+  // PRODUCT-QUESTION: Close here (simplest), or stay open on the updated task?
+  bool _closeWhenMissing = false;
+
+  /// Ids currently in the carousel, in order. See [_syncCarousel].
+  String _carouselIds = '';
+
   @override
   void initState() {
     super.initState();
@@ -69,8 +78,10 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
     }
   }
 
+  /// Index of the selected task in [dayTasks], or -1 when it isn't there.
+  ///
+  /// Never falls back to a different task: Edit and Delete act on the result.
   int _resolveActiveIndex(List<DayTask> dayTasks) {
-    if (dayTasks.isEmpty) return -1;
     final byId = dayTasks.indexWhere((t) => t.id == _selectedTaskId);
     if (byId >= 0) return byId;
 
@@ -97,7 +108,36 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
       if (byPrefix >= 0) return byPrefix;
     }
 
-    return 0;
+    return -1;
+  }
+
+  /// Starts a new carousel on the selected task when the day's tasks change.
+  ///
+  /// Keeping the old [PageView] would let it settle on whichever task now sits
+  /// at its scroll position and select that task.
+  void _syncCarousel(List<DayTask> dayTasks) {
+    final ids = dayTasks.map((t) => t.id).join('|');
+    if (ids == _carouselIds) return;
+    _carouselIds = ids;
+    final previous = _pageController;
+    _pageController = null;
+    if (previous != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
+    }
+  }
+
+  Widget _buildMissing() {
+    if (_isDeleting) return const _TaskDetailLoading();
+    if (_closeWhenMissing) {
+      _closeWhenMissing = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+          _dismiss();
+        }
+      });
+      return const _TaskDetailLoading();
+    }
+    return _TaskDetailNotFound(onClose: _dismiss);
   }
 
   PageController _ensurePageController(int targetIndex) {
@@ -144,7 +184,9 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
       path: '/task/${Uri.encodeComponent(task.id)}/edit',
       queryParameters: <String, String>{'date': dateParam},
     );
-    await context.push(uri.toString());
+    final savedDate = await context.push<DateTime?>(uri.toString());
+    if (savedDate == null || !mounted) return;
+    setState(() => _closeWhenMissing = true);
   }
 
   Future<void> _handleDelete(DayTask task, TaskSeriesModel? series) async {
@@ -254,16 +296,15 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
           ...snapshot.timedTasks,
           ...snapshot.untimedTasks,
         ];
-        if (dayTasks.isEmpty) {
-          return _TaskDetailNotFound(onClose: _dismiss);
-        }
-
         final activeIndex = _resolveActiveIndex(dayTasks);
+        if (activeIndex < 0) return _buildMissing();
+
         final activeTask = dayTasks[activeIndex];
         _selectedTaskId = activeTask.id;
         _selectedSeriesId = activeTask.seriesId;
         _selectedOccurrenceDate = activeTask.occurrenceDate;
 
+        _syncCarousel(dayTasks);
         final pageController = _ensurePageController(activeIndex);
         final series = activeTask.seriesId != null
             ? ref
@@ -454,6 +495,7 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
               key: const Key('task_detail_carousel'),
               height: carouselHeight,
               child: PageView.builder(
+                key: ValueKey<String>(_carouselIds),
                 controller: pageController,
                 itemCount: dayTasks.length,
                 onPageChanged: (index) {

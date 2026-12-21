@@ -43,8 +43,38 @@ jobs:
       - name: Run static analysis
         run: flutter analyze
 
-      - name: Run unit, widget, and golden tests
-        run: flutter test --timeout 120s
+      - name: Run unit and widget tests
+        run: flutter test --exclude-tags golden --timeout 120s
 
       - name: Build web (Wasm)
         run: flutter build web --wasm --release --dart-define-from-file=env/staging.example.json
+
+  goldens:
+    name: Golden (screenshot) tests on macOS
+    # The reference images are made on macOS; Linux draws text differently.
+    runs-on: macos-26
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter from .fvmrc
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run golden tests
+        run: flutter test --tags golden --timeout 120s
+
+      - name: Upload golden diffs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-failures
+          path: test/goldens/failures/
+          if-no-files-found: ignore
