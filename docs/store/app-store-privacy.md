@@ -1,6 +1,6 @@
 # PlanB · App Store Privacy & Review Notes
 
-Use this reference when filling out **App Privacy** and **App Review Information** in App Store Connect for `app.planb.planb`.
+Use this reference when filling out **App Privacy** and **App Review Information** in App Store Connect for `club.planbapp.saba`.
 
 ## 1. Privacy Manifest (`ios/Runner/PrivacyInfo.xcprivacy`)
 Bundled in `Runner.app` via `ios/Runner.xcodeproj/project.pbxproj`.

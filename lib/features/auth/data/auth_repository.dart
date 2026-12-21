@@ -12,7 +12,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 /// Mobile custom URL scheme used for OAuth callbacks (e.g. Apple Sign-In on
 /// Android). Matches `AndroidManifest.xml` and `ios/Runner/Info.plist`.
-const planBMobileOAuthRedirectUrl = 'app.planb.planb://login-callback/';
+const planBMobileOAuthRedirectUrl = 'club.planbapp.saba://login-callback/';
 
 /// Calm user-facing exception thrown when account deletion fails.
 class DeleteAccountException implements Exception {

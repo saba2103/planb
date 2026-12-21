@@ -30,10 +30,10 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>app.planb.planb</string>
+			<string>club.planbapp.saba</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>app.planb.planb</string>
+				<string>club.planbapp.saba</string>
 			</array>
 		</dict>
 	</array>

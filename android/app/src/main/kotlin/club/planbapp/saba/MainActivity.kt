@@ -1,4 +1,4 @@
-package app.planb.planb
+package club.planbapp.saba
 
 import android.content.Intent
 import android.net.Uri
@@ -13,7 +13,7 @@ class MainActivity : FlutterActivity() {
     super.configureFlutterEngine(flutterEngine)
     MethodChannel(
       flutterEngine.dartExecutor.binaryMessenger,
-      "app.planb/system_settings",
+      "club.planbapp/system_settings",
     ).setMethodCallHandler { call, result ->
       when (call.method) {
         "openAppSettings" -> {
