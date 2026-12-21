@@ -1,0 +1,4 @@
+# Screenshot tests. The reference images are made on macOS, and Linux draws text
+# differently, so CI runs this tag on a Mac.
+tags:
+  golden:
