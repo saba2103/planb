@@ -23,6 +23,7 @@ import 'package:planb/features/tasks/data/task_repository.dart';
 import 'package:planb/features/tasks/domain/task_kind.dart';
 import 'package:planb/features/todo/data/todo_model.dart';
 import 'package:planb/features/todo/data/todo_repository.dart';
+import 'package:planb/features/todo/domain/todo_when_slot.dart';
 import 'package:planb/features/todo/presentation/todo_providers.dart';
 import 'package:planb/features/todo/presentation/todo_screen.dart';
 import 'package:powersync/native.dart';
@@ -96,6 +97,7 @@ class _FakeTodoRepository extends TodoRepository {
     required String title,
     required DateTime date,
     int sortOrder = 0,
+    TodoWhenSlot? whenSlot,
   }) async {
     final now = this.clock.nowUtc();
     final created = TodoModel(
@@ -104,6 +106,7 @@ class _FakeTodoRepository extends TodoRepository {
       title: title.trim(),
       date: dateOnly(date),
       sortOrder: sortOrder,
+      whenSlot: whenSlot,
       createdAt: now,
       updatedAt: now,
     );
