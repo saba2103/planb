@@ -5,29 +5,29 @@ import 'package:material_ui/material_ui.dart';
 import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
 import 'package:planb/core/widgets/planb_button.dart';
-import 'package:planb/features/notifications/presentation/notification_permission_explainer_dialog.dart';
 import 'package:planb/features/notifications/presentation/notification_providers.dart';
 import 'package:planb/features/onboarding/domain/onboarding_models.dart';
 import 'package:planb/features/onboarding/presentation/onboarding_providers.dart';
 import 'package:planb/features/onboarding/presentation/steps/onboarding_fixed_flexible_step.dart';
 import 'package:planb/features/onboarding/presentation/steps/onboarding_labels_step.dart';
 import 'package:planb/features/onboarding/presentation/steps/onboarding_name_step.dart';
+import 'package:planb/features/onboarding/presentation/steps/onboarding_notifications_step.dart';
 import 'package:planb/features/onboarding/presentation/steps/onboarding_plan_backwards_step.dart';
 import 'package:planb/features/onboarding/presentation/steps/onboarding_routine_step.dart';
 import 'package:planb/features/onboarding/presentation/steps/onboarding_sleep_step.dart';
 import 'package:planb/features/onboarding/presentation/steps/onboarding_summary_step.dart';
 import 'package:planb/features/onboarding/presentation/steps/onboarding_todo_dump_step.dart';
 
-/// Approved 8-step PlanB onboarding flow hosted on `/onboarding`.
+/// PlanB's 9-step onboarding flow (R5 revamp, D07) hosted on `/onboarding`.
 ///
 /// Resumes locally where the user left off if the app is killed mid-flow, and
 /// atomically commits profile (`display_name`, `time_zone`,
 /// `onboarding_done = true`), starter labels, Sleep, and Routine as repeating
-/// Fixed tasks on Step 8 (`"Start Planning"`).
+/// Fixed tasks on the last step (`"Start Planning"`).
 class OnboardingScreen extends ConsumerWidget {
   const OnboardingScreen({super.key, this.onCompleted});
 
-  /// Optional callback invoked after Step 8 finishes saving.
+  /// Optional callback invoked after the last step finishes saving.
   final VoidCallback? onCompleted;
 
   @override
@@ -43,29 +43,21 @@ class OnboardingScreen extends ConsumerWidget {
     final isWide =
         MediaQuery.sizeOf(context).width >= PlanBMetrics.layoutBreakpointTablet;
 
-    Future<void> handleNext() async {
+    Future<void> handleNext({bool allowNotifications = true}) async {
       final wasSummary = step == OnboardingStep.summary;
-      var requestNotifications = true;
+      var requestNotifications = allowNotifications;
 
-      if (step == OnboardingStep.routine &&
+      if (step == OnboardingStep.notifications &&
+          allowNotifications &&
           ref.read(notificationPermissionRequesterProvider)
               is PlanBNotificationPermissionRequester) {
         final snapshot = await ref
             .read(notificationPermissionControllerProvider.notifier)
             .refresh();
         if (!context.mounted) return;
-        if (snapshot.shouldExplainBeforeRequest) {
-          requestNotifications =
-              await showNotificationPermissionExplainerDialog(
-                context,
-                isWeb: snapshot.isWeb,
-              );
-          if (!context.mounted) return;
-        } else {
-          // Already granted, denied, or unsupported — don't show a duplicate
-          // system prompt right after Routine.
-          requestNotifications = false;
-        }
+        // Already granted, denied, or unsupported: don't show a duplicate
+        // system prompt.
+        requestNotifications = snapshot.shouldExplainBeforeRequest;
       }
 
       final ok = await controller.nextStep(
@@ -76,9 +68,12 @@ class OnboardingScreen extends ConsumerWidget {
       }
     }
 
-    final primaryLabel = step == OnboardingStep.summary
-        ? (state.isSaving ? 'Setting up\u2026' : 'Start Planning')
-        : 'Next';
+    final primaryLabel = switch (step) {
+      OnboardingStep.summary =>
+        state.isSaving ? 'Setting up\u2026' : 'Start Planning',
+      OnboardingStep.notifications => 'Allow notifications',
+      _ => 'Next',
+    };
 
     Widget content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -126,6 +121,14 @@ class OnboardingScreen extends ConsumerWidget {
                         controller: controller,
                         summary: summary,
                         onSubmitName: () => unawaited(handleNext()),
+                        onNotNow: state.canContinue
+                            ? () => unawaited(
+                                handleNext(allowNotifications: false),
+                              )
+                            : null,
+                        webNote: step == OnboardingStep.notifications
+                            ? ref.watch(notificationWebNoteProvider)
+                            : null,
                       ),
                       if (state.errorMessage != null) ...[
                         const SizedBox(height: PlanBPrimitives.spacing4),
@@ -183,6 +186,8 @@ class OnboardingScreen extends ConsumerWidget {
     required OnboardingController controller,
     required OnboardingSummary? summary,
     required VoidCallback onSubmitName,
+    required VoidCallback? onNotNow,
+    required String? webNote,
   }) {
     final draft = state.draft;
     return switch (draft.step) {
@@ -216,6 +221,10 @@ class OnboardingScreen extends ConsumerWidget {
         onToggleItem: controller.toggleRoutineItem,
         onUpsertItem: controller.upsertRoutineItem,
         onRemoveItem: controller.removeRoutineItem,
+      ),
+      OnboardingStep.notifications => OnboardingNotificationsStep(
+        onNotNow: onNotNow,
+        webNote: webNote,
       ),
       OnboardingStep.summary => OnboardingSummaryStep(summary: summary!),
     };

@@ -5,7 +5,7 @@ import 'package:planb/core/theme/tokens.dart';
 import 'package:planb/core/time/duration_formatting.dart';
 import 'package:planb/features/onboarding/domain/onboarding_models.dart';
 
-/// Step 6 of 8 — Sleep bedtime & wake-up schedule matching Figma
+/// Step 6 of 9 — Sleep bedtime & wake-up schedule matching Figma
 /// `PlanB/Onboarding-Sleep` (`2178:71294`).
 class OnboardingSleepStep extends StatelessWidget {
   const OnboardingSleepStep({

@@ -28,8 +28,9 @@ DeviceTimeZoneResolver deviceTimeZoneResolver(Ref ref) {
   return const PlatformDeviceTimeZoneResolver();
 }
 
-/// Provides the notification permission hook invoked right after Step 7
-/// (Routine), wired to P08b's `flutter_local_notifications` + Web helper.
+/// Provides the notification permission hook invoked from the Notifications
+/// step (right after Routine), wired to P08b's `flutter_local_notifications`
+/// and Web helper.
 @riverpod
 NotificationPermissionRequester notificationPermissionRequester(Ref ref) {
   return PlanBNotificationPermissionRequester(
@@ -37,7 +38,7 @@ NotificationPermissionRequester notificationPermissionRequester(Ref ref) {
   );
 }
 
-/// Immutable UI state for PlanB's 8-step onboarding flow.
+/// Immutable UI state for PlanB's 9-step onboarding flow.
 @immutable
 class OnboardingUiState {
   const OnboardingUiState({
@@ -108,8 +109,8 @@ class OnboardingUiState {
 }
 
 /// State controller managing resumable onboarding state, Step 1 profile
-/// identity save, Step 7 -> Step 8 notification permission prompt hook, and
-/// Step 8 atomic database commit.
+/// identity save, the Notifications step permission prompt, and the final
+/// atomic database commit.
 @riverpod
 class OnboardingController extends _$OnboardingController {
   int _hydrationToken = 0;
@@ -383,8 +384,8 @@ class OnboardingController extends _$OnboardingController {
   }
 
   /// Advances from the current step to the next step, running step-specific
-  /// side effects (Step 1 profile identity save; Step 7 notification
-  /// permission prompt hook; Step 8 atomic completion).
+  /// side effects (Step 1 profile identity save; Notifications step permission
+  /// prompt; last-step atomic completion).
   Future<bool> nextStep({bool requestNotifications = true}) async {
     if (!state.canContinue) return false;
     final currentStep = state.step;
@@ -403,6 +404,7 @@ class OnboardingController extends _$OnboardingController {
       case OnboardingStep.todoDump:
       case OnboardingStep.labels:
       case OnboardingStep.sleep:
+      case OnboardingStep.routine:
         final next = currentStep.next;
         if (next != null) {
           _trackOnboardingStep(currentStep, action: 'continued');
@@ -411,9 +413,10 @@ class OnboardingController extends _$OnboardingController {
         }
         return true;
 
-      case OnboardingStep.routine:
-        // Notification permission ask happens right after the routine step
-        // (docs/decisions.md & P08a item 8), after P08b's explainer dialog.
+      case OnboardingStep.notifications:
+        // R5 (D07): the permission ask has its own step right after Routine.
+        // "Allow notifications" asks; "Not now" passes
+        // `requestNotifications: false`.
         if (requestNotifications) {
           try {
             await ref
@@ -511,13 +514,13 @@ class OnboardingController extends _$OnboardingController {
         state = state.copyWith(timeZone: tz);
       }
     } on Object {
-      // Final atomic commit on Step 8 will still write display_name and
+      // Final atomic commit on the last step will still write display_name and
       // time_zone.
     }
   }
 }
 
-/// Live computed Step 8 summary backed by P04's [DayBudget] and
+/// Live computed head start summary backed by P04's [DayBudget] and
 /// [RecurrenceEngine].
 @riverpod
 OnboardingSummary onboardingSummary(Ref ref) {

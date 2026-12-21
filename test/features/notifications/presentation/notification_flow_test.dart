@@ -245,8 +245,8 @@ void main() {
     );
 
     testWidgets(
-      'Onboarding Step 7 explains first, skips OS prompt on Not now, and '
-      'requests permission on Allow notifications',
+      'Onboarding Notifications step (after Routine) skips OS prompt on Not '
+      'now and requests permission on Allow notifications',
       (tester) async {
         tester.view.physicalSize = const Size(390, 850);
         tester.view.devicePixelRatio = 1.0;
@@ -294,20 +294,20 @@ void main() {
         await tester.tap(find.byKey(const Key('onboarding_primary_cta')));
         await _pumpFrames(tester);
 
-        // Explainer dialog appeared before OS prompt!
-        expect(
-          find.byKey(const Key('notification_permission_explainer_dialog')),
-          findsOneWidget,
-        );
+        // R5 Notifications step explains before any OS prompt.
+        expect(find.text('Want a nudge at the right moments?'), findsOneWidget);
         expect(adapterNotNow.requestPermissionCalls, 0);
 
         await tester.tap(
-          find.byKey(const Key('notification_explainer_not_now_button')),
+          find.byKey(const Key('onboarding_notifications_not_now')),
         );
         await _pumpFrames(tester);
 
         expect(adapterNotNow.requestPermissionCalls, 0);
-        expect(find.text('Here\u2019s your typical weekday'), findsOneWidget);
+        expect(
+          find.byKey(const Key('onboarding_head_start_title')),
+          findsOneWidget,
+        );
 
         // Case 2: User taps "Allow notifications" -> OS request fired!
         final adapterAllow = FakeNotificationPlatformAdapter(
@@ -348,18 +348,62 @@ void main() {
 
         await tester.tap(find.byKey(const Key('onboarding_primary_cta')));
         await _pumpFrames(tester);
-        expect(
-          find.byKey(const Key('notification_permission_explainer_dialog')),
-          findsOneWidget,
-        );
+        expect(adapterAllow.requestPermissionCalls, 0);
 
-        await tester.tap(
-          find.byKey(const Key('notification_explainer_allow_button')),
-        );
+        await tester.tap(find.text('Allow notifications'));
         await _pumpFrames(tester);
 
         expect(adapterAllow.requestPermissionCalls, 1);
-        expect(find.text('Here\u2019s your typical weekday'), findsOneWidget);
+        expect(
+          find.byKey(const Key('onboarding_head_start_title')),
+          findsOneWidget,
+        );
+
+        // Case 3: Already granted -> Allow moves on without a duplicate
+        // OS prompt.
+        final adapterGranted = FakeNotificationPlatformAdapter(
+          initialPermission: const NotificationPermissionSnapshot(
+            status: NotificationPermissionStatus.granted,
+          ),
+        );
+        addTearDown(adapterGranted.dispose);
+
+        final repo3 = _MemoryOnboardingRepo()
+          ..draft = OnboardingDraft.initial(displayName: 'Saba')
+              .copyWith(step: OnboardingStep.notifications);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            key: const ValueKey('onboarding-notifications-granted'),
+            overrides: [
+              clockProvider.overrideWithValue(clock),
+              authUserStreamProvider.overrideWith(
+                (ref) => Stream<AuthUser?>.value(testUser),
+              ),
+              activePowerSyncDatabaseProvider.overrideWith(_NoOpDbNotifier.new),
+              onboardingRepositoryProvider.overrideWithValue(repo3),
+              deviceTimeZoneResolverProvider.overrideWithValue(
+                const FixedDeviceTimeZoneResolver('UTC'),
+              ),
+              notificationPlatformAdapterProvider.overrideWithValue(
+                adapterGranted,
+              ),
+            ],
+            child: MaterialApp(
+              theme: buildPlanBThemeData(Brightness.light),
+              home: const OnboardingScreen(),
+            ),
+          ),
+        );
+        await _pumpFrames(tester);
+
+        await tester.tap(find.text('Allow notifications'));
+        await _pumpFrames(tester);
+        expect(adapterGranted.requestPermissionCalls, 0);
+        expect(
+          find.byKey(const Key('onboarding_head_start_title')),
+          findsOneWidget,
+        );
       },
     );
   });

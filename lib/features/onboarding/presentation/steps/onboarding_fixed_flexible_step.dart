@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
 
-/// Step 3 of 8 — Fixed / Flexible / Available concept slide matching Figma
+/// Step 3 of 9 — Fixed / Flexible / Available concept slide matching Figma
 /// `PlanB/Onboarding-FixedFlexible` (`2178:70975`).
 class OnboardingFixedFlexibleStep extends StatelessWidget {
   const OnboardingFixedFlexibleStep({super.key});

@@ -7,8 +7,19 @@ void main() {
   const engine = RruleRecurrenceEngine();
 
   group('OnboardingStep', () {
-    test('has 8 steps with Skip on Steps 1-5 and Back on Steps 2-8', () {
-      expect(OnboardingStep.totalSteps, 8);
+    test('has 9 steps with Skip on Steps 1-5 and Back on Steps 2-9', () {
+      expect(OnboardingStep.totalSteps, 9);
+      expect(OnboardingStep.values, const [
+        OnboardingStep.name,
+        OnboardingStep.planBackwards,
+        OnboardingStep.fixedFlexible,
+        OnboardingStep.todoDump,
+        OnboardingStep.labels,
+        OnboardingStep.sleep,
+        OnboardingStep.routine,
+        OnboardingStep.notifications,
+        OnboardingStep.summary,
+      ]);
       for (final step in OnboardingStep.values) {
         expect(step.stepNumber, step.index + 1);
         expect(step.showsSkip, step.index <= 4);
