@@ -715,9 +715,10 @@ OnboardingSummary computeOnboardingSummary(
   OnboardingDraft draft,
   RecurrenceEngine recurrenceEngine,
 ) {
-  // Representative reference dates: Monday 2026-12-14 and Saturday 2026-12-19.
+  // Representative reference dates: Wednesday 2026-12-16 and Saturday
+  // 2026-12-19.
   final anchorStart = DateTime.utc(2026, 12, 7);
-  final sampleWeekday = DateTime.utc(2026, 12, 14);
+  final sampleWeekday = DateTime.utc(2026, 12, 16);
   final sampleWeekend = DateTime.utc(2026, 12, 19);
   final dummyTs = DateTime.utc(2026, 12, 7);
 
