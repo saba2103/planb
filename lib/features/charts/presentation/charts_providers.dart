@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meta/meta.dart';
+import 'package:planb/core/db/id_generator.dart';
+import 'package:planb/core/recurrence/series_editor.dart';
 import 'package:planb/core/time/clock_provider.dart';
 import 'package:planb/core/time/date_math.dart';
 import 'package:planb/core/time/day_task.dart';
@@ -10,6 +12,7 @@ import 'package:planb/features/task_dump/data/dump_task_repository.dart';
 import 'package:planb/features/tasks/data/checkin_repository.dart';
 import 'package:planb/features/tasks/data/task_checkin_model.dart';
 import 'package:planb/features/tasks/data/task_repository.dart';
+import 'package:planb/features/tasks/data/task_series_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'charts_providers.g.dart';
@@ -25,23 +28,40 @@ class ChartsFilterState {
     required this.rangeKind,
     required this.subView,
     required DateTime anchorDate,
+    this.reviewRequested = false,
   }) : anchorDate = dateOnly(anchorDate);
 
   final ChartsRangeKind rangeKind;
   final ChartsSubView subView;
   final DateTime anchorDate;
 
+  /// `true` when the weekly review was opened explicitly (e.g. from Home's
+  /// fresh-start card) so it shows on any day, not only Mondays.
+  final bool reviewRequested;
+
   ChartsDateRange get range => ChartsDateRange.forAnchor(rangeKind, anchorDate);
+
+  /// Whether Week > Overview shows the R6 weekly review for [today]: the
+  /// viewed week is the current week and today is Monday or it was requested.
+  // PRODUCT-QUESTION: the review uses ISO Monday weeks even when the profile
+  // week starts on Sunday.
+  bool showsWeeklyReview(DateTime today) =>
+      rangeKind == ChartsRangeKind.week &&
+      subView == ChartsSubView.overview &&
+      range.contains(today) &&
+      (reviewRequested || dateOnly(today).weekday == DateTime.monday);
 
   ChartsFilterState copyWith({
     ChartsRangeKind? rangeKind,
     ChartsSubView? subView,
     DateTime? anchorDate,
+    bool? reviewRequested,
   }) {
     return ChartsFilterState(
       rangeKind: rangeKind ?? this.rangeKind,
       subView: subView ?? this.subView,
       anchorDate: anchorDate ?? this.anchorDate,
+      reviewRequested: reviewRequested ?? this.reviewRequested,
     );
   }
 
@@ -51,10 +71,12 @@ class ChartsFilterState {
       other is ChartsFilterState &&
           rangeKind == other.rangeKind &&
           subView == other.subView &&
-          anchorDate == other.anchorDate;
+          anchorDate == other.anchorDate &&
+          reviewRequested == other.reviewRequested;
 
   @override
-  int get hashCode => Object.hash(rangeKind, subView, anchorDate);
+  int get hashCode =>
+      Object.hash(rangeKind, subView, anchorDate, reviewRequested);
 }
 
 /// Manages active Charts range (`Day` / `Week` / `Month`), sub-view
@@ -96,6 +118,17 @@ class ChartsFilterController extends _$ChartsFilterController {
     state = state.copyWith(anchorDate: next.start);
   }
 
+  /// Opens Week > Overview on the current week with the weekly review shown.
+  void openWeeklyReview() {
+    final today = ref.read(homeClockProvider).date;
+    state = ChartsFilterState(
+      rangeKind: ChartsRangeKind.week,
+      subView: ChartsSubView.overview,
+      anchorDate: today,
+      reviewRequested: true,
+    );
+  }
+
   void goToToday() {
     final today = ref.read(homeClockProvider).date;
     state = state.copyWith(anchorDate: today);
@@ -127,7 +160,7 @@ Stream<List<DayTask>> chartsRangeTasks(Ref ref) {
   final range = ref.watch(chartsDateRangeProvider);
   return ref
       .watch(taskRepositoryProvider)
-      .watchRange(range.start, range.fetchEndDate);
+      .watchRange(range.fetchStartDate, range.fetchEndDate);
 }
 
 /// Streams active check-ins for the active Charts range so skipped tasks are
@@ -137,7 +170,7 @@ Stream<List<TaskCheckinModel>> chartsRangeCheckins(Ref ref) {
   final range = ref.watch(chartsDateRangeProvider);
   return ref
       .watch(checkinRepositoryProvider)
-      .watchCheckinsInRange(range.start, range.end);
+      .watchCheckinsInRange(range.fetchStartDate, range.end);
 }
 
 /// Streams UTC `cleared_at` timestamps of cleared dump tasks for Charts
@@ -177,4 +210,58 @@ AsyncValue<ChartsViewSnapshot> chartsViewSnapshot(Ref ref) {
       checkins: checkins,
     ),
   );
+}
+
+/// Number of active (not cleared) dump tasks, for the weekly review's
+/// "N dump tasks waiting" chip.
+@riverpod
+Stream<int> chartsWaitingDumpCount(Ref ref) {
+  return ref
+      .watch(dumpTaskRepositoryProvider)
+      .watchDumpTasks()
+      .map((tasks) => tasks.length);
+}
+
+/// Local-first writes triggered from Charts.
+@riverpod
+class ChartsActionsController extends _$ChartsActionsController {
+  @override
+  void build() {}
+
+  /// Sets a repeat's length to [durationMin] from today on. Past occurrences
+  /// keep their planned length (uses the "This and following tasks" scope).
+  ///
+  /// Returns `false` when the series can't be found.
+  // PRODUCT-QUESTION: "Plan 1h 20m" changes this and following tasks from
+  // today, so past weeks keep their numbers. Should it change all tasks?
+  Future<bool> planRepeatLength({
+    required String seriesId,
+    required int durationMin,
+  }) async {
+    final series = await ref
+        .read(taskSeriesRepositoryProvider)
+        .getTaskSeries(seriesId);
+    if (series == null) return false;
+    final taskRepo = ref.read(taskRepositoryProvider);
+    final today = ref.read(homeClockProvider).date;
+    final from = today.isBefore(series.startsOn) ? series.startsOn : today;
+    final plan = SeriesEditor.planEdit(
+      series: series,
+      occurrenceDate: from,
+      scope: SeriesEditScope.thisAndFollowing,
+      changes: SeriesTaskChanges(
+        title: series.title,
+        kind: series.kind,
+        durationMin: durationMin,
+        labelId: series.labelId,
+        startMinute: series.startMinute,
+        remindOffsetMin: series.remindOffsetMin,
+      ),
+      clock: ref.read(clockProvider),
+      idGenerator: ref.read(idGeneratorProvider),
+      existingExceptions: await taskRepo.getExceptionsForSeries(seriesId),
+    );
+    await taskRepo.applySeriesMutationPlan(plan);
+    return true;
+  }
 }

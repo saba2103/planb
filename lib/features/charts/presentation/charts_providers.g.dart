@@ -94,7 +94,7 @@ final class ChartsFilterControllerProvider
 }
 
 String _$chartsFilterControllerHash() =>
-    r'3540e597a35828820b6c2124b643b6f120141acf';
+    r'a3c90c4c099dc2dc65718622fece3bd8e4790bb3';
 
 /// Manages active Charts range (`Day` / `Week` / `Month`), sub-view
 /// (`Overview` / `By label` / `Patterns`), and anchor date navigation.
@@ -212,7 +212,7 @@ final class ChartsRangeTasksProvider
   }
 }
 
-String _$chartsRangeTasksHash() => r'7ef55db8797297b8dcd29c025755ed99206b3125';
+String _$chartsRangeTasksHash() => r'f4e17d26f2cb2cfb563c6a9881d456e113ba5250';
 
 /// Streams active check-ins for the active Charts range so skipped tasks are
 /// excluded from completed totals and check-in breakdowns stay reactive.
@@ -262,7 +262,7 @@ final class ChartsRangeCheckinsProvider
 }
 
 String _$chartsRangeCheckinsHash() =>
-    r'c7ce340db61bef80381dc3732bbde1a93f399a81';
+    r'5fb532ff436920fc15a3f49c891cd53a5e2c29ac';
 
 /// Streams UTC `cleared_at` timestamps of cleared dump tasks for Charts
 /// `"Dump tasks cleared"` metrics.
@@ -373,3 +373,104 @@ final class ChartsViewSnapshotProvider
 
 String _$chartsViewSnapshotHash() =>
     r'88a44e3618bc78998c7f7b0d8d6f5d47f18218fc';
+
+/// Number of active (not cleared) dump tasks, for the weekly review's
+/// "N dump tasks waiting" chip.
+
+@ProviderFor(chartsWaitingDumpCount)
+final chartsWaitingDumpCountProvider = ChartsWaitingDumpCountProvider._();
+
+/// Number of active (not cleared) dump tasks, for the weekly review's
+/// "N dump tasks waiting" chip.
+
+final class ChartsWaitingDumpCountProvider
+    extends $FunctionalProvider<AsyncValue<int>, int, Stream<int>>
+    with $FutureModifier<int>, $StreamProvider<int> {
+  /// Number of active (not cleared) dump tasks, for the weekly review's
+  /// "N dump tasks waiting" chip.
+  ChartsWaitingDumpCountProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'chartsWaitingDumpCountProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$chartsWaitingDumpCountHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<int> $createElement($ProviderPointer pointer) =>
+      $StreamProviderElement(pointer);
+
+  @override
+  Stream<int> create(Ref ref) {
+    return chartsWaitingDumpCount(ref);
+  }
+}
+
+String _$chartsWaitingDumpCountHash() =>
+    r'be24603987b7bafe51caffa14ea158212a32d9f7';
+
+/// Local-first writes triggered from Charts.
+
+@ProviderFor(ChartsActionsController)
+final chartsActionsControllerProvider = ChartsActionsControllerProvider._();
+
+/// Local-first writes triggered from Charts.
+final class ChartsActionsControllerProvider
+    extends $NotifierProvider<ChartsActionsController, void> {
+  /// Local-first writes triggered from Charts.
+  ChartsActionsControllerProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'chartsActionsControllerProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$chartsActionsControllerHash();
+
+  @$internal
+  @override
+  ChartsActionsController create() => ChartsActionsController();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(void value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<void>(value),
+    );
+  }
+}
+
+String _$chartsActionsControllerHash() =>
+    r'f7f47ab201923d69e57f28acbd34eea004c1c7d3';
+
+/// Local-first writes triggered from Charts.
+
+abstract class _$ChartsActionsController extends $Notifier<void> {
+  void build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<void, void>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<void, void>,
+              void,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}

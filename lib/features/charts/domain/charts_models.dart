@@ -3,6 +3,7 @@ import 'package:planb/core/time/completion.dart';
 import 'package:planb/core/time/date_math.dart';
 import 'package:planb/core/time/day_budget.dart';
 import 'package:planb/core/time/free_slots.dart';
+import 'package:planb/features/charts/domain/charts_revamp.dart';
 
 /// Time-range selector for the Charts tab.
 enum ChartsRangeKind { day, week, month }
@@ -55,6 +56,16 @@ class ChartsDateRange {
   /// Exclusive upper-bound query date (`end + 1 day`) needed so the final day's
   /// `countsTomorrow` midnight-crossing tasks are included.
   DateTime get fetchEndDate => addDays(end, 1);
+
+  /// Days of history loaded before a Week range so plan realism and the
+  /// weekly review (previous week) can be calculated.
+  static const int weekHistoryDays = 84;
+
+  /// Inclusive first query date. Week ranges also load [weekHistoryDays] of
+  /// history.
+  DateTime get fetchStartDate => kind == ChartsRangeKind.week
+      ? addDays(start, -weekHistoryDays)
+      : start;
 
   /// Previous range of the same [kind].
   ChartsDateRange previous() {
@@ -258,6 +269,7 @@ class DayChartData {
     required this.freeBlocksSummary,
     required this.clearedDumpCount,
     this.checkinStats = CheckinCompletionStats.empty,
+    this.radial,
   }) : labelBreakdown = List<LabelBreakdownEntry>.unmodifiable(labelBreakdown),
        hourlyBins = List<HourlyAvailabilityBin>.unmodifiable(hourlyBins),
        freeSlots = List<FreeSlot>.unmodifiable(freeSlots);
@@ -274,6 +286,9 @@ class DayChartData {
   final List<FreeSlot> freeSlots;
   final String freeBlocksSummary;
   final int clearedDumpCount;
+
+  /// R6 `"Your 24 hours"` radial.
+  final DayRadialData? radial;
 
   bool get isEmpty => budget.isEmpty;
 
@@ -467,11 +482,23 @@ class WeekChartData {
     required this.clearedDumpCount,
     required this.prevClearedDumpCount,
     this.checkinStats = CheckinCompletionStats.empty,
+    this.intensity,
+    this.realism,
+    this.weeklyReview,
   }) : days = List<ChartDaySummary>.unmodifiable(days),
        labelBreakdown = List<LabelBreakdownEntry>.unmodifiable(labelBreakdown);
 
   final ChartsDateRange range;
   final List<ChartDaySummary> days;
+
+  /// R6 Week intensity heatmap.
+  final WeekIntensityData? intensity;
+
+  /// R6 `"How realistic were your plans?"`.
+  final PlanRealismData? realism;
+
+  /// R6 Monday review of the previous week.
+  final WeeklyReviewData? weeklyReview;
   final int plannedMin;
   final int fixedMin;
   final int flexibleMin;
