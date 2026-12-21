@@ -5,6 +5,7 @@ import 'package:planb/core/time/date_math.dart';
 import 'package:planb/core/time/todo_rules.dart';
 import 'package:planb/features/todo/data/todo_model.dart';
 import 'package:planb/features/todo/domain/todo_list_snapshot.dart';
+import 'package:planb/features/todo/domain/todo_when_slot.dart';
 import 'package:planb/features/todo/presentation/todo_item_row.dart';
 
 /// Collapsible date group for todos matching Figma Molecules/Todo Date Header
@@ -37,7 +38,8 @@ class TodoDateSection extends StatelessWidget {
   final VoidCallback onToggleCollapse;
   final ValueChanged<TodoModel> onToggleTodoDone;
   final ValueChanged<TodoModel> onStartEditTodo;
-  final void Function(TodoModel todo, String nextTitle) onCommitEditTodo;
+  final void Function(TodoModel todo, String nextTitle, TodoWhenSlot? whenSlot)
+  onCommitEditTodo;
   final VoidCallback onCancelEditTodo;
   final ValueChanged<TodoModel> onDeleteTodo;
   final ValueChanged<TodoModel> onDropTodo;
@@ -145,8 +147,8 @@ class TodoDateSection extends StatelessWidget {
                     isEditing: editingTodoId == todo.id,
                     onToggleDone: () => onToggleTodoDone(todo),
                     onStartEdit: () => onStartEditTodo(todo),
-                    onCommitEdit: (nextTitle) =>
-                        onCommitEditTodo(todo, nextTitle),
+                    onCommitEdit: (nextTitle, whenSlot) =>
+                        onCommitEditTodo(todo, nextTitle, whenSlot),
                     onCancelEdit: onCancelEditTodo,
                     onDelete: () => onDeleteTodo(todo),
                     onDragStarted: onDragStarted,

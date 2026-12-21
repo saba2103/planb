@@ -10,6 +10,7 @@ class PlanBChipSm extends StatelessWidget {
     this.selected = false,
     this.onTap,
     this.leadingIcon,
+    this.selectedColor,
   });
 
   final String label;
@@ -17,12 +18,19 @@ class PlanBChipSm extends StatelessWidget {
   final VoidCallback? onTap;
   final IconData? leadingIcon;
 
+  /// Fill used when [selected] (white text on top). Defaults to the inverted
+  /// surface.
+  final Color? selectedColor;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.planBColors;
-    final bgColor = selected ? colors.surfaceInvert : colors.surfaceDefault;
-    final fgColor = selected ? colors.textInvert : colors.textDefault;
-    final borderColor = selected ? colors.surfaceInvert : colors.borderInvert;
+    final selectedFill = selectedColor ?? colors.surfaceInvert;
+    final bgColor = selected ? selectedFill : colors.surfaceDefault;
+    final fgColor = selected
+        ? (selectedColor == null ? colors.textInvert : colors.textOnBrand)
+        : colors.textDefault;
+    final borderColor = selected ? selectedFill : colors.borderInvert;
 
     return Semantics(
       button: onTap != null,
