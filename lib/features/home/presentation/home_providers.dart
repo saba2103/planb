@@ -4,15 +4,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meta/meta.dart';
 import 'package:planb/core/time/clock.dart';
 import 'package:planb/core/time/clock_provider.dart';
+import 'package:planb/core/time/completion.dart';
 import 'package:planb/core/time/date_math.dart';
 import 'package:planb/core/time/day_policy.dart';
 import 'package:planb/core/time/day_task.dart';
+import 'package:planb/core/time/dump_fit.dart';
 import 'package:planb/core/time/free_slots.dart';
+import 'package:planb/core/time/fresh_start.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
+import 'package:planb/features/home/data/shared_preferences_fresh_start_store.dart';
 import 'package:planb/features/home/domain/home_day_snapshot.dart';
 import 'package:planb/features/home/domain/home_donut_selection.dart';
+import 'package:planb/features/home/domain/home_revamp_snapshot.dart';
+import 'package:planb/features/settings/presentation/settings_providers.dart';
+import 'package:planb/features/task_dump/data/dump_task_model.dart';
 import 'package:planb/features/task_dump/data/dump_task_repository.dart';
+import 'package:planb/features/tasks/data/checkin_repository.dart';
+import 'package:planb/features/tasks/data/task_checkin_model.dart';
 import 'package:planb/features/tasks/data/task_repository.dart';
+import 'package:planb/features/tasks/domain/checkin_outcome.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'home_providers.g.dart';
@@ -169,5 +179,230 @@ class HomeDonutSelectionController extends _$HomeDonutSelectionController {
 
   void reset() {
     state = HomeDonutSelection.initial;
+  }
+}
+
+/// On-device [FreshStartStore] persisting seen week/month fresh-start periods.
+@Riverpod(keepAlive: true)
+FreshStartStore freshStartStore(Ref ref) => SharedPreferencesFreshStartStore();
+
+/// Reactive seen fresh-start period keys loaded from [freshStartStoreProvider].
+@Riverpod(keepAlive: true)
+class FreshStartSeenPeriods extends _$FreshStartSeenPeriods {
+  @override
+  Future<Set<String>> build() {
+    return ref.watch(freshStartStoreProvider).loadSeenPeriodKeys();
+  }
+
+  /// Marks [periodKeys] seen both in-memory (immediately hiding the Fresh Start
+  /// card) and in [freshStartStoreProvider] (persisted across restarts).
+  Future<void> markSeen(Iterable<String> periodKeys) async {
+    final incoming = periodKeys.where((k) => k.trim().isNotEmpty).toSet();
+    if (incoming.isEmpty) return;
+    final current = state.asData?.value ?? const <String>{};
+    state = AsyncData<Set<String>>(
+      Set<String>.unmodifiable(<String>{...current, ...incoming}),
+    );
+    await ref.read(freshStartStoreProvider).markPeriodsSeen(incoming);
+  }
+}
+
+/// Session-only set of dismissed past-task check-in target keys.
+///
+/// Dismissing a check-in card writes nothing to SQLite — the task still has no
+/// check-in and still counts as completed.
+@Riverpod(keepAlive: true)
+class HomeDismissedCheckinKeys extends _$HomeDismissedCheckinKeys {
+  @override
+  Set<String> build() => const <String>{};
+
+  void dismiss(DayTask task) {
+    final key = TaskCheckinModel.targetKeyForDayTask(task);
+    if (state.contains(key)) return;
+    state = Set<String>.unmodifiable(<String>{...state, key});
+  }
+
+  void clear() {
+    state = const <String>{};
+  }
+}
+
+/// Watches active check-ins for today from local PowerSync SQLite.
+@riverpod
+Stream<List<TaskCheckinModel>> homeTodayCheckins(Ref ref) {
+  final today = ref.watch(homeClockProvider.select((s) => s.date));
+  return ref
+      .watch(checkinRepositoryProvider)
+      .watchCheckinsInRange(today, today);
+}
+
+/// Watches active (non-cleared, non-deleted) dump tasks for Fresh Start fit
+/// evaluation.
+@riverpod
+Stream<List<DumpTaskModel>> homeActiveDumpTasks(Ref ref) {
+  return ref.watch(dumpTaskRepositoryProvider).watchDumpTasks();
+}
+
+/// Watches resolved tasks for the current planning week (plus the following
+/// day for midnight-crossing spillover) for Fresh Start weekly free-time fit.
+@riverpod
+Stream<List<DayTask>> homeWeekTasks(Ref ref) {
+  final today = ref.watch(homeClockProvider.select((s) => s.date));
+  final weekStart = ref.watch(
+    currentNudgeSettingsProvider.select((s) => s.weekStart),
+  );
+  final start = weekStart.startOfWeek(today);
+  final end = addDays(weekStart.endOfWeek(today), 1);
+  return ref.watch(taskRepositoryProvider).watchRange(start, end);
+}
+
+/// Complete reactive [HomeRevampSnapshot] combining today's schedule, R1
+/// Countdown payoff, Slack note, Past task check-in, Fresh Start, and
+/// Wind-down with strict priority order and 2-card cap.
+@riverpod
+AsyncValue<HomeRevampSnapshot> homeRevampSnapshot(Ref ref) {
+  final daySnapshotAsync = ref.watch(homeDaySnapshotProvider);
+  final clock = ref.watch(clockProvider);
+  final policy = ref.watch(homeDayPolicyProvider);
+  // Depend on HomeClock so minute ticks and midnight rollovers recompute
+  // payoff, check-ins, wind-down, and fresh-start automatically.
+  final clockSnap = ref.watch(homeClockProvider);
+  final settings = ref.watch(currentNudgeSettingsProvider);
+  final checkins =
+      ref.watch(homeTodayCheckinsProvider).asData?.value ??
+      const <TaskCheckinModel>[];
+  final dismissedKeys = ref.watch(homeDismissedCheckinKeysProvider);
+  final seenPeriods =
+      ref.watch(freshStartSeenPeriodsProvider).asData?.value ??
+      const <String>{};
+
+  final today = clockSnap.date;
+  final rawZoned = policy.toZoned(clock.now());
+  // Align minute precision with HomeClock while keeping real date/hour/minute.
+  final zonedNow = DateTime(
+    today.year,
+    today.month,
+    today.day,
+    clockSnap.minuteOfDay ~/ minutesPerHour,
+    clockSnap.minuteOfDay % minutesPerHour,
+    rawZoned.second,
+    rawZoned.millisecond,
+  );
+
+  final freshStart = FreshStartCalculator.evaluateForDate(
+    date: today,
+    weekStart: settings.weekStart,
+    seenPeriodKeys: seenPeriods,
+    enabled: settings.newWeekPromptEnabled,
+  );
+
+  final DumpFitResult weeklyDumpFit;
+  if (freshStart.shouldShow) {
+    final dumpTasks =
+        ref.watch(homeActiveDumpTasksProvider).asData?.value ??
+        const <DumpTaskModel>[];
+    final weekTasks =
+        ref.watch(homeWeekTasksProvider).asData?.value ??
+        (daySnapshotAsync.asData?.value == null
+            ? const <DayTask>[]
+            : <DayTask>[
+                ...daySnapshotAsync.asData!.value.timedTasks,
+                ...daySnapshotAsync.asData!.value.untimedTasks,
+                ...daySnapshotAsync.asData!.value.countsTomorrow,
+              ]);
+    final weekEnd = settings.weekStart.endOfWeek(today);
+    final resolver = DumpFit.durationResolverFromHistory(
+      tasks: weekTasks,
+      checkins: checkins,
+    );
+    weeklyDumpFit = DumpFit.forDateRange(
+      from: today,
+      to: weekEnd,
+      tasks: weekTasks,
+      dumpTasks: dumpTasks,
+      durationResolver: resolver,
+    );
+  } else {
+    weeklyDumpFit = DumpFitResult(
+      freeBlocks: const <FreeSlot>[],
+      fittingTasks: const <DumpFitMatch>[],
+      untimedTasks: const <DumpTaskModel>[],
+      tooLongTasks: const <DumpFitMatch>[],
+    );
+  }
+
+  return daySnapshotAsync.whenData(
+    (daySnapshot) => HomeRevampSnapshot.build(
+      daySnapshot: daySnapshot,
+      zonedNow: zonedNow,
+      settings: settings,
+      checkinIndex: CheckinIndex.fromCheckins(checkins),
+      freshStart: freshStart,
+      weeklyDumpFit: weeklyDumpFit,
+      dismissedCheckinKeys: dismissedKeys,
+    ),
+  );
+}
+
+/// Result of a check-in mutation, carrying an optional async [undo] closure
+/// that restores the exact prior database state.
+@immutable
+class HomeActionOutcome {
+  const HomeActionOutcome({required this.message, this.undo});
+
+  final String message;
+  final Future<void> Function()? undo;
+}
+
+/// Coordinates local-first SQLite mutations triggered by Home's R1 cards:
+/// Past task check-ins (with Undo) and Fresh Start dismissal. Slack
+/// suggestions open the Edit Task screen instead (Q30).
+@Riverpod(keepAlive: true)
+class HomeRevampActionsController extends _$HomeRevampActionsController {
+  @override
+  void build() {}
+
+  String? get _activeUserId =>
+      ref.read(authUserStreamProvider).asData?.value?.id ??
+      ref.read(currentProfileProvider).asData?.value?.userId;
+
+  /// Records a past Flexible task check-in offline in local SQLite and returns
+  /// an Undo callback that clears (soft-deletes) the check-in.
+  Future<HomeActionOutcome?> recordCheckin({
+    required DayTask task,
+    required CheckinOutcome outcome,
+    int? actualDurationMin,
+  }) async {
+    final userId = _activeUserId;
+    if (userId == null) return null;
+    final checkinRepo = ref.read(checkinRepositoryProvider);
+    await checkinRepo.recordCheckin(
+      userId: userId,
+      task: task,
+      outcome: outcome,
+      actualDurationMin: actualDurationMin,
+    );
+    final label = switch (outcome) {
+      CheckinOutcome.asPlanned => 'Checked in: As planned',
+      CheckinOutcome.skipped => 'Marked as skipped',
+      CheckinOutcome.ranOver => 'Updated actual time',
+    };
+    return HomeActionOutcome(
+      message: label,
+      undo: () => checkinRepo.clearCheckinForTask(task),
+    );
+  }
+
+  /// Dismisses the check-in card for [task] in the current session without
+  /// writing anything to SQLite (task still counts as completed).
+  void dismissCheckin(DayTask task) {
+    ref.read(homeDismissedCheckinKeysProvider.notifier).dismiss(task);
+  }
+
+  /// Hides the Fresh Start card for [periodKeys] (persisted on-device).
+  Future<void> markFreshStartSeen(Iterable<String> periodKeys) {
+    return ref
+        .read(freshStartSeenPeriodsProvider.notifier)
+        .markSeen(periodKeys);
   }
 }

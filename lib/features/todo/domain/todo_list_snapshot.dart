@@ -2,6 +2,8 @@ import 'package:meta/meta.dart';
 import 'package:planb/core/time/date_math.dart';
 import 'package:planb/core/time/todo_rules.dart';
 import 'package:planb/features/todo/data/todo_model.dart';
+import 'package:planb/features/todo/domain/todo_progress.dart';
+import 'package:planb/features/todo/domain/todo_when_slot.dart';
 
 const List<String> _shortWeekdays = <String>[
   'Mon',
@@ -127,6 +129,7 @@ class TodoListSnapshot {
     required this.openCount,
     required this.overdueCount,
     required this.oldestOverdueDate,
+    required this.todayProgress,
   }) : today = dateOnly(today),
        groups = List<TodoDateGroup>.unmodifiable(groups);
 
@@ -156,10 +159,14 @@ class TodoListSnapshot {
     for (final date in sortedDates) {
       final items = grouped[date]!
         ..sort((a, b) {
-          // Unticked items first, then preserve sortOrder / createdAt / id.
+          // Unticked items first, then by when (morning, afternoon, evening,
+          // any, none), then manual order (sortOrder / createdAt / id).
           if (a.isDone != b.isDone) {
             return a.isDone ? 1 : -1;
           }
+          final whenCmp = TodoWhenSlot.rankOf(a.whenSlot)
+              .compareTo(TodoWhenSlot.rankOf(b.whenSlot));
+          if (whenCmp != 0) return whenCmp;
           final orderCmp = a.sortOrder.compareTo(b.sortOrder);
           if (orderCmp != 0) return orderCmp;
           final createdCmp = a.createdAt.compareTo(b.createdAt);
@@ -192,6 +199,7 @@ class TodoListSnapshot {
       openCount: active.where((t) => !t.isDone).length,
       overdueCount: overdueList.length,
       oldestOverdueDate: oldestOverdue,
+      todayProgress: TodoProgress.forToday(active, normalizedToday),
     );
   }
 
@@ -201,6 +209,9 @@ class TodoListSnapshot {
   final int openCount;
   final int overdueCount;
   final DateTime? oldestOverdueDate;
+
+  /// Progress for today's todos only; `null` when today has none.
+  final TodoProgress? todayProgress;
 
   bool get isEmpty => totalCount == 0;
 

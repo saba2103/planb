@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:planb/core/db/json_converters.dart';
+import 'package:planb/features/todo/domain/todo_when_slot.dart';
 
 part 'todo_model.freezed.dart';
 part 'todo_model.g.dart';
@@ -24,6 +25,7 @@ abstract class TodoModel with _$TodoModel {
     required DateTime updatedAt,
     @JsonKey(name: 'done_at') @NullableUtcDateTimeConverter() DateTime? doneAt,
     @JsonKey(name: 'sort_order') @Default(0) int sortOrder,
+    @JsonKey(name: 'when_slot') TodoWhenSlot? whenSlot,
     @JsonKey(name: 'deleted_at')
     @NullableUtcDateTimeConverter()
     DateTime? deletedAt,

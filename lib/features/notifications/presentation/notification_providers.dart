@@ -520,6 +520,7 @@ class NotificationCoordinator extends _$NotificationCoordinator {
     switch (payload.kind) {
       case NotificationKind.morning:
       case NotificationKind.evening:
+      case NotificationKind.eveningDump:
         router.go(location);
       case NotificationKind.task:
         final currentPath = router.routeInformationProvider.value.uri.path;

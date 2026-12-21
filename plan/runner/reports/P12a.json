@@ -1,0 +1,37 @@
+{
+  "summary": "Implemented all five R1 science-backed additions (D03) on Home across Phone, Tablet, and Desktop while preserving the existing approved Home layout and P05a ticking 5-decimal countdown: (1) Countdown payoff card directly beneath the countdown naming the top remaining labeled duration today and next upcoming Fixed task (hiding each line when empty); (2) Soft Slack warning card when slack_note_enabled and SlackCalculator reports under 1h (hidden when over 24h) with up to two one-tap Flexible suggestions (shorten longest upcoming or move to tomorrow) backed by TaskRepository/SeriesEditor and Undo; (3) Evening Wind-down after today's last Fixed task ends where the countdown keeps ticking at the same rate in muted grey ('hours left · day is done') alongside 'Your committed day is done' ('Plan tomorrow' -> Create Task for tomorrow, 'Dump what's on your mind' -> Task Dump input), respecting countdown_format (decimal, hm, off) including Desktop SideNav; (4) Past task check-in showing one optional card at a time for the most recent past timed Flexible task without a check-in (As planned / Skipped / Ran over + with +15m, +30m, +1h, Custom duration picker, and dismiss leaving the task completed; never for Fixed tasks); (5) Monday / 1st-of-month Fresh Start card backed by SharedPreferencesFreshStartStore and DumpFit showing waiting and fitting dump counts ('Plan my week' -> Task Dump, 'Not now' persists dismissal for the period); strict priority ordering Over by > Slack > Check-in > Fresh start > Wind-down capped at 2 visible cards; and privacy-safe home_card_shown/home_card_tapped analytics with zero titles. Verified with dart format, zero flutter analyze warnings, 584/584 passing tests (including new unit, fake-clock widget, real offline PowerSync SQLite mutation, and 30 Light/Dark Phone/Tablet/Desktop P12a goldens), and Web Wasm, iOS Simulator, and Android debug builds.",
+  "deviations": [
+    "Placed all five priority-ranked cards (Over by > Slack > Check-in > Fresh start > Wind-down) in a single unified stack below the duration strip and mini timeline (with Countdown payoff directly under the countdown) so multi-card combinations strictly obey the required priority order across Phone, Tablet, and Desktop.",
+    "Used MaterialIcons (Icons.nightlight_round and Icons.check_rounded) instead of raw Unicode emoji/checkmark glyphs so Wind-down and Check-in cards render cleanly without missing-glyph tofu boxes across all platforms and goldens.",
+    "Kept the approved HomeDonutChart copy unchanged (retaining 'N in Task Dump' on Available) to preserve already-approved Home behaviour.",
+    "Verified Web via flutter build web --wasm, iOS via flutter build ios --simulator --no-codesign, and Android via flutter build apk --debug (no booted simulator or Android AVD available in unattended runner)."
+  ],
+  "product_questions": [
+    {
+      "question": "Countdown payoff is currently hidden when countdown_format is off (no countdown for 'it' to refer to) and during evening Wind-down (matching Figma 2195:76044). Should Countdown payoff stay hidden in those two states or still render when upcoming tasks exist?",
+      "blocking": false
+    },
+    {
+      "question": "Tapping a Slack suggestion chip ('Shorten X · 1h' or 'Move Y to tomorrow') applies the one-tap edit immediately via TaskRepository/SeriesEditor with an Undo SnackBar (falling back to the Edit Task sheet if unavailable). Confirm whether immediate one-tap + Undo is preferred over opening the Edit Task sheet pre-filled.",
+      "blocking": false
+    }
+  ],
+  "review_items": [
+    "Countdown payoff under the ticking decimal countdown: top remaining label and next Fixed task with 'Fixed' pill, hiding each line when empty.",
+    "Slack note under 1h available (hidden when over 24h): soft amber card, one-tap Shorten / Move to tomorrow chips with Undo SnackBar.",
+    "Wind-down after the last Fixed task ends (including with midnight-crossing Sleep tomorrow): muted grey ticking countdown ('hours left · day is done'), 'Your committed day is done' card with 'Plan tomorrow' and 'Dump what's on your mind', and countdown_format (decimal, hm, off).",
+    "Past task check-in on a past Flexible task: 'As planned', 'Skipped', 'Ran over +' (+15m/+30m/+1h/Custom), and dismiss 'x' changing nothing; never shown for Fixed or untimed tasks.",
+    "Monday / 1st-of-month Fresh Start card: Brand Blue card with waiting & weekly fitting dump counts, 'Plan my week' opening Task Dump, 'Not now' hiding for the period.",
+    "2-card cap and strict priority order (Over by > Slack > Check-in > Fresh start > Wind-down) across Phone, Tablet, and Desktop in Light and Dark mode (test/goldens/p12a/)."
+  ],
+  "platforms_run": [
+    "web",
+    "ios",
+    "android"
+  ],
+  "left_for_later": [
+    "Route Fresh Start 'Plan my week' into the dedicated Task Dump weekly review flow once P13b builds it (currently opens /dump).",
+    "Expose countdown_format, slack_note_enabled, checkin_enabled, new_week_prompt_enabled, and week_start controls in Settings UI (P14c).",
+    "Manual interactive smoke test on physical Android/iOS devices and live Chrome/Safari/Firefox browsers."
+  ]
+}

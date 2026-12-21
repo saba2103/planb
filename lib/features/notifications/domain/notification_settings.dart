@@ -47,6 +47,7 @@ class NotificationSettings {
     this.morningMinuteOfDay = kDefaultMorningNotificationMinute,
     this.eveningEnabled = true,
     this.eveningMinuteOfDay = kDefaultEveningNotificationMinute,
+    this.eveningDumpEnabled = true,
     this.timeZone = DayPolicy.defaultTimeZone,
   });
 
@@ -68,6 +69,7 @@ class NotificationSettings {
         profile.notifyEveningTime,
         fallback: kDefaultEveningNotificationMinute,
       ),
+      eveningDumpEnabled: profile.eveningDumpEnabled,
       timeZone: DayPolicy.normalizeTimeZone(profile.timeZone),
     );
   }
@@ -85,6 +87,10 @@ class NotificationSettings {
   final int morningMinuteOfDay;
   final bool eveningEnabled;
   final int eveningMinuteOfDay;
+
+  /// Evening voice dump prompt before the Sleep task
+  /// (`profiles.evening_dump_enabled`).
+  final bool eveningDumpEnabled;
   final String timeZone;
 
   /// Whether timed task reminders are enabled globally.
@@ -108,6 +114,7 @@ class NotificationSettings {
     int? morningMinuteOfDay,
     bool? eveningEnabled,
     int? eveningMinuteOfDay,
+    bool? eveningDumpEnabled,
     String? timeZone,
   }) {
     return NotificationSettings(
@@ -118,6 +125,7 @@ class NotificationSettings {
       morningMinuteOfDay: morningMinuteOfDay ?? this.morningMinuteOfDay,
       eveningEnabled: eveningEnabled ?? this.eveningEnabled,
       eveningMinuteOfDay: eveningMinuteOfDay ?? this.eveningMinuteOfDay,
+      eveningDumpEnabled: eveningDumpEnabled ?? this.eveningDumpEnabled,
       timeZone: timeZone ?? this.timeZone,
     );
   }
@@ -131,6 +139,7 @@ class NotificationSettings {
           morningMinuteOfDay == other.morningMinuteOfDay &&
           eveningEnabled == other.eveningEnabled &&
           eveningMinuteOfDay == other.eveningMinuteOfDay &&
+          eveningDumpEnabled == other.eveningDumpEnabled &&
           timeZone == other.timeZone;
 
   @override
@@ -140,6 +149,7 @@ class NotificationSettings {
     morningMinuteOfDay,
     eveningEnabled,
     eveningMinuteOfDay,
+    eveningDumpEnabled,
     timeZone,
   );
 }

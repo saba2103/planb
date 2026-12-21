@@ -1,8 +1,7 @@
 import 'package:powersync/powersync.dart';
 
-/// PowerSync local SQLite schema mirroring PlanB's six Supabase Postgres tables
-/// (`supabase/migrations/20261213000001_initial_schema.sql` and
-/// `powersync/sync-rules.yaml`).
+/// PowerSync local SQLite schema mirroring PlanB's seven Supabase Postgres
+/// tables (`supabase/migrations/` and `powersync/sync-rules.yaml`).
 ///
 /// Note: PowerSync implicitly creates a TEXT primary key `id` column on every
 /// table, so `id` is intentionally omitted from each `Table` column list.
@@ -22,6 +21,12 @@ const planBPowerSyncSchema = Schema([
       Column.text('notify_morning_time'),
       Column.integer('notify_evening_enabled'),
       Column.text('notify_evening_time'),
+      Column.text('countdown_format'),
+      Column.integer('evening_dump_enabled'),
+      Column.integer('new_week_prompt_enabled'),
+      Column.integer('checkin_enabled'),
+      Column.integer('slack_note_enabled'),
+      Column.text('week_start'),
       Column.text('created_at'),
       Column.text('updated_at'),
       Column.text('deleted_at'),
@@ -100,6 +105,7 @@ const planBPowerSyncSchema = Schema([
       Column.text('date'),
       Column.text('done_at'),
       Column.integer('sort_order'),
+      Column.text('when_slot'),
       Column.text('created_at'),
       Column.text('updated_at'),
       Column.text('deleted_at'),
@@ -118,6 +124,8 @@ const planBPowerSyncSchema = Schema([
       Column.text('title'),
       Column.text('source'),
       Column.integer('sort_order'),
+      Column.text('when_slot'),
+      Column.text('due_date'),
       Column.text('cleared_at'),
       Column.text('cleared_task_id'),
       Column.text('cleared_series_id'),
@@ -127,6 +135,31 @@ const planBPowerSyncSchema = Schema([
     ],
     indexes: [
       Index('dump_tasks_user_id', [IndexedColumn('user_id')]),
+    ],
+  ),
+  Table(
+    'task_checkins',
+    [
+      Column.text('user_id'),
+      Column.text('task_id'),
+      Column.text('series_id'),
+      Column.text('occurrence_date'),
+      Column.text('outcome'),
+      Column.integer('actual_duration_min'),
+      Column.text('created_at'),
+      Column.text('updated_at'),
+      Column.text('deleted_at'),
+    ],
+    indexes: [
+      Index('task_checkins_user_date', [
+        IndexedColumn('user_id'),
+        IndexedColumn('occurrence_date'),
+      ]),
+      Index('task_checkins_task_id', [IndexedColumn('task_id')]),
+      Index('task_checkins_series_occ', [
+        IndexedColumn('series_id'),
+        IndexedColumn('occurrence_date'),
+      ]),
     ],
   ),
   // Local-only table for resumable onboarding progress; never queued to

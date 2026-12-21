@@ -35,6 +35,8 @@ This file wins over every other doc in `docs/` when they disagree. It is kept in
 
 ## Home
 - The countdown stays as **ticking decimal hours** ("16.78631 hours left today"). The pressure is deliberate.
+- **Q29:** the countdown payoff card ("what's left today") is hidden when the countdown format is Off and during evening wind-down (Saba, 21 Dec 2026).
+- **Q30:** tapping a slack note suggestion ("Shorten X", "Move Y to tomorrow") opens the Edit Task screen with the change filled in. Nothing is saved until the user saves (Saba, 21 Dec 2026).
 
 ## Onboarding
 - Asks name, then sleep and daily routine, and **pre-fills them as repeating Fixed tasks**. Asks for notification permission after the routine step.

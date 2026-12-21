@@ -1,0 +1,38 @@
+{
+  "summary": "Built R4 Task Dump and Voice (D06). A review card at the top of Task Dump reads e.g. \"4 dump tasks are waiting · 2 of them fit into today's free slot (3 PM – 8:30 PM)\". It uses DumpFit against today's free slots after now, with durations from past tasks with the same title. \"Later\" hides it until tomorrow (stored on the device). \"Review & place\" opens /dump/review. It steps through a fixed queue: fitting tasks first, then by due date, then list order. Each task can be placed (the existing /task/new?fromDump flow, which clears and links the dump task), kept for later, or deleted with Undo. Home's fresh-start \"Plan my week\" opens the same flow with scope=week. Capture has \"When might you do this?\" (This morning / Afternoon / Evening / Decide later) and \"By when?\" (No deadline / This week / Pick a date) chips above the input while typing, and in the Voice Dump review step. They are saved to when_slot and due_date, where This week = the last day of the planning week. Rows show a by-when tag. Past dates show a calm grey \"Was due …\" tag, never red. Evening dump: when evening_dump_enabled is on, a local notification fires 30 min before each evening's earliest Fixed task titled or labelled Sleep: \"Anything on your mind for tomorrow?\". It covers the next 7 evenings, uses its own ID range, and the existing DB watch reschedules it when Sleep tasks or the toggle change. It respects notification permission. Tapping it opens /dump?evening=1, which shows the Figma evening card (Hold to speak, Not tonight); voice items land in Task Dump as text only. Web gets no local notification and shows the card in-app on Task Dump during the prompt window. Verification: dart format (0 changed), flutter analyze (0 issues), flutter test --timeout 120s (all 657 pass). Builds: web --wasm, iOS simulator, Android debug APK.",
+  "deviations": [
+    "The Review & place step screen isn't in Figma. I built a simple one: progress line, task card with when/by-when/fit line, and Place on a date / Keep for later / Delete buttons, plus an \"All reviewed\" end state.",
+    "The evening dump 'screen' is the Figma card at the top of Task Dump. A notification tap opens /dump?evening=1.",
+    "\"Hold to speak\" opens the existing Voice Dump sheet on tap or long-press. It is not push-to-talk.",
+    "Web: no local notification for the evening dump. The card shows in-app while Task Dump is open, from 30 min before Sleep until Sleep starts.",
+    "Icons replace the emoji (moon, mic, calendar) to avoid missing glyphs. Chips and pills use 44 px tap targets instead of Figma's 27 px.",
+    "The evening card is dark in both themes, like the Figma frame.",
+    "Card copy when nothing fits: \"Today's free slot is 3 PM – 8:30 PM.\" When no free time is left: \"No free time left today.\" Both are followed by the Figma line \"Placing one now turns “someday” into a real plan.\"",
+    "Notification IDs: task reminders now use 412000–418999, and evening dump prompts use 419000–419999. All are still inside PlanB's owned range.",
+    "The when/by-when chips show while the input is focused, has text, or has a choice. They reset after each add.",
+    "Updated P07b and P10a Task Dump goldens, which now show the review card. The 200% text-scale test now scrolls to the first row."
+  ],
+  "product_questions": [
+    {"question": "Sleep detection matches a Fixed task whose title or label is exactly \"Sleep\" (case-insensitive). Should onboarding's sleep task carry a flag instead, so renamed tasks (\"Bed\", \"Sleep 💤\") still trigger the evening dump?", "blocking": false},
+    {"question": "Dump tasks have no duration. Fit uses past tasks with the same title, so many dump tasks count as unknown and the card often has no 'N fit' count. Add an optional duration on capture, or assume a default (e.g. 30 min)?", "blocking": false},
+    {"question": "On Android/iOS the evening card only shows when opened from the notification. Should it also show if the user opens Task Dump during the 30-minute window?", "blocking": false},
+    {"question": "\"Later\" on the review card and \"Not tonight\" are stored per device, not synced. Is that fine?", "blocking": false},
+    {"question": "\"Keep for later\" in the review flow only skips the task in that session. Should a kept task be left out of the next review for a while?", "blocking": false}
+  ],
+  "review_items": [
+    "Task Dump with waiting dump tasks: the review card copy, and the slot time against your real free time today.",
+    "Review & place: the order, Place opening Create Task pre-filled (today's date for tasks that fit), the dump task moving to Cleared, Keep, Delete with Undo, and the end state.",
+    "Home on a fresh week: \"Plan my week\" opens the review flow with week scope.",
+    "Typing a dump task: the When/By when chips, This week saving the end of your planning week, Pick a date, and the row tags (including a past due date).",
+    "Voice Dump review step: the chips and the saved values.",
+    "With a Sleep task tonight and notifications on: the notification 30 min before, its tap opening the evening card, and Not tonight. Also move the Sleep task and confirm the notification follows.",
+    "Web: open Task Dump in the 30 minutes before Sleep and check the card appears."
+  ],
+  "platforms_run": [],
+  "left_for_later": [
+    "Interactive smoke tests on an Android emulator, an iOS simulator and Chrome. Only builds were run unattended: web --wasm, iOS simulator and Android debug APK all succeeded.",
+    "A Settings toggle for evening_dump_enabled (P14c). The stored value is already respected.",
+    "Editing when/by-when on an existing dump task.",
+    "Analytics events for review and evening-dump usage."
+  ]
+}

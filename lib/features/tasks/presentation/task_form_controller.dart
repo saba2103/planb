@@ -10,11 +10,14 @@ import 'package:planb/core/theme/label_colour.dart';
 import 'package:planb/core/time/clock_provider.dart';
 import 'package:planb/core/time/date_math.dart';
 import 'package:planb/core/time/day_policy.dart';
+import 'package:planb/core/time/duration_hint.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
 import 'package:planb/features/settings/data/label_model.dart';
 import 'package:planb/features/settings/data/label_repository.dart';
 import 'package:planb/features/task_dump/data/dump_task_repository.dart';
+import 'package:planb/features/tasks/data/checkin_repository.dart';
 import 'package:planb/features/tasks/data/task_repository.dart';
+import 'package:planb/features/tasks/domain/leisure_labels.dart';
 import 'package:planb/features/tasks/domain/task_form_state.dart';
 import 'package:planb/features/tasks/domain/task_kind.dart';
 import 'package:planb/features/tasks/domain/task_reminder_option.dart';
@@ -22,6 +25,46 @@ import 'package:planb/features/tasks/domain/task_repeat_option.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'task_form_controller.g.dart';
+
+/// Suggested values shown on top of a task's saved values when the Edit Task
+/// screen opens (Home slack note, Q30). Nothing is written until the user
+/// saves. Round-trips through the edit route's query so it survives a web
+/// refresh. Never carries titles.
+@immutable
+class TaskEditPrefill {
+  const TaskEditPrefill({this.durationMin, this.date});
+
+  /// Reads `prefillDuration` / `prefillDate`; returns `null` when neither
+  /// holds a valid value.
+  static TaskEditPrefill? fromQueryParameters(Map<String, String> query) {
+    final duration = int.tryParse(query[durationKey] ?? '');
+    final date = TaskFormController._tryParseIsoDate(query[dateKey]);
+    final validDuration = duration != null && duration > 0 ? duration : null;
+    if (validDuration == null && date == null) return null;
+    return TaskEditPrefill(durationMin: validDuration, date: date);
+  }
+
+  static const String durationKey = 'prefillDuration';
+  static const String dateKey = 'prefillDate';
+
+  final int? durationMin;
+  final DateTime? date;
+
+  Map<String, String> toQueryParameters() => <String, String>{
+    if (durationMin != null) durationKey: '$durationMin',
+    if (date != null) dateKey: formatIsoDate(date!),
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TaskEditPrefill &&
+          durationMin == other.durationMin &&
+          date == other.date;
+
+  @override
+  int get hashCode => Object.hash(durationMin, date);
+}
 
 /// Launch arguments for `/task/new` and `/task/:id/edit`.
 @immutable
@@ -35,12 +78,14 @@ class TaskFormLaunchArgs {
     this.initialKind = TaskKind.fixed,
     this.initialRepeatPreset,
   }) : editId = null,
-       initialScope = null;
+       initialScope = null,
+       prefill = null;
 
   const TaskFormLaunchArgs.edit({
     required String this.editId,
     this.date,
     this.initialScope,
+    this.prefill,
   }) : startMinute = null,
        durationMin = null,
        title = null,
@@ -58,6 +103,9 @@ class TaskFormLaunchArgs {
   final TaskRepeatPreset? initialRepeatPreset;
   final SeriesEditScope? initialScope;
 
+  /// Edit only: suggested values applied over the loaded task.
+  final TaskEditPrefill? prefill;
+
   bool get isEdit => editId != null && editId!.isNotEmpty;
 
   @override
@@ -72,7 +120,8 @@ class TaskFormLaunchArgs {
           fromDumpId == other.fromDumpId &&
           initialKind == other.initialKind &&
           initialRepeatPreset == other.initialRepeatPreset &&
-          initialScope == other.initialScope;
+          initialScope == other.initialScope &&
+          prefill == other.prefill;
 
   @override
   int get hashCode => Object.hash(
@@ -85,6 +134,7 @@ class TaskFormLaunchArgs {
     initialKind,
     initialRepeatPreset,
     initialScope,
+    prefill,
   );
 }
 
@@ -104,8 +154,17 @@ class TaskSaveOutcome {
 class TaskFormController extends _$TaskFormController {
   int _feedbackGeneration = 0;
 
+  /// Past occurrences with check-ins, loaded once for the "usually takes"
+  /// hint. `null` until loaded.
+  List<DurationHintSample>? _hintSamples;
+  Timer? _hintDebounce;
+
+  /// Delay before recomputing the hint while the user types a title.
+  static const Duration hintDebounce = Duration(milliseconds: 400);
+
   @override
   TaskFormState build(TaskFormLaunchArgs args) {
+    ref.onDispose(() => _hintDebounce?.cancel());
     final clock = ref.read(clockProvider);
     final profile = ref.read(currentProfileProvider).asData?.value;
     final policy = DayPolicy(timeZone: profile?.timeZone ?? 'UTC');
@@ -183,6 +242,7 @@ class TaskFormController extends _$TaskFormController {
     }
     if (!ref.mounted) return;
     await _refreshScheduleFeedback();
+    await _loadHintSamples();
   }
 
   Future<void> _loadEditTarget(
@@ -204,12 +264,19 @@ class TaskFormController extends _$TaskFormController {
         return;
       }
       final engine = ref.read(recurrenceEngineProvider);
-      state = TaskFormState.fromEditTarget(
+      final loaded = TaskFormState.fromEditTarget(
         target: target,
         recurrenceEngine: engine,
         fixedScope: args.initialScope,
       );
+      final prefill = args.prefill;
+      state = loaded.copyWith(
+        isLeisure: _isLeisureLabelId(loaded.labelId),
+        durationMin: prefill?.durationMin?.clamp(1, kMaxTaskDurationMin),
+        date: prefill?.date == null ? null : dateOnly(prefill!.date!),
+      );
       await _refreshScheduleFeedback();
+      await _loadHintSamples();
     } on Object {
       if (!ref.mounted) return;
       state = state.copyWith(
@@ -225,6 +292,17 @@ class TaskFormController extends _$TaskFormController {
       clearTitleError: true,
       clearGeneralError: true,
     );
+    _hintDebounce?.cancel();
+    _hintDebounce = Timer(hintDebounce, () {
+      if (ref.mounted) _recomputeHint();
+    });
+  }
+
+  /// Applies the "usually takes" duration from the current hint.
+  void applyDurationHint() {
+    final hint = state.durationHint;
+    if (hint == null) return;
+    setDurationMin(hint.typicalMin);
   }
 
   void setDate(DateTime value) {
@@ -261,6 +339,7 @@ class TaskFormController extends _$TaskFormController {
       clearConflict: kind == TaskKind.flexible,
       clearGeneralError: true,
     );
+    _applyLeisureDefault();
     unawaited(_refreshScheduleFeedback());
   }
 
@@ -271,6 +350,7 @@ class TaskFormController extends _$TaskFormController {
         clearRemindOffsetMin: true,
         clearConflict: true,
         clearGeneralError: true,
+        startTimeSetByUser: false,
       );
       unawaited(_refreshScheduleFeedback());
       return;
@@ -294,6 +374,7 @@ class TaskFormController extends _$TaskFormController {
       remindOffsetMin: nextRemind,
       clearRemindOffsetMin: nextRemind == null,
       clearGeneralError: true,
+      startTimeSetByUser: true,
     );
     unawaited(_refreshScheduleFeedback());
   }
@@ -304,16 +385,92 @@ class TaskFormController extends _$TaskFormController {
       clearDurationError: true,
       clearGeneralError: true,
     );
+    _recomputeHint();
     unawaited(_refreshScheduleFeedback());
   }
 
-  void setLabelId(String? labelId) {
+  void setLabelId(String? labelId, {LabelModel? label}) {
     state = state.copyWith(
       labelId: labelId,
       clearLabelId: labelId == null,
       clearGeneralError: true,
+      isLeisure: label != null
+          ? isLeisureLabel(label)
+          : _isLeisureLabelId(labelId),
     );
+    _applyLeisureDefault();
     unawaited(_refreshScheduleFeedback());
+  }
+
+  bool _isLeisureLabelId(String? labelId) {
+    if (labelId == null) return false;
+    final labels =
+        ref.read(labelsStreamProvider).asData?.value ?? const <LabelModel>[];
+    for (final label in labels) {
+      if (label.id == labelId) return isLeisureLabel(label);
+    }
+    return false;
+  }
+
+  /// Leisure = Anytime: a Flexible task with a leisure label drops a start
+  /// time the user didn't pick in this form. The user can still add one.
+  // PRODUCT-QUESTION: a start time pre-filled from a tapped Calendar hour or
+  // free slot is treated as a default and cleared for leisure tasks.
+  void _applyLeisureDefault() {
+    if (state.isEdit ||
+        !state.isLeisureFlexible ||
+        !state.hasTime ||
+        state.startTimeSetByUser) {
+      return;
+    }
+    state = state.copyWith(
+      clearStartMinute: true,
+      clearRemindOffsetMin: true,
+      clearConflict: true,
+    );
+  }
+
+  Future<void> _loadHintSamples() async {
+    try {
+      final checkins = await ref
+          .read(checkinRepositoryProvider)
+          .getAllActiveCheckins();
+      DateTime? from;
+      DateTime? to;
+      for (final c in checkins) {
+        final d = c.occurrenceDate;
+        if (d == null) continue;
+        if (from == null || d.isBefore(from)) from = d;
+        if (to == null || d.isAfter(to)) to = d;
+      }
+      if (from == null || to == null) {
+        _hintSamples = const <DurationHintSample>[];
+      } else {
+        final tasks = await ref
+            .read(taskRepositoryProvider)
+            .getRange(addDays(from, -1), addDays(to, 1));
+        _hintSamples = DurationHintCalculator.buildSamples(
+          tasks: tasks,
+          checkins: checkins,
+        );
+      }
+    } on Object {
+      _hintSamples = const <DurationHintSample>[];
+    }
+    if (ref.mounted) _recomputeHint();
+  }
+
+  void _recomputeHint() {
+    final samples = _hintSamples;
+    if (samples == null) return;
+    final hint = DurationHintCalculator.compute(
+      title: state.title,
+      seriesId: state.editTarget?.series?.id,
+      plannedDurationMin: state.durationMin,
+      samples: samples,
+    );
+    if (hint == state.durationHint) return;
+    state = state.copyWith(durationHint: hint, clearDurationHint: hint == null);
   }
 
   void setRepeat(TaskRepeatConfig repeat) {
@@ -385,7 +542,7 @@ class TaskFormController extends _$TaskFormController {
             sortOrder: nextOrder,
           );
       if (!ref.mounted) return (label: created, error: null);
-      setLabelId(created.id);
+      setLabelId(created.id, label: created);
       return (label: created, error: null);
     } on Object {
       return (label: null, error: 'Could not save label. Please try again.');

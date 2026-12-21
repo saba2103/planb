@@ -1,0 +1,32 @@
+{"summary": "Built R6 Charts (D08). Day: a 'Your 24 hours' radial (custom painter, midnight at the top, slices coloured by label, tap a slice for task, time and label, inner ring for time passed today, 'still ahead' in the centre, faded evening part of tasks that count tomorrow) and a Planned vs completed split (as planned / ran over / skipped / no check-in, with the 'No check-in still counts as completed…' copy), followed by the existing By label and Available time by hour cards. Week: totals row, a Week intensity heatmap (custom painter, 3-hour rows with midnight at the top, one filter at a time: Fixed / Flexible / Free, tap a cell, one insight line), time allocation, 'How realistic were your plans?' (share of checked tasks as planned, plus the repeat that ran over most with 'Plan 1h 20m'; after a confirm dialog that changes the series from today on), and the available time trend. Weekly review: shows at the top of Week > Overview on Mondays, or from a new 'Last week' pill on Home's fresh-start card (/charts?review=week). It has last week in three numbers (planned, dump tasks placed, % as planned), 'Plan this week' (opens the P13b review flow), an 'N dump tasks waiting' chip, 'Repeats you kept' (labelled 'Phase 4 preview' as in Figma, forgiving copy, kept vs skipped dots, no streak storage), and Insights. Month keeps P09a and adds the completion split. Everything is calculated in pure Dart (lib/features/charts/domain/charts_revamp.dart). The Week range now loads 12 weeks of history for the typical length and last week. Every new card has a screen-reader summary. dart format clean, flutter analyze 0 issues, 720/720 tests pass (12 new unit tests including a 90-day perf test under 300 ms, 8 new widget tests including a real in-memory PowerSync series update, and 18 new goldens).",
+ "deviations": [
+  "The Day view drops the P09a Fixed/Flexible donut card, and the Week view drops the P09a planned-vs-completed bar card. The R6 frames replace them with the radial, the completion split and the realism card.",
+  "The weekly review sits on top of Week > Overview (the frame shows it under the Patterns chip). On tablet/desktop it sits above the week dashboard.",
+  "'Repeats you kept' only lists Flexible repeats (Fixed repeats have no check-in, so they would always be 7 of 7). It shows up to 4 rows. Its copy is 'N of M · all kept' or 'N of M · X miss(es) forgiven'. Figma's 'streak safe' isn't used because no streaks are stored.",
+  "'Plan 1h 20m' uses the 'This and following tasks' scope from today, so past occurrences keep their planned length.",
+  "The realism row only shows the Plan button when the duration-hint rules (at least 3 check-ins, at least 10m difference) suggest a longer length. Otherwise it says 'Not enough check-ins yet to suggest a new length.'",
+  "Heatmap filter chips use the shared 44 px PlanBChipSm (black when selected) instead of the yellow pill in the frame. The Free layer uses green.",
+  "The radial adds a line for untimed tasks ('+ N Anytime tasks (Xh) not on the clock'). On days other than today the centre shows planned hours ('planned') instead of 'still ahead'.",
+  "Home's fresh-start card gets a third pill, 'Last week', that opens the review. P12a fresh-start goldens were regenerated.",
+  "Verified Android, iOS and web by building only (unattended). Nothing was launched interactively."
+ ],
+ "product_questions": [
+  {"question": "'Plan 1h 20m' changes the repeat from today on (This and following tasks), so past weeks keep their numbers. Should it change all tasks instead?", "blocking": false},
+  {"question": "The weekly review uses ISO Monday weeks (Charts weeks are Monday–Sunday) even when the profile's week_start is Sunday. Should it follow week_start?", "blocking": false},
+  {"question": "'Repeats you kept' lists Flexible repeats only and uses 'all kept' / 'N misses forgiven' instead of 'streak safe'. Is that OK?", "blocking": false},
+  {"question": "'% as planned' = as planned ÷ (as planned + ran over + skipped). No check-in is left out. Confirm.", "blocking": false},
+  {"question": "The intensity insight copy for each layer is ours ('X has the most Fixed time', 'X has almost no Flexible time' under 1h, 'X has the most free time'). Confirm.", "blocking": false}
+ ],
+ "review_items": [
+  "Charts > Day today: radial slices, tap a slice, the inner ring time, the 'still ahead' value, and the completion split after a few check-ins (Skipped shows red and isn't counted).",
+  "Charts > Week: switch the Fixed / Flexible / Free heatmap filters, tap a cell, and check the realism card for a repeat you checked in as 'Ran over' 3+ times. Tap 'Plan …', cancel, then confirm and check the next occurrence's length.",
+  "On a Monday (or Home fresh-start card > 'Last week'): the weekly review numbers, the 'Plan this week' flow and the Repeats you kept dots.",
+  "Charts > Month: the new completion split card.",
+  "Tablet and desktop layouts for Day and Week, in dark mode."
+ ],
+ "platforms_run": ["android", "ios", "web"],
+ "left_for_later": [
+  "Interactive device and browser smoke tests (builds only in this run).",
+  "Analytics events for the realism Plan action and the weekly review (no titles).",
+  "Physical mid-range Android profile trace. The 300 ms check is a unit perf test of the calculations."
+ ]}

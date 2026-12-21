@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
+import 'package:planb/features/task_dump/domain/dump_by_when.dart';
 import 'package:planb/features/task_dump/domain/voice_dump_models.dart';
+import 'package:planb/features/task_dump/presentation/dump_revamp_widgets.dart';
 import 'package:planb/features/task_dump/presentation/task_dump_providers.dart';
 
 /// Outcome returned when the [VoiceDumpSheet] closes.
@@ -14,9 +16,15 @@ sealed class VoiceDumpSheetOutcome {
 
 /// User approved and saved a transcribed voice dump title.
 class VoiceDumpSavedOutcome extends VoiceDumpSheetOutcome {
-  const VoiceDumpSavedOutcome(this.title);
+  const VoiceDumpSavedOutcome(
+    this.title, {
+    this.hints = DumpCaptureHints.empty,
+  });
 
   final String title;
+
+  /// Optional when + by-when picked in the review step.
+  final DumpCaptureHints hints;
 }
 
 /// User opted to type a dump task instead (focuses the bottom text input).
@@ -27,7 +35,10 @@ class VoiceDumpTypeInsteadOutcome extends VoiceDumpSheetOutcome {
 /// Interactive Voice Dump bottom sheet connected to
 /// [voiceDumpControllerProvider].
 class VoiceDumpSheet extends ConsumerStatefulWidget {
-  const VoiceDumpSheet({super.key});
+  const VoiceDumpSheet({this.today, super.key});
+
+  /// When set, the review step offers the when + by-when chips.
+  final DateTime? today;
 
   @override
   ConsumerState<VoiceDumpSheet> createState() => _VoiceDumpSheetState();
@@ -36,6 +47,7 @@ class VoiceDumpSheet extends ConsumerStatefulWidget {
 class _VoiceDumpSheetState extends ConsumerState<VoiceDumpSheet> {
   late final TextEditingController _reviewController;
   bool _settingsUnavailableHint = false;
+  DumpCaptureHints _hints = DumpCaptureHints.empty;
 
   @override
   void initState() {
@@ -112,7 +124,7 @@ class _VoiceDumpSheetState extends ConsumerState<VoiceDumpSheet> {
       onSaveToDump: () {
         final text = _reviewController.text.trim();
         if (text.isEmpty) return;
-        _close(VoiceDumpSavedOutcome(text));
+        _close(VoiceDumpSavedOutcome(text, hints: _hints));
       },
       onTypeInstead: () {
         unawaited(controller.cancel());
@@ -120,6 +132,14 @@ class _VoiceDumpSheetState extends ConsumerState<VoiceDumpSheet> {
       },
       onTryAgain: () => unawaited(controller.recordAgain()),
       onOpenSettings: () => unawaited(_handleOpenSettings()),
+      reviewExtras: widget.today == null
+          ? null
+          : DumpWhenByWhenPicker(
+              hints: _hints,
+              today: widget.today!,
+              decorated: false,
+              onChanged: (next) => setState(() => _hints = next),
+            ),
     );
   }
 }
@@ -144,8 +164,12 @@ class VoiceDumpSheetContent extends StatelessWidget {
     required this.onOpenSettings,
     this.reviewController,
     this.settingsUnavailableHint = false,
+    this.reviewExtras,
     super.key,
   });
+
+  /// Optional content under the review field (when + by-when chips).
+  final Widget? reviewExtras;
 
   final VoiceDumpState state;
   final TextEditingController? reviewController;
@@ -461,6 +485,10 @@ class VoiceDumpSheetContent extends StatelessWidget {
             color: colors.textSecondary,
           ),
         ),
+        if (reviewExtras != null) ...[
+          const SizedBox(height: PlanBPrimitives.spacing3),
+          reviewExtras!,
+        ],
         const SizedBox(height: PlanBPrimitives.spacing5),
         _AdaptiveButtonPair(
           secondary: _VoiceOutlineButton(

@@ -380,3 +380,444 @@ abstract class _$HomeDonutSelectionController
     return element.handleCreate(ref, build);
   }
 }
+
+/// On-device [FreshStartStore] persisting seen week/month fresh-start periods.
+
+@ProviderFor(freshStartStore)
+final freshStartStoreProvider = FreshStartStoreProvider._();
+
+/// On-device [FreshStartStore] persisting seen week/month fresh-start periods.
+
+final class FreshStartStoreProvider
+    extends
+        $FunctionalProvider<FreshStartStore, FreshStartStore, FreshStartStore>
+    with $Provider<FreshStartStore> {
+  /// On-device [FreshStartStore] persisting seen week/month fresh-start periods.
+  FreshStartStoreProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'freshStartStoreProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$freshStartStoreHash();
+
+  @$internal
+  @override
+  $ProviderElement<FreshStartStore> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  FreshStartStore create(Ref ref) {
+    return freshStartStore(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(FreshStartStore value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<FreshStartStore>(value),
+    );
+  }
+}
+
+String _$freshStartStoreHash() => r'8530c06387484f5b450762968ce13de0d91ee833';
+
+/// Reactive seen fresh-start period keys loaded from [freshStartStoreProvider].
+
+@ProviderFor(FreshStartSeenPeriods)
+final freshStartSeenPeriodsProvider = FreshStartSeenPeriodsProvider._();
+
+/// Reactive seen fresh-start period keys loaded from [freshStartStoreProvider].
+final class FreshStartSeenPeriodsProvider
+    extends $AsyncNotifierProvider<FreshStartSeenPeriods, Set<String>> {
+  /// Reactive seen fresh-start period keys loaded from [freshStartStoreProvider].
+  FreshStartSeenPeriodsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'freshStartSeenPeriodsProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$freshStartSeenPeriodsHash();
+
+  @$internal
+  @override
+  FreshStartSeenPeriods create() => FreshStartSeenPeriods();
+}
+
+String _$freshStartSeenPeriodsHash() =>
+    r'83911b1585df3761ba080bda8582ff0fcf9247f6';
+
+/// Reactive seen fresh-start period keys loaded from [freshStartStoreProvider].
+
+abstract class _$FreshStartSeenPeriods extends $AsyncNotifier<Set<String>> {
+  FutureOr<Set<String>> build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<AsyncValue<Set<String>>, Set<String>>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<AsyncValue<Set<String>>, Set<String>>,
+              AsyncValue<Set<String>>,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
+/// Session-only set of dismissed past-task check-in target keys.
+///
+/// Dismissing a check-in card writes nothing to SQLite — the task still has no
+/// check-in and still counts as completed.
+
+@ProviderFor(HomeDismissedCheckinKeys)
+final homeDismissedCheckinKeysProvider = HomeDismissedCheckinKeysProvider._();
+
+/// Session-only set of dismissed past-task check-in target keys.
+///
+/// Dismissing a check-in card writes nothing to SQLite — the task still has no
+/// check-in and still counts as completed.
+final class HomeDismissedCheckinKeysProvider
+    extends $NotifierProvider<HomeDismissedCheckinKeys, Set<String>> {
+  /// Session-only set of dismissed past-task check-in target keys.
+  ///
+  /// Dismissing a check-in card writes nothing to SQLite — the task still has no
+  /// check-in and still counts as completed.
+  HomeDismissedCheckinKeysProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'homeDismissedCheckinKeysProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$homeDismissedCheckinKeysHash();
+
+  @$internal
+  @override
+  HomeDismissedCheckinKeys create() => HomeDismissedCheckinKeys();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(Set<String> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<Set<String>>(value),
+    );
+  }
+}
+
+String _$homeDismissedCheckinKeysHash() =>
+    r'55315b45c001ded0402a4a3c4a5a359588ac1cd4';
+
+/// Session-only set of dismissed past-task check-in target keys.
+///
+/// Dismissing a check-in card writes nothing to SQLite — the task still has no
+/// check-in and still counts as completed.
+
+abstract class _$HomeDismissedCheckinKeys extends $Notifier<Set<String>> {
+  Set<String> build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<Set<String>, Set<String>>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<Set<String>, Set<String>>,
+              Set<String>,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
+/// Watches active check-ins for today from local PowerSync SQLite.
+
+@ProviderFor(homeTodayCheckins)
+final homeTodayCheckinsProvider = HomeTodayCheckinsProvider._();
+
+/// Watches active check-ins for today from local PowerSync SQLite.
+
+final class HomeTodayCheckinsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<TaskCheckinModel>>,
+          List<TaskCheckinModel>,
+          Stream<List<TaskCheckinModel>>
+        >
+    with
+        $FutureModifier<List<TaskCheckinModel>>,
+        $StreamProvider<List<TaskCheckinModel>> {
+  /// Watches active check-ins for today from local PowerSync SQLite.
+  HomeTodayCheckinsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'homeTodayCheckinsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$homeTodayCheckinsHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<List<TaskCheckinModel>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<List<TaskCheckinModel>> create(Ref ref) {
+    return homeTodayCheckins(ref);
+  }
+}
+
+String _$homeTodayCheckinsHash() => r'5910ad0e38fae0b2fd9c6af741447a4fc9a40afc';
+
+/// Watches active (non-cleared, non-deleted) dump tasks for Fresh Start fit
+/// evaluation.
+
+@ProviderFor(homeActiveDumpTasks)
+final homeActiveDumpTasksProvider = HomeActiveDumpTasksProvider._();
+
+/// Watches active (non-cleared, non-deleted) dump tasks for Fresh Start fit
+/// evaluation.
+
+final class HomeActiveDumpTasksProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<DumpTaskModel>>,
+          List<DumpTaskModel>,
+          Stream<List<DumpTaskModel>>
+        >
+    with
+        $FutureModifier<List<DumpTaskModel>>,
+        $StreamProvider<List<DumpTaskModel>> {
+  /// Watches active (non-cleared, non-deleted) dump tasks for Fresh Start fit
+  /// evaluation.
+  HomeActiveDumpTasksProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'homeActiveDumpTasksProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$homeActiveDumpTasksHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<List<DumpTaskModel>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<List<DumpTaskModel>> create(Ref ref) {
+    return homeActiveDumpTasks(ref);
+  }
+}
+
+String _$homeActiveDumpTasksHash() =>
+    r'278e4ee97948e55e6af356d493a29801413fef1f';
+
+/// Watches resolved tasks for the current planning week (plus the following
+/// day for midnight-crossing spillover) for Fresh Start weekly free-time fit.
+
+@ProviderFor(homeWeekTasks)
+final homeWeekTasksProvider = HomeWeekTasksProvider._();
+
+/// Watches resolved tasks for the current planning week (plus the following
+/// day for midnight-crossing spillover) for Fresh Start weekly free-time fit.
+
+final class HomeWeekTasksProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<DayTask>>,
+          List<DayTask>,
+          Stream<List<DayTask>>
+        >
+    with $FutureModifier<List<DayTask>>, $StreamProvider<List<DayTask>> {
+  /// Watches resolved tasks for the current planning week (plus the following
+  /// day for midnight-crossing spillover) for Fresh Start weekly free-time fit.
+  HomeWeekTasksProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'homeWeekTasksProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$homeWeekTasksHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<List<DayTask>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<List<DayTask>> create(Ref ref) {
+    return homeWeekTasks(ref);
+  }
+}
+
+String _$homeWeekTasksHash() => r'6eec05161d07fb90cbd8871e689f1ad13347c773';
+
+/// Complete reactive [HomeRevampSnapshot] combining today's schedule, R1
+/// Countdown payoff, Slack note, Past task check-in, Fresh Start, and
+/// Wind-down with strict priority order and 2-card cap.
+
+@ProviderFor(homeRevampSnapshot)
+final homeRevampSnapshotProvider = HomeRevampSnapshotProvider._();
+
+/// Complete reactive [HomeRevampSnapshot] combining today's schedule, R1
+/// Countdown payoff, Slack note, Past task check-in, Fresh Start, and
+/// Wind-down with strict priority order and 2-card cap.
+
+final class HomeRevampSnapshotProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<HomeRevampSnapshot>,
+          AsyncValue<HomeRevampSnapshot>,
+          AsyncValue<HomeRevampSnapshot>
+        >
+    with $Provider<AsyncValue<HomeRevampSnapshot>> {
+  /// Complete reactive [HomeRevampSnapshot] combining today's schedule, R1
+  /// Countdown payoff, Slack note, Past task check-in, Fresh Start, and
+  /// Wind-down with strict priority order and 2-card cap.
+  HomeRevampSnapshotProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'homeRevampSnapshotProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$homeRevampSnapshotHash();
+
+  @$internal
+  @override
+  $ProviderElement<AsyncValue<HomeRevampSnapshot>> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  AsyncValue<HomeRevampSnapshot> create(Ref ref) {
+    return homeRevampSnapshot(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(AsyncValue<HomeRevampSnapshot> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<AsyncValue<HomeRevampSnapshot>>(
+        value,
+      ),
+    );
+  }
+}
+
+String _$homeRevampSnapshotHash() =>
+    r'cf2ebf48644904fb3ff57cce2abb4c2d6a1f791c';
+
+/// Coordinates local-first SQLite mutations triggered by Home's R1 cards:
+/// Past task check-ins (with Undo) and Fresh Start dismissal. Slack
+/// suggestions open the Edit Task screen instead (Q30).
+
+@ProviderFor(HomeRevampActionsController)
+final homeRevampActionsControllerProvider =
+    HomeRevampActionsControllerProvider._();
+
+/// Coordinates local-first SQLite mutations triggered by Home's R1 cards:
+/// Past task check-ins (with Undo) and Fresh Start dismissal. Slack
+/// suggestions open the Edit Task screen instead (Q30).
+final class HomeRevampActionsControllerProvider
+    extends $NotifierProvider<HomeRevampActionsController, void> {
+  /// Coordinates local-first SQLite mutations triggered by Home's R1 cards:
+  /// Past task check-ins (with Undo) and Fresh Start dismissal. Slack
+  /// suggestions open the Edit Task screen instead (Q30).
+  HomeRevampActionsControllerProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'homeRevampActionsControllerProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$homeRevampActionsControllerHash();
+
+  @$internal
+  @override
+  HomeRevampActionsController create() => HomeRevampActionsController();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(void value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<void>(value),
+    );
+  }
+}
+
+String _$homeRevampActionsControllerHash() =>
+    r'f134b64e4dada451db2d81e4a5f2e750b21a5276';
+
+/// Coordinates local-first SQLite mutations triggered by Home's R1 cards:
+/// Past task check-ins (with Undo) and Fresh Start dismissal. Slack
+/// suggestions open the Edit Task screen instead (Q30).
+
+abstract class _$HomeRevampActionsController extends $Notifier<void> {
+  void build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<void, void>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<void, void>,
+              void,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}

@@ -6,9 +6,10 @@ import 'package:planb/core/widgets/planb_button.dart';
 import 'package:planb/features/notifications/domain/notification_permission_state.dart';
 import 'package:planb/features/notifications/presentation/notification_providers.dart';
 
-/// Simple system-style notification permission explainer dialog (used by
-/// Onboarding P08a and Settings P09b while R5 revamp screen `2209:78716` is
-/// pending review per D07).
+/// Simple system-style notification permission explainer dialog.
+///
+/// Onboarding now uses the R5 Notifications step (`2209:78716`, P14a); this
+/// dialog is kept for asking outside onboarding.
 ///
 /// Explains PlanB's three local offline reminder types before triggering the
 /// native OS / browser permission prompt.

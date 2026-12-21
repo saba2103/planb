@@ -1,0 +1,26 @@
+{"summary": "Built R3 Todo (D05). A progress card at the top of the Todo list shows today's todos only (\"2 of 4 done · 2 to go today\", a green bar, and a calm line that changes by stage: just started, halfway, one left, all done). Overdue and other days' todos never count, and it rolls over at midnight via the injected clock. The add-todo input shows \"When will you do it? Optional\" chips (Morning / Afternoon / Evening / Any time; tap again to clear) while you're typing, stored in todos.when_slot through the existing repository. Rows with a when show a small tag. Within a date group, open todos sort by when (morning, afternoon, evening, any, none) with manual order kept inside each; ticked todos stay at the bottom. The inline edit now has the same chips, so editing can change or clear the when. Home and Available time are untouched. Domain logic is pure Dart (TodoProgress, TodoWhenSlot.sortRank). format/analyze clean, 621/621 tests pass.",
+ "deviations": [
+  "No sun emoji/icon on the Morning chip: with it the four chips wrap to two lines on a 390px phone.",
+  "Chips use the shared PlanBChipSm (44px tap target, 12px text) with a new optional selectedColor (Todo green) instead of Figma's smaller 11px chips.",
+  "The chips band shows only while the input is focused, has text or has a when picked (Figma shows it with the keyboard up).",
+  "Ticked todos stay at the bottom of each date group; when sorting applies within open and within ticked todos.",
+  "Figma's group headings \"Today · 2 of 4 done\" were not added; group headings are unchanged from P07a.",
+  "Copy for just started, one left and all done is ours; Figma only shows the halfway line."
+ ],
+ "product_questions": [
+  {"question": "Should ticked todos stay at the bottom of a date group (current), or should the when sort win over ticked/unticked?", "blocking": false},
+  {"question": "Confirm progress copy for the other stages: \"Just getting going. Start with the easiest one.\" / \"One left. You’re nearly there.\" / \"All done for today. Enjoy the rest of it.\"", "blocking": false},
+  {"question": "Should the date group heading also show \"· 2 of 4 done\" like the Figma frame?", "blocking": false}
+ ],
+ "review_items": [
+  "Todo tab: progress card with 0, 2, 3 and all of today's todos ticked; overdue todos should not change it.",
+  "Tap the input: when chips appear above it; pick Afternoon, add, and check the tag and position of the new row.",
+  "Edit a todo from the ⋮ menu: change or clear its when.",
+  "Tablet/desktop Todo: progress card at the top of the todos card."
+ ],
+ "platforms_run": [],
+ "left_for_later": [
+  "Interactive smoke tests on an Android emulator, iOS simulator and Chrome (only builds were run: web --wasm, iOS simulator, Android debug APK).",
+  "Analytics for when slot usage (not added; titles are never logged)."
+ ]
+}

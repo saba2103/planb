@@ -409,3 +409,54 @@ extension PlanBSettingsAnalytics on PlanBAnalytics {
     });
   }
 }
+
+/// Typed, privacy-safe Home R1 card analytics helpers.
+///
+/// Intentionally omits task titles, dump titles, and label names so personal
+/// text can never be logged.
+extension PlanBHomeRevampAnalytics on PlanBAnalytics {
+  void trackHomeCardShown({
+    required String cardType,
+    int? availableMin,
+    int? overByMin,
+    int? suggestionCount,
+    int? waitingDumpCount,
+    int? fittingDumpCount,
+    String? trigger,
+    String? countdownFormat,
+    String? taskDurationBucket,
+    bool? hasTopLabel,
+    bool? hasNextFixed,
+  }) {
+    track('home_card_shown', <String, Object?>{
+      'card_type': cardType,
+      'available_min': ?availableMin,
+      'over_by_min': ?overByMin,
+      'suggestion_count': ?suggestionCount,
+      'waiting_dump_count': ?waitingDumpCount,
+      'fitting_dump_count': ?fittingDumpCount,
+      'trigger': ?trigger,
+      'countdown_format': ?countdownFormat,
+      'duration_bucket': ?taskDurationBucket,
+      'has_top_label': ?hasTopLabel,
+      'has_next_fixed': ?hasNextFixed,
+    });
+  }
+
+  void trackHomeCardTapped({
+    required String cardType,
+    required String action,
+    String? taskDurationBucket,
+    String? outcome,
+    int? actualDurationMin,
+  }) {
+    track('home_card_tapped', <String, Object?>{
+      'card_type': cardType,
+      'action': action,
+      'duration_bucket': ?taskDurationBucket,
+      'outcome': ?outcome,
+      if (actualDurationMin != null)
+        'actual_duration_bucket': durationBucket(actualDurationMin),
+    });
+  }
+}

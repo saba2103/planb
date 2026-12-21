@@ -9,6 +9,7 @@ import 'package:planb/features/task_dump/data/speech_to_text_voice_service.dart'
 import 'package:planb/features/task_dump/data/system_settings_opener.dart';
 import 'package:planb/features/task_dump/domain/dump_list_snapshot.dart';
 import 'package:planb/features/task_dump/domain/dump_task_source.dart';
+import 'package:planb/features/task_dump/domain/dump_when_slot.dart';
 import 'package:planb/features/task_dump/domain/voice_dump_models.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -51,6 +52,8 @@ class TaskDumpActionsController extends _$TaskDumpActionsController {
   Future<DumpTaskModel?> addDumpTask({
     required String title,
     DumpTaskSource source = DumpTaskSource.typed,
+    DumpWhenSlot? whenSlot,
+    DateTime? dueDate,
   }) async {
     final trimmed = title.trim();
     if (trimmed.isEmpty) return null;
@@ -62,7 +65,13 @@ class TaskDumpActionsController extends _$TaskDumpActionsController {
 
     final created = await ref
         .read(dumpTaskRepositoryProvider)
-        .createDumpTaskAtTop(userId: userId, title: trimmed, source: source);
+        .createDumpTaskAtTop(
+          userId: userId,
+          title: trimmed,
+          source: source,
+          whenSlot: whenSlot,
+          dueDate: dueDate,
+        );
     ref.read(planBAnalyticsProvider).trackDumpCreated(source: source);
     return created;
   }

@@ -12,6 +12,7 @@ import 'package:planb/core/time/clock_provider.dart';
 import 'package:planb/core/time/date_math.dart';
 import 'package:planb/core/time/day_policy.dart';
 import 'package:planb/core/time/duration_formatting.dart';
+import 'package:planb/core/time/duration_hint.dart';
 import 'package:planb/core/widgets/widgets.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
 import 'package:planb/features/settings/data/label_model.dart';
@@ -376,6 +377,16 @@ class _CreateEditTaskSheetState extends ConsumerState<CreateEditTaskSheet> {
                               ),
                             ),
 
+                            // 4b. "Usually takes" hint (R2)
+                            if (state.durationHint != null) ...[
+                              const SizedBox(height: PlanBPrimitives.spacing4),
+                              _UsuallyTakesHint(
+                                title: state.title.trim(),
+                                hint: state.durationHint!,
+                                onUse: controller.applyDurationHint,
+                              ),
+                            ],
+
                             // 5a. Conflict card
                             if (state.conflict != null) ...[
                               const SizedBox(height: PlanBPrimitives.spacing4),
@@ -479,6 +490,10 @@ class _CreateEditTaskSheetState extends ConsumerState<CreateEditTaskSheet> {
                                 isPlaceholder:
                                     !state.hasTime ||
                                     state.effectiveRemindOffsetMin == null,
+                                helperText: state.kind == TaskKind.fixed
+                                    ? 'Default for timed Fixed tasks. '
+                                          'Change it per task.'
+                                    : 'Off by default for Flexible tasks.',
                               ),
                             ),
 
@@ -912,6 +927,22 @@ class _TimeAndDurationSection extends StatelessWidget {
                   color: colors.textError,
                 ),
               )
+            else if (highlightFixedTime)
+              Text(
+                'Boosts follow-through',
+                key: const Key('create_task_fixed_time_nudge'),
+                style: PlanBTypography.captionsMedium.copyWith(
+                  color: colors.textError,
+                ),
+              )
+            else if (!state.hasTime && state.isLeisureFlexible)
+              Text(
+                'Leisure = Anytime',
+                key: const Key('create_task_leisure_anytime'),
+                style: PlanBTypography.captionsMedium.copyWith(
+                  color: colors.textSecondary,
+                ),
+              )
             else if (!state.hasTime && state.kind == TaskKind.flexible)
               Text(
                 'Optional',
@@ -1090,15 +1121,6 @@ class _TimeAndDurationSection extends StatelessWidget {
             );
           },
         ),
-        if (highlightFixedTime) ...[
-          const SizedBox(height: PlanBPrimitives.spacing2),
-          Text(
-            'Fixed tasks work best with a time',
-            style: PlanBTypography.captionsMedium.copyWith(
-              color: colors.textError,
-            ),
-          ),
-        ],
         if (state.durationError != null) ...[
           const SizedBox(height: PlanBPrimitives.spacing2),
           Text(
@@ -1535,7 +1557,16 @@ class _StatusInfoBanner extends StatelessWidget {
     final colors = theme.colors;
     final impact = state.budgetImpact;
 
-    if (!state.hasTime) {
+    if (!state.hasTime && state.isLeisureFlexible) {
+      return _InfoPill(
+        key: const Key('create_task_leisure_info'),
+        backgroundColor: colors.surfaceBrandTint,
+        iconColor: colors.textBrand,
+        text: 'Free time doesn\u2019t need a timestamp. You can still add one.',
+      );
+    }
+
+    if (!state.hasTime && state.kind == TaskKind.flexible) {
       final isToday = isSameCalendarDate(state.effectiveCountDate, today);
       final groupName = isToday ? 'Anytime today' : 'Anytime';
       return _InfoPill(
@@ -1572,9 +1603,106 @@ class _StatusInfoBanner extends StatelessWidget {
   }
 }
 
+/// "Usually takes" duration hint card (R2, Figma `2196:78768`).
+class _UsuallyTakesHint extends StatelessWidget {
+  const _UsuallyTakesHint({
+    required this.title,
+    required this.hint,
+    required this.onUse,
+  });
+
+  final String title;
+  final DurationHint hint;
+  final VoidCallback onUse;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.planBColors;
+    final typical = formatDurationLower(hint.typicalMin);
+    final basis = hint.ranOverCount > 0
+        ? 'Based on your last ${hint.sampleCount} \u00b7 from '
+              '\u201cran over\u201d check-ins'
+        : 'Based on your last ${hint.sampleCount} check-ins';
+    return Container(
+      key: const Key('create_task_duration_hint'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: PlanBPrimitives.spacing3,
+        vertical: PlanBPrimitives.spacing2,
+      ),
+      decoration: BoxDecoration(
+        color: colors.surfaceTertiaryLight,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Your $title tasks usually run $typical',
+                  style: PlanBTypography.paragraphSmMedium.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: colors.textDefault,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  basis,
+                  style: PlanBTypography.captionsRegular.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: PlanBPrimitives.spacing2),
+          Semantics(
+            button: true,
+            label: 'Use $typical',
+            child: InkWell(
+              key: const Key('create_task_duration_hint_use'),
+              onTap: onUse,
+              borderRadius: BorderRadius.circular(PlanBPrimitives.border100),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: PlanBMetrics.layoutMinTapTarget,
+                ),
+                child: Center(
+                  widthFactor: 1,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: PlanBPrimitives.spacing3,
+                      vertical: PlanBPrimitives.spacing1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceBrand,
+                      borderRadius: BorderRadius.circular(
+                        PlanBPrimitives.border100,
+                      ),
+                    ),
+                    child: Text(
+                      'Use $typical',
+                      style: PlanBTypography.captionsMedium.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: colors.textOnBrand,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _InfoPill extends StatelessWidget {
   const _InfoPill({
     required this.backgroundColor,
+    super.key,
     required this.iconColor,
     required this.text,
   });

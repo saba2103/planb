@@ -18,6 +18,10 @@ const _postgresBooleanColumns = <String>{
   'notify_morning_enabled',
   'notify_evening_enabled',
   'is_cancelled',
+  'evening_dump_enabled',
+  'new_week_prompt_enabled',
+  'checkin_enabled',
+  'slack_note_enabled',
 };
 
 /// Minimal session snapshot required by [SupabaseConnector.fetchCredentials].

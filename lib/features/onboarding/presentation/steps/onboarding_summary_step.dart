@@ -7,9 +7,12 @@ import 'package:planb/core/theme/tokens.dart';
 import 'package:planb/core/time/date_math.dart';
 import 'package:planb/core/time/duration_formatting.dart';
 import 'package:planb/features/onboarding/domain/onboarding_models.dart';
+import 'package:planb/features/onboarding/domain/research_note.dart';
+import 'package:planb/features/onboarding/presentation/widgets/why_this_works.dart';
 
-/// Step 8 of 8 — Typical weekday summary backed by P04's `DayBudget`, matching
-/// Figma `PlanB/Onboarding-Summary` (`2178:71543`).
+/// Step 9 of 9 — head start: the routine just entered shown as time already
+/// planned, backed by P04's `DayBudget`, matching the R5 frame
+/// `Revamp/Onboarding-Headstart` (`2195:78876`).
 class OnboardingSummaryStep extends StatelessWidget {
   const OnboardingSummaryStep({required this.summary, super.key});
 
@@ -20,24 +23,18 @@ class OnboardingSummaryStep extends StatelessWidget {
     final theme = context.planB;
     final colors = theme.colors;
     final weekday = summary.weekdayBudget;
-    final weekend = summary.weekendBudget;
+    final copy = headStartCopy(summary);
 
     final fixedText = formatDurationLower(weekday.fixedMin);
     final flexibleText = formatDurationLower(weekday.flexibleMin);
     final availableText = formatDurationLower(weekday.availableMin);
-    final weekendAvailableText = formatDurationLower(weekend.availableMin);
-
-    final weekendCaption = weekend.availableMin > weekday.availableMin
-        ? 'Weekends have more free time: about $weekendAvailableText available.'
-        : weekend.availableMin == weekday.availableMin
-        ? 'Weekends have the same schedule: $weekendAvailableText available.'
-        : 'Weekends have about $weekendAvailableText available.';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Here\u2019s your typical weekday',
+          copy.title,
+          key: const Key('onboarding_head_start_title'),
           style: PlanBTypography.h5.copyWith(
             color: colors.textDefault,
             height: 1.2,
@@ -45,7 +42,8 @@ class OnboardingSummaryStep extends StatelessWidget {
         ),
         const SizedBox(height: PlanBPrimitives.spacing3),
         Text(
-          'Your routine is in. Everything else is yours to plan.',
+          copy.subtitle,
+          key: const Key('onboarding_head_start_subtitle'),
           style: PlanBTypography.bodyRegular.copyWith(
             color: colors.textSecondary,
           ),
@@ -156,11 +154,16 @@ class OnboardingSummaryStep extends StatelessWidget {
         ),
         const SizedBox(height: PlanBPrimitives.spacing4),
         Text(
-          weekendCaption,
+          copy.weekendLine,
           key: const Key('onboarding_summary_weekend_caption'),
           style: PlanBTypography.paragraphSmMedium.copyWith(
             color: colors.textSecondary,
           ),
+        ),
+        const SizedBox(height: PlanBPrimitives.spacing2),
+        const WhyThisWorksLink(
+          note: ResearchNote.headStart,
+          label: 'Why we show this',
         ),
       ],
     );

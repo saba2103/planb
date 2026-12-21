@@ -2,7 +2,10 @@ import 'package:planb/core/db/database_provider.dart';
 import 'package:planb/core/time/clock.dart';
 import 'package:planb/core/time/clock_provider.dart';
 import 'package:planb/features/settings/data/profile_model.dart';
+import 'package:planb/features/settings/domain/countdown_format.dart';
+import 'package:planb/features/settings/domain/nudge_settings.dart';
 import 'package:planb/features/settings/domain/theme_preference.dart';
+import 'package:planb/features/settings/domain/week_start.dart';
 import 'package:powersync/powersync.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -74,6 +77,12 @@ class ProfileRepository {
     String notifyMorningTime = '08:00:00',
     bool notifyEveningEnabled = true,
     String notifyEveningTime = '20:00:00',
+    CountdownFormat countdownFormat = CountdownFormat.decimal,
+    bool eveningDumpEnabled = true,
+    bool newWeekPromptEnabled = true,
+    bool checkinEnabled = true,
+    bool slackNoteEnabled = true,
+    WeekStart weekStart = WeekStart.monday,
   }) async {
     final db = _requireDb;
     final now = clock.nowUtc();
@@ -87,8 +96,10 @@ class ProfileRepository {
           id, user_id, display_name, time_zone, onboarding_done, theme,
           notify_task_default_min, notify_morning_enabled, notify_morning_time,
           notify_evening_enabled, notify_evening_time,
+          countdown_format, evening_dump_enabled, new_week_prompt_enabled,
+          checkin_enabled, slack_note_enabled, week_start,
           created_at, updated_at, deleted_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
         ''',
         <Object?>[
           userId,
@@ -102,6 +113,12 @@ class ProfileRepository {
           notifyMorningTime,
           if (notifyEveningEnabled) 1 else 0,
           notifyEveningTime,
+          countdownFormat.key,
+          if (eveningDumpEnabled) 1 else 0,
+          if (newWeekPromptEnabled) 1 else 0,
+          if (checkinEnabled) 1 else 0,
+          if (slackNoteEnabled) 1 else 0,
+          weekStart.key,
           nowIso,
           nowIso,
         ],
@@ -118,6 +135,12 @@ class ProfileRepository {
         notifyMorningTime: notifyMorningTime,
         notifyEveningEnabled: notifyEveningEnabled,
         notifyEveningTime: notifyEveningTime,
+        countdownFormat: countdownFormat,
+        eveningDumpEnabled: eveningDumpEnabled,
+        newWeekPromptEnabled: newWeekPromptEnabled,
+        checkinEnabled: checkinEnabled,
+        slackNoteEnabled: slackNoteEnabled,
+        weekStart: weekStart,
         createdAt: now,
         updatedAt: now,
       );
@@ -135,6 +158,12 @@ class ProfileRepository {
           notify_morning_time = ?,
           notify_evening_enabled = ?,
           notify_evening_time = ?,
+          countdown_format = ?,
+          evening_dump_enabled = ?,
+          new_week_prompt_enabled = ?,
+          checkin_enabled = ?,
+          slack_note_enabled = ?,
+          week_start = ?,
           updated_at = ?
       WHERE id = ? AND deleted_at IS NULL
       ''',
@@ -148,6 +177,12 @@ class ProfileRepository {
         notifyMorningTime,
         if (notifyEveningEnabled) 1 else 0,
         notifyEveningTime,
+        countdownFormat.key,
+        if (eveningDumpEnabled) 1 else 0,
+        if (newWeekPromptEnabled) 1 else 0,
+        if (checkinEnabled) 1 else 0,
+        if (slackNoteEnabled) 1 else 0,
+        weekStart.key,
         nowIso,
         userId,
       ],
@@ -162,6 +197,12 @@ class ProfileRepository {
       notifyMorningTime: notifyMorningTime,
       notifyEveningEnabled: notifyEveningEnabled,
       notifyEveningTime: notifyEveningTime,
+      countdownFormat: countdownFormat,
+      eveningDumpEnabled: eveningDumpEnabled,
+      newWeekPromptEnabled: newWeekPromptEnabled,
+      checkinEnabled: checkinEnabled,
+      slackNoteEnabled: slackNoteEnabled,
+      weekStart: weekStart,
       updatedAt: now,
     );
   }
@@ -313,6 +354,134 @@ class ProfileRepository {
     );
     return existing.copyWith(theme: theme, updatedAt: now);
   }
+
+  /// Watches the revamp countdown, planning-week, and nudge preferences for
+  /// [userId] (falling back to defaults if the profile has not synced yet).
+  Stream<NudgeSettings> watchNudgeSettings(String userId) {
+    return watchProfile(userId).map(NudgeSettings.fromProfile);
+  }
+
+  /// Reads the revamp countdown, planning-week, and nudge preferences once.
+  Future<NudgeSettings> getNudgeSettings(String userId) async {
+    return NudgeSettings.fromProfile(await getProfile(userId));
+  }
+
+  Future<CountdownFormat> getCountdownFormat(String userId) async =>
+      (await getNudgeSettings(userId)).countdownFormat;
+
+  Future<WeekStart> getWeekStart(String userId) async =>
+      (await getNudgeSettings(userId)).weekStart;
+
+  Future<bool> isEveningDumpEnabled(String userId) async =>
+      (await getNudgeSettings(userId)).eveningDumpEnabled;
+
+  Future<bool> isNewWeekPromptEnabled(String userId) async =>
+      (await getNudgeSettings(userId)).newWeekPromptEnabled;
+
+  Future<bool> isCheckinEnabled(String userId) async =>
+      (await getNudgeSettings(userId)).checkinEnabled;
+
+  Future<bool> isSlackNoteEnabled(String userId) async =>
+      (await getNudgeSettings(userId)).slackNoteEnabled;
+
+  /// Updates any subset of the revamp countdown, week-start, and nudge
+  /// preferences on `profiles` in local SQLite.
+  Future<ProfileModel> updateNudgeSettings({
+    required String userId,
+    CountdownFormat? countdownFormat,
+    bool? eveningDumpEnabled,
+    bool? newWeekPromptEnabled,
+    bool? checkinEnabled,
+    bool? slackNoteEnabled,
+    WeekStart? weekStart,
+  }) async {
+    final db = _requireDb;
+    final existing = await getProfile(userId);
+    if (existing == null) {
+      return await upsertProfile(
+        userId: userId,
+        countdownFormat: countdownFormat ?? CountdownFormat.decimal,
+        eveningDumpEnabled: eveningDumpEnabled ?? true,
+        newWeekPromptEnabled: newWeekPromptEnabled ?? true,
+        checkinEnabled: checkinEnabled ?? true,
+        slackNoteEnabled: slackNoteEnabled ?? true,
+        weekStart: weekStart ?? WeekStart.monday,
+      );
+    }
+
+    final nextFormat = countdownFormat ?? existing.countdownFormat;
+    final nextEveningDump = eveningDumpEnabled ?? existing.eveningDumpEnabled;
+    final nextNewWeek = newWeekPromptEnabled ?? existing.newWeekPromptEnabled;
+    final nextCheckin = checkinEnabled ?? existing.checkinEnabled;
+    final nextSlackNote = slackNoteEnabled ?? existing.slackNoteEnabled;
+    final nextWeekStart = weekStart ?? existing.weekStart;
+    final now = clock.nowUtc();
+    final nowIso = now.toIso8601String();
+
+    await db.execute(
+      '''
+      UPDATE profiles
+      SET countdown_format = ?,
+          evening_dump_enabled = ?,
+          new_week_prompt_enabled = ?,
+          checkin_enabled = ?,
+          slack_note_enabled = ?,
+          week_start = ?,
+          updated_at = ?
+      WHERE id = ? AND deleted_at IS NULL
+      ''',
+      <Object?>[
+        nextFormat.key,
+        if (nextEveningDump) 1 else 0,
+        if (nextNewWeek) 1 else 0,
+        if (nextCheckin) 1 else 0,
+        if (nextSlackNote) 1 else 0,
+        nextWeekStart.key,
+        nowIso,
+        userId,
+      ],
+    );
+
+    return existing.copyWith(
+      countdownFormat: nextFormat,
+      eveningDumpEnabled: nextEveningDump,
+      newWeekPromptEnabled: nextNewWeek,
+      checkinEnabled: nextCheckin,
+      slackNoteEnabled: nextSlackNote,
+      weekStart: nextWeekStart,
+      updatedAt: now,
+    );
+  }
+
+  Future<ProfileModel> updateCountdownFormat({
+    required String userId,
+    required CountdownFormat format,
+  }) => updateNudgeSettings(userId: userId, countdownFormat: format);
+
+  Future<ProfileModel> updateEveningDumpEnabled({
+    required String userId,
+    required bool enabled,
+  }) => updateNudgeSettings(userId: userId, eveningDumpEnabled: enabled);
+
+  Future<ProfileModel> updateNewWeekPromptEnabled({
+    required String userId,
+    required bool enabled,
+  }) => updateNudgeSettings(userId: userId, newWeekPromptEnabled: enabled);
+
+  Future<ProfileModel> updateCheckinEnabled({
+    required String userId,
+    required bool enabled,
+  }) => updateNudgeSettings(userId: userId, checkinEnabled: enabled);
+
+  Future<ProfileModel> updateSlackNoteEnabled({
+    required String userId,
+    required bool enabled,
+  }) => updateNudgeSettings(userId: userId, slackNoteEnabled: enabled);
+
+  Future<ProfileModel> updateWeekStart({
+    required String userId,
+    required WeekStart weekStart,
+  }) => updateNudgeSettings(userId: userId, weekStart: weekStart);
 
   /// Soft-deletes the profile row (`deleted_at = now`).
   Future<void> softDeleteProfile(String userId) async {

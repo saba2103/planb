@@ -133,6 +133,10 @@ void main() {
                 'onboarding_done': 1,
                 'notify_morning_enabled': 0,
                 'notify_evening_enabled': 1,
+                'evening_dump_enabled': 0,
+                'new_week_prompt_enabled': 1,
+                'checkin_enabled': 0,
+                'slack_note_enabled': 1,
               },
             ),
             CrudEntry(
@@ -161,6 +165,10 @@ void main() {
         expect(transport.ops[0].data?['onboarding_done'], isTrue);
         expect(transport.ops[0].data?['notify_morning_enabled'], isFalse);
         expect(transport.ops[0].data?['notify_evening_enabled'], isTrue);
+        expect(transport.ops[0].data?['evening_dump_enabled'], isFalse);
+        expect(transport.ops[0].data?['new_week_prompt_enabled'], isTrue);
+        expect(transport.ops[0].data?['checkin_enabled'], isFalse);
+        expect(transport.ops[0].data?['slack_note_enabled'], isTrue);
 
         expect(transport.ops[1].kind, 'patch');
         expect(transport.ops[1].table, 'tasks');

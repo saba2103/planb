@@ -575,12 +575,21 @@ void main() {
       await tester.tap(find.byKey(const Key('onboarding_primary_cta')));
       await _pumpFrames(tester);
 
-      // Notification hook fired right after Step 7!
+      // Step 8: Notifications ask. Hook still not fired until Allow.
+      expect(find.text('Want a nudge at the right moments?'), findsOneWidget);
+      expect(find.text('Step 8 of 9'), findsOneWidget);
+      expect(notifHook.callCount, 0);
+      await tester.tap(find.text('Allow notifications'));
+      await _pumpFrames(tester);
       expect(notifHook.callCount, 1);
 
-      // Step 8: Summary shows DayBudget totals (20h 30m Fixed, 3h 30m
+      // Step 9: Head start shows DayBudget totals (20h 30m Fixed, 3h 30m
       // Available).
-      expect(find.text('Here\u2019s your typical weekday'), findsOneWidget);
+      expect(
+        find.text('Your weekday is already 20h 30m planned'),
+        findsOneWidget,
+      );
+      expect(find.text('Step 9 of 9'), findsOneWidget);
       expect(find.text('20h 30m'), findsOneWidget);
       expect(find.text('3h 30m'), findsWidgets);
       expect(find.text('Start Planning'), findsOneWidget);
@@ -681,7 +690,7 @@ void main() {
 
     // Resumed directly at Step 6!
     expect(find.text('When do you usually sleep?'), findsOneWidget);
-    expect(find.text('Step 6 of 8'), findsOneWidget);
+    expect(find.text('Step 6 of 9'), findsOneWidget);
 
     // Back returns to Step 5 (Labels).
     await tester.tap(find.byKey(const Key('onboarding_back_button')));
@@ -823,9 +832,13 @@ void main() {
       await _pumpFrames(tester, count: 8);
       expect(find.text('Evening walk'), findsOneWidget);
 
-      // Advance to Summary -> tap Start Planning -> failing repo shows calm
-      // error banner without throwing.
+      // Advance to Notifications -> Not now -> Head start -> tap Start
+      // Planning -> failing repo shows calm error banner without throwing.
       await tester.tap(find.byKey(const Key('onboarding_primary_cta')));
+      await _pumpFrames(tester);
+      await tester.tap(
+        find.byKey(const Key('onboarding_notifications_not_now')),
+      );
       await _pumpFrames(tester);
       await tester.tap(find.byKey(const Key('onboarding_primary_cta')));
       await _pumpFrames(tester);
@@ -833,7 +846,7 @@ void main() {
     },
   );
 
-  testWidgets('all 8 steps render without overflow at 200% text scale', (
+  testWidgets('all 9 steps render without overflow at 200% text scale', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 850);

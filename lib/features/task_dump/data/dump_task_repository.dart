@@ -1,10 +1,12 @@
 import 'package:planb/core/db/database_provider.dart';
 import 'package:planb/core/db/id_generator.dart';
+import 'package:planb/core/db/json_converters.dart';
 import 'package:planb/core/time/clock.dart';
 import 'package:planb/core/time/clock_provider.dart';
 import 'package:planb/features/task_dump/data/dump_task_model.dart';
 import 'package:planb/features/task_dump/domain/dump_list_snapshot.dart';
 import 'package:planb/features/task_dump/domain/dump_task_source.dart';
+import 'package:planb/features/task_dump/domain/dump_when_slot.dart';
 import 'package:planb/features/tasks/data/task_model.dart';
 import 'package:planb/features/tasks/data/task_series_model.dart';
 import 'package:powersync/powersync.dart';
@@ -225,22 +227,37 @@ class DumpTaskRepository {
     required String title,
     DumpTaskSource source = DumpTaskSource.typed,
     int sortOrder = 0,
+    DumpWhenSlot? whenSlot,
+    DateTime? dueDate,
   }) async {
     final db = _requireDb;
     final id = idGenerator.nextId();
     final now = clock.nowUtc();
     final nowIso = now.toIso8601String();
     final trimmed = title.trim();
+    final dueDateStr = dueDate == null
+        ? null
+        : DateOnlyConverter.formatDateOnly(dueDate);
 
     await db.execute(
       '''
       INSERT INTO dump_tasks (
-        id, user_id, title, source, sort_order,
+        id, user_id, title, source, sort_order, when_slot, due_date,
         cleared_at, cleared_task_id, cleared_series_id,
         created_at, updated_at, deleted_at
-      ) VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, NULL)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, NULL)
       ''',
-      <Object?>[id, userId, trimmed, source.name, sortOrder, nowIso, nowIso],
+      <Object?>[
+        id,
+        userId,
+        trimmed,
+        source.name,
+        sortOrder,
+        whenSlot?.key,
+        dueDateStr,
+        nowIso,
+        nowIso,
+      ],
     );
 
     return DumpTaskModel(
@@ -249,6 +266,10 @@ class DumpTaskRepository {
       title: trimmed,
       source: source,
       sortOrder: sortOrder,
+      whenSlot: whenSlot,
+      dueDate: dueDateStr == null
+          ? null
+          : DateOnlyConverter.parseDateOnly(dueDateStr),
       createdAt: now,
       updatedAt: now,
     );
@@ -260,12 +281,17 @@ class DumpTaskRepository {
     required String userId,
     required String title,
     DumpTaskSource source = DumpTaskSource.typed,
+    DumpWhenSlot? whenSlot,
+    DateTime? dueDate,
   }) async {
     final db = _requireDb;
     final id = idGenerator.nextId();
     final now = clock.nowUtc();
     final nowIso = now.toIso8601String();
     final trimmed = title.trim();
+    final dueDateStr = dueDate == null
+        ? null
+        : DateOnlyConverter.formatDateOnly(dueDate);
 
     late final int sortOrder;
     await db.writeTransaction((tx) async {
@@ -282,12 +308,22 @@ class DumpTaskRepository {
       await tx.execute(
         '''
         INSERT INTO dump_tasks (
-          id, user_id, title, source, sort_order,
+          id, user_id, title, source, sort_order, when_slot, due_date,
           cleared_at, cleared_task_id, cleared_series_id,
           created_at, updated_at, deleted_at
-        ) VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, NULL)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, NULL)
         ''',
-        <Object?>[id, userId, trimmed, source.name, sortOrder, nowIso, nowIso],
+        <Object?>[
+          id,
+          userId,
+          trimmed,
+          source.name,
+          sortOrder,
+          whenSlot?.key,
+          dueDateStr,
+          nowIso,
+          nowIso,
+        ],
       );
     });
 
@@ -297,6 +333,10 @@ class DumpTaskRepository {
       title: trimmed,
       source: source,
       sortOrder: sortOrder,
+      whenSlot: whenSlot,
+      dueDate: dueDateStr == null
+          ? null
+          : DateOnlyConverter.parseDateOnly(dueDateStr),
       createdAt: now,
       updatedAt: now,
     );
@@ -306,23 +346,64 @@ class DumpTaskRepository {
     final db = _requireDb;
     final now = clock.nowUtc();
     final nowIso = now.toIso8601String();
+    final dueDateStr = dumpTask.dueDate == null
+        ? null
+        : DateOnlyConverter.formatDateOnly(dumpTask.dueDate!);
 
     await db.execute(
       '''
       UPDATE dump_tasks
-      SET title = ?, source = ?, sort_order = ?, updated_at = ?
+      SET title = ?, source = ?, sort_order = ?, when_slot = ?, due_date = ?,
+          updated_at = ?
       WHERE id = ? AND deleted_at IS NULL
       ''',
       <Object?>[
         dumpTask.title.trim(),
         dumpTask.source.name,
         dumpTask.sortOrder,
+        dumpTask.whenSlot?.key,
+        dueDateStr,
         nowIso,
         dumpTask.id,
       ],
     );
 
     return dumpTask.copyWith(title: dumpTask.title.trim(), updatedAt: now);
+  }
+
+  /// Updates (or clears) the optional `when_slot` and/or `due_date` on a dump
+  /// task.
+  Future<void> updateDumpTaskScheduleHints(
+    String id, {
+    bool updateWhenSlot = false,
+    DumpWhenSlot? whenSlot,
+    bool updateDueDate = false,
+    DateTime? dueDate,
+  }) async {
+    if (!updateWhenSlot && !updateDueDate) return;
+    final db = _requireDb;
+    final nowIso = clock.nowUtc().toIso8601String();
+    final sets = <String>[];
+    final params = <Object?>[];
+    if (updateWhenSlot) {
+      sets.add('when_slot = ?');
+      params.add(whenSlot?.key);
+    }
+    if (updateDueDate) {
+      sets.add('due_date = ?');
+      params.add(
+        dueDate == null ? null : DateOnlyConverter.formatDateOnly(dueDate),
+      );
+    }
+    sets.add('updated_at = ?');
+    params
+      ..add(nowIso)
+      ..add(id);
+    await db.execute(
+      'UPDATE dump_tasks SET ${sets.join(', ')} '
+      'WHERE id = ? AND deleted_at IS NULL',
+      params,
+    );
   }
 
   /// Updates only the title of an active dump task.

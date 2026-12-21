@@ -65,7 +65,8 @@ jobs:
           STAGING_PROJECT_REF: ${{ secrets.STAGING_PROJECT_REF }}
         run: >
           supabase functions deploy delete-account
-          --project-ref "$STAGING_PROJECT_REF"
+          --remote="$STAGING_PROJECT_REF"
+          --yes
 
   verify-before-prod:
     name: Verify migrations & RLS tests before production deploy
@@ -131,4 +132,5 @@ jobs:
           PROD_PROJECT_REF: ${{ secrets.PROD_PROJECT_REF }}
         run: >
           supabase functions deploy delete-account
-          --project-ref "$PROD_PROJECT_REF"
+          --remote="$PROD_PROJECT_REF"
+          --yes

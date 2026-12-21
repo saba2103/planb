@@ -64,15 +64,17 @@ final class DeviceTimeZoneResolverProvider
 String _$deviceTimeZoneResolverHash() =>
     r'ac697cc2c91393812edd5ea83d22cf11eb29d0b4';
 
-/// Provides the notification permission hook invoked right after Step 7
-/// (Routine), wired to P08b's `flutter_local_notifications` + Web helper.
+/// Provides the notification permission hook invoked from the Notifications
+/// step (right after Routine), wired to P08b's `flutter_local_notifications`
+/// and Web helper.
 
 @ProviderFor(notificationPermissionRequester)
 final notificationPermissionRequesterProvider =
     NotificationPermissionRequesterProvider._();
 
-/// Provides the notification permission hook invoked right after Step 7
-/// (Routine), wired to P08b's `flutter_local_notifications` + Web helper.
+/// Provides the notification permission hook invoked from the Notifications
+/// step (right after Routine), wired to P08b's `flutter_local_notifications`
+/// and Web helper.
 
 final class NotificationPermissionRequesterProvider
     extends
@@ -82,8 +84,9 @@ final class NotificationPermissionRequesterProvider
           NotificationPermissionRequester
         >
     with $Provider<NotificationPermissionRequester> {
-  /// Provides the notification permission hook invoked right after Step 7
-  /// (Routine), wired to P08b's `flutter_local_notifications` + Web helper.
+  /// Provides the notification permission hook invoked from the Notifications
+  /// step (right after Routine), wired to P08b's `flutter_local_notifications`
+  /// and Web helper.
   NotificationPermissionRequesterProvider._()
     : super(
         from: null,
@@ -124,20 +127,20 @@ String _$notificationPermissionRequesterHash() =>
     r'b9c2a91863738c4bd6745d6c30528dc0bd56b679';
 
 /// State controller managing resumable onboarding state, Step 1 profile
-/// identity save, Step 7 -> Step 8 notification permission prompt hook, and
-/// Step 8 atomic database commit.
+/// identity save, the Notifications step permission prompt, and the final
+/// atomic database commit.
 
 @ProviderFor(OnboardingController)
 final onboardingControllerProvider = OnboardingControllerProvider._();
 
 /// State controller managing resumable onboarding state, Step 1 profile
-/// identity save, Step 7 -> Step 8 notification permission prompt hook, and
-/// Step 8 atomic database commit.
+/// identity save, the Notifications step permission prompt, and the final
+/// atomic database commit.
 final class OnboardingControllerProvider
     extends $NotifierProvider<OnboardingController, OnboardingUiState> {
   /// State controller managing resumable onboarding state, Step 1 profile
-  /// identity save, Step 7 -> Step 8 notification permission prompt hook, and
-  /// Step 8 atomic database commit.
+  /// identity save, the Notifications step permission prompt, and the final
+  /// atomic database commit.
   OnboardingControllerProvider._()
     : super(
         from: null,
@@ -166,11 +169,11 @@ final class OnboardingControllerProvider
 }
 
 String _$onboardingControllerHash() =>
-    r'53408d1d61cc0e5ca30885b377387d8aee2d50e9';
+    r'a6bfde914ff8411b8e9eb9cc464ceae456d4c9c2';
 
 /// State controller managing resumable onboarding state, Step 1 profile
-/// identity save, Step 7 -> Step 8 notification permission prompt hook, and
-/// Step 8 atomic database commit.
+/// identity save, the Notifications step permission prompt, and the final
+/// atomic database commit.
 
 abstract class _$OnboardingController extends $Notifier<OnboardingUiState> {
   OnboardingUiState build();
@@ -190,13 +193,13 @@ abstract class _$OnboardingController extends $Notifier<OnboardingUiState> {
   }
 }
 
-/// Live computed Step 8 summary backed by P04's [DayBudget] and
+/// Live computed head start summary backed by P04's [DayBudget] and
 /// [RecurrenceEngine].
 
 @ProviderFor(onboardingSummary)
 final onboardingSummaryProvider = OnboardingSummaryProvider._();
 
-/// Live computed Step 8 summary backed by P04's [DayBudget] and
+/// Live computed head start summary backed by P04's [DayBudget] and
 /// [RecurrenceEngine].
 
 final class OnboardingSummaryProvider
@@ -207,7 +210,7 @@ final class OnboardingSummaryProvider
           OnboardingSummary
         >
     with $Provider<OnboardingSummary> {
-  /// Live computed Step 8 summary backed by P04's [DayBudget] and
+  /// Live computed head start summary backed by P04's [DayBudget] and
   /// [RecurrenceEngine].
   OnboardingSummaryProvider._()
     : super(

@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:planb/core/db/json_converters.dart';
 import 'package:planb/features/task_dump/domain/dump_task_source.dart';
+import 'package:planb/features/task_dump/domain/dump_when_slot.dart';
 
 part 'dump_task_model.freezed.dart';
 part 'dump_task_model.g.dart';
@@ -25,6 +26,8 @@ abstract class DumpTaskModel with _$DumpTaskModel {
     required DateTime updatedAt,
     @Default(DumpTaskSource.typed) DumpTaskSource source,
     @JsonKey(name: 'sort_order') @Default(0) int sortOrder,
+    @JsonKey(name: 'when_slot') DumpWhenSlot? whenSlot,
+    @JsonKey(name: 'due_date') @NullableDateOnlyConverter() DateTime? dueDate,
     @JsonKey(name: 'cleared_at')
     @NullableUtcDateTimeConverter()
     DateTime? clearedAt,
