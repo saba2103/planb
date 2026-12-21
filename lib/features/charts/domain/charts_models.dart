@@ -257,6 +257,7 @@ class DayChartData {
     required List<FreeSlot> freeSlots,
     required this.freeBlocksSummary,
     required this.clearedDumpCount,
+    this.checkinStats = CheckinCompletionStats.empty,
   }) : labelBreakdown = List<LabelBreakdownEntry>.unmodifiable(labelBreakdown),
        hourlyBins = List<HourlyAvailabilityBin>.unmodifiable(hourlyBins),
        freeSlots = List<FreeSlot>.unmodifiable(freeSlots);
@@ -264,6 +265,7 @@ class DayChartData {
   final ChartsDateRange range;
   final DayBudget budget;
   final CompletionSummary completion;
+  final CheckinCompletionStats checkinStats;
   final bool isToday;
   final bool isPast;
   final bool isFuture;
@@ -464,6 +466,7 @@ class WeekChartData {
     required this.patterns,
     required this.clearedDumpCount,
     required this.prevClearedDumpCount,
+    this.checkinStats = CheckinCompletionStats.empty,
   }) : days = List<ChartDaySummary>.unmodifiable(days),
        labelBreakdown = List<LabelBreakdownEntry>.unmodifiable(labelBreakdown);
 
@@ -475,6 +478,7 @@ class WeekChartData {
   final int availableMin;
   final int totalTaskCount;
   final CompletionSummary totalCompletion;
+  final CheckinCompletionStats checkinStats;
   final List<LabelBreakdownEntry> labelBreakdown;
   final String availableTrendInsight;
   final PatternsData patterns;
@@ -533,11 +537,13 @@ class MonthChartData {
     required List<MonthWeekBucket> weeklyBuckets,
     required List<LabelBreakdownEntry> labelBreakdown,
     required this.patterns,
+    this.checkinStats = CheckinCompletionStats.empty,
   }) : days = List<ChartDaySummary>.unmodifiable(days),
        weeklyBuckets = List<MonthWeekBucket>.unmodifiable(weeklyBuckets),
        labelBreakdown = List<LabelBreakdownEntry>.unmodifiable(labelBreakdown);
 
   final ChartsDateRange range;
+  final CheckinCompletionStats checkinStats;
 
   /// Number of leading empty cells before day 1 in a Monday-first calendar
   /// grid (`0` for Monday .. `6` for Sunday).

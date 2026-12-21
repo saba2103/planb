@@ -7,6 +7,8 @@ import 'package:planb/features/charts/domain/charts_models.dart';
 import 'package:planb/features/charts/domain/charts_service.dart';
 import 'package:planb/features/home/presentation/home_providers.dart';
 import 'package:planb/features/task_dump/data/dump_task_repository.dart';
+import 'package:planb/features/tasks/data/checkin_repository.dart';
+import 'package:planb/features/tasks/data/task_checkin_model.dart';
 import 'package:planb/features/tasks/data/task_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -128,6 +130,16 @@ Stream<List<DayTask>> chartsRangeTasks(Ref ref) {
       .watchRange(range.start, range.fetchEndDate);
 }
 
+/// Streams active check-ins for the active Charts range so skipped tasks are
+/// excluded from completed totals and check-in breakdowns stay reactive.
+@riverpod
+Stream<List<TaskCheckinModel>> chartsRangeCheckins(Ref ref) {
+  final range = ref.watch(chartsDateRangeProvider);
+  return ref
+      .watch(checkinRepositoryProvider)
+      .watchCheckinsInRange(range.start, range.end);
+}
+
 /// Streams UTC `cleared_at` timestamps of cleared dump tasks for Charts
 /// `"Dump tasks cleared"` metrics.
 @riverpod
@@ -136,8 +148,8 @@ Stream<List<DateTime>> chartsClearedDumpTimestamps(Ref ref) {
 }
 
 /// Computed [ChartsViewSnapshot] for the active Charts range, re-evaluated
-/// reactively whenever local tasks, cleared dump tasks, clock minute, or
-/// filter range changes.
+/// reactively whenever local tasks, check-ins, cleared dump tasks, clock
+/// minute, or filter range changes.
 @riverpod
 AsyncValue<ChartsViewSnapshot> chartsViewSnapshot(Ref ref) {
   final range = ref.watch(chartsDateRangeProvider);
@@ -148,6 +160,9 @@ AsyncValue<ChartsViewSnapshot> chartsViewSnapshot(Ref ref) {
   ref.watch(homeClockProvider);
 
   final tasksAsync = ref.watch(chartsRangeTasksProvider);
+  final checkins =
+      ref.watch(chartsRangeCheckinsProvider).asData?.value ??
+      const <TaskCheckinModel>[];
   final clearedDumpTimestamps =
       ref.watch(chartsClearedDumpTimestampsProvider).asData?.value ??
       const <DateTime>[];
@@ -159,6 +174,7 @@ AsyncValue<ChartsViewSnapshot> chartsViewSnapshot(Ref ref) {
       now: clock.now(),
       policy: policy,
       clearedDumpTimestamps: clearedDumpTimestamps,
+      checkins: checkins,
     ),
   );
 }

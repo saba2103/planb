@@ -34,6 +34,27 @@ _ProfileModel _$ProfileModelFromJson(Map<String, dynamic> json) =>
           ? true
           : const SqlBoolConverter().fromJson(json['notify_evening_enabled']),
       notifyEveningTime: json['notify_evening_time'] as String? ?? '20:00:00',
+      countdownFormat:
+          $enumDecodeNullable(
+            _$CountdownFormatEnumMap,
+            json['countdown_format'],
+          ) ??
+          CountdownFormat.decimal,
+      eveningDumpEnabled: json['evening_dump_enabled'] == null
+          ? true
+          : const SqlBoolConverter().fromJson(json['evening_dump_enabled']),
+      newWeekPromptEnabled: json['new_week_prompt_enabled'] == null
+          ? true
+          : const SqlBoolConverter().fromJson(json['new_week_prompt_enabled']),
+      checkinEnabled: json['checkin_enabled'] == null
+          ? true
+          : const SqlBoolConverter().fromJson(json['checkin_enabled']),
+      slackNoteEnabled: json['slack_note_enabled'] == null
+          ? true
+          : const SqlBoolConverter().fromJson(json['slack_note_enabled']),
+      weekStart:
+          $enumDecodeNullable(_$WeekStartEnumMap, json['week_start']) ??
+          WeekStart.monday,
       deletedAt: const NullableUtcDateTimeConverter().fromJson(
         json['deleted_at'] as String?,
       ),
@@ -59,6 +80,18 @@ Map<String, dynamic> _$ProfileModelToJson(
     instance.notifyEveningEnabled,
   ),
   'notify_evening_time': instance.notifyEveningTime,
+  'countdown_format': _$CountdownFormatEnumMap[instance.countdownFormat]!,
+  'evening_dump_enabled': const SqlBoolConverter().toJson(
+    instance.eveningDumpEnabled,
+  ),
+  'new_week_prompt_enabled': const SqlBoolConverter().toJson(
+    instance.newWeekPromptEnabled,
+  ),
+  'checkin_enabled': const SqlBoolConverter().toJson(instance.checkinEnabled),
+  'slack_note_enabled': const SqlBoolConverter().toJson(
+    instance.slackNoteEnabled,
+  ),
+  'week_start': _$WeekStartEnumMap[instance.weekStart]!,
   'deleted_at': const NullableUtcDateTimeConverter().toJson(instance.deletedAt),
 };
 
@@ -66,4 +99,15 @@ const _$ThemePreferenceEnumMap = {
   ThemePreference.light: 'light',
   ThemePreference.dark: 'dark',
   ThemePreference.system: 'system',
+};
+
+const _$CountdownFormatEnumMap = {
+  CountdownFormat.decimal: 'decimal',
+  CountdownFormat.hm: 'hm',
+  CountdownFormat.off: 'off',
+};
+
+const _$WeekStartEnumMap = {
+  WeekStart.monday: 'monday',
+  WeekStart.sunday: 'sunday',
 };

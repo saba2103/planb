@@ -357,6 +357,56 @@ final class ActiveThemePreferenceProvider
 String _$activeThemePreferenceHash() =>
     r'7cc3e984d6f7ec68347cc3076d92b51d529a631e';
 
+/// Reactive revamp countdown, planning-week, and nudge preferences derived from
+/// `profiles`.
+
+@ProviderFor(currentNudgeSettings)
+final currentNudgeSettingsProvider = CurrentNudgeSettingsProvider._();
+
+/// Reactive revamp countdown, planning-week, and nudge preferences derived from
+/// `profiles`.
+
+final class CurrentNudgeSettingsProvider
+    extends $FunctionalProvider<NudgeSettings, NudgeSettings, NudgeSettings>
+    with $Provider<NudgeSettings> {
+  /// Reactive revamp countdown, planning-week, and nudge preferences derived from
+  /// `profiles`.
+  CurrentNudgeSettingsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'currentNudgeSettingsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$currentNudgeSettingsHash();
+
+  @$internal
+  @override
+  $ProviderElement<NudgeSettings> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  NudgeSettings create(Ref ref) {
+    return currentNudgeSettings(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(NudgeSettings value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<NudgeSettings>(value),
+    );
+  }
+}
+
+String _$currentNudgeSettingsHash() =>
+    r'16fe3391e52ff7b931c3b79a6ec3223853cd926a';
+
 /// Coordinates local-first Settings mutations (profile display name, theme
 /// preference, and label create / rename / recolour / delete).
 
@@ -397,7 +447,7 @@ final class SettingsActionsControllerProvider
 }
 
 String _$settingsActionsControllerHash() =>
-    r'39c0e1d6101c0c388cddba45f6bfa1efc56582b1';
+    r'7e249374e64368e7326e39eaf91f451d854870c7';
 
 /// Coordinates local-first Settings mutations (profile display name, theme
 /// preference, and label create / rename / recolour / delete).
