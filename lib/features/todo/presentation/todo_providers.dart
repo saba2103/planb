@@ -12,6 +12,7 @@ import 'package:planb/features/home/presentation/home_providers.dart';
 import 'package:planb/features/todo/data/todo_model.dart';
 import 'package:planb/features/todo/data/todo_repository.dart';
 import 'package:planb/features/todo/domain/todo_list_snapshot.dart';
+import 'package:planb/features/todo/domain/todo_when_slot.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'todo_providers.g.dart';
@@ -54,6 +55,7 @@ class TodoActionsController extends _$TodoActionsController {
   Future<TodoModel?> addTodo({
     required String title,
     required DateTime date,
+    TodoWhenSlot? whenSlot,
   }) async {
     final trimmed = title.trim();
     if (trimmed.isEmpty) return null;
@@ -68,6 +70,7 @@ class TodoActionsController extends _$TodoActionsController {
       userId: userId,
       title: trimmed,
       date: normalizedDate,
+      whenSlot: whenSlot,
     );
 
     analytics.trackTodoCreated(
@@ -93,14 +96,22 @@ class TodoActionsController extends _$TodoActionsController {
     analytics.trackTodoToggled(isDone: nextDone, wasOverdue: wasOverdue);
   }
 
-  /// Updates [todo]'s title inline.
-  Future<void> editTodoTitle(TodoModel todo, String nextTitle) async {
-    final trimmed = nextTitle.trim();
-    if (trimmed.isEmpty || trimmed == todo.title.trim()) return;
+  /// Updates [todo]'s title and when slot inline. Unchanged fields are not
+  /// written.
+  Future<void> editTodo(
+    TodoModel todo, {
+    required String title,
+    required TodoWhenSlot? whenSlot,
+  }) async {
+    final trimmed = title.trim();
+    final titleChanged = trimmed.isNotEmpty && trimmed != todo.title.trim();
+    final whenChanged = whenSlot != todo.whenSlot;
+    if (!titleChanged && !whenChanged) return;
 
     final repo = ref.read(todoRepositoryProvider);
     final analytics = ref.read(planBAnalyticsProvider);
-    await repo.updateTodoTitle(todo.id, trimmed);
+    if (titleChanged) await repo.updateTodoTitle(todo.id, trimmed);
+    if (whenChanged) await repo.updateTodoWhenSlot(todo.id, whenSlot);
     analytics.trackTodoEdited();
   }
 

@@ -228,7 +228,7 @@ void main() {
         );
 
         expect(find.text('Create a New Task'), findsOneWidget);
-        expect(find.text('Fixed tasks work best with a time'), findsOneWidget);
+        expect(find.text('Boosts follow-through'), findsOneWidget);
         expect(find.text('Set a start time to add a reminder'), findsOneWidget);
 
         // Empty title -> calm validation error.
@@ -278,7 +278,7 @@ void main() {
         await _settleAsync(tester);
 
         expect(find.text('Anytime'), findsOneWidget);
-        expect(find.text('Fixed tasks work best with a time'), findsNothing);
+        expect(find.text('Boosts follow-through'), findsNothing);
         expect(find.textContaining('Anytime today'), findsOneWidget);
 
         // Pick 45m duration preset.
@@ -580,11 +580,12 @@ void main() {
           of: find.byKey(const PageStorageKey<String>('home_tab_scroll')),
           matching: find.byType(Scrollable),
         );
-        await tester.scrollUntilVisible(
+        await tester.dragUntilVisible(
           find.text('Add New Task'),
-          200,
-          scrollable: homeScroll,
+          homeScroll,
+          const Offset(0, -160),
         );
+        await _settleAsync(tester);
         await tester.tap(find.text('Add New Task'));
         await _settleAsync(tester);
 

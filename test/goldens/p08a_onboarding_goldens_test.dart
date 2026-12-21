@@ -26,7 +26,16 @@ class _StaticOnboardingController extends OnboardingController {
 void main() {
   for (final themeMode in const <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
     final themeName = themeMode == ThemeMode.dark ? 'dark' : 'light';
-    for (final step in OnboardingStep.values) {
+    // Steps changed by the R5 revamp (P14a) have goldens in
+    // p14a_onboarding_revamp_goldens_test.dart.
+    for (final step in OnboardingStep.values.where(
+      (s) => !const {
+        OnboardingStep.planBackwards,
+        OnboardingStep.todoDump,
+        OnboardingStep.notifications,
+        OnboardingStep.summary,
+      }.contains(s),
+    )) {
       testWidgets(
         'golden onboarding step ${step.stepNumber} (${step.name}, $themeName)',
         (tester) async {

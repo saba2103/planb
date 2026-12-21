@@ -18,7 +18,10 @@ abstract final class PlanBNotificationIds {
   static const int _eveningSpan = 1000;
 
   static const int _taskBase = 412000;
-  static const int _taskSpan = 8000;
+  static const int _taskSpan = 7000;
+
+  static const int _eveningDumpBase = 419000;
+  static const int _eveningDumpSpan = 1000;
 
   static final DateTime _epoch = DateTime.utc(2020);
 
@@ -35,6 +38,12 @@ abstract final class PlanBNotificationIds {
   static int eveningIdForDate(DateTime date) {
     final offset = daysBetween(_epoch, dateOnly(date)) % _eveningSpan;
     return _eveningBase + (offset < 0 ? offset + _eveningSpan : offset);
+  }
+
+  /// Deterministic owned ID for an evening dump prompt on the evening [date].
+  static int eveningDumpIdForDate(DateTime date) {
+    final offset = daysBetween(_epoch, dateOnly(date)) % _eveningDumpSpan;
+    return _eveningDumpBase + (offset < 0 ? offset + _eveningDumpSpan : offset);
   }
 
   /// Deterministic owned ID for a task reminder identified by [stableKey],

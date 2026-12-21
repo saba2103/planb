@@ -10,8 +10,11 @@ import 'package:planb/features/auth/presentation/auth_providers.dart';
 import 'package:planb/features/settings/data/label_model.dart';
 import 'package:planb/features/settings/data/label_repository.dart';
 import 'package:planb/features/settings/data/profile_repository.dart';
+import 'package:planb/features/settings/domain/countdown_format.dart';
+import 'package:planb/features/settings/domain/nudge_settings.dart';
 import 'package:planb/features/settings/domain/settings_models.dart';
 import 'package:planb/features/settings/domain/theme_preference.dart';
+import 'package:planb/features/settings/domain/week_start.dart';
 import 'package:planb/features/tasks/data/task_series_model.dart';
 import 'package:planb/features/tasks/data/task_series_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -97,6 +100,14 @@ AsyncValue<RoutineOverviewSnapshot> routineOverview(Ref ref) {
 ThemePreference activeThemePreference(Ref ref) {
   final mode = ref.watch(themeModeControllerProvider);
   return themeModeToThemePreference(mode);
+}
+
+/// Reactive revamp countdown, planning-week, and nudge preferences derived from
+/// `profiles`.
+@riverpod
+NudgeSettings currentNudgeSettings(Ref ref) {
+  final profile = ref.watch(currentProfileProvider).asData?.value;
+  return NudgeSettings.fromProfile(profile);
 }
 
 /// Coordinates local-first Settings mutations (profile display name, theme
@@ -232,6 +243,75 @@ class SettingsActionsController extends _$SettingsActionsController {
       return null;
     } on Object {
       return 'Could not delete that label right now. Please try again.';
+    }
+  }
+
+  Future<String?> updateCountdownFormat(CountdownFormat format) =>
+      _updateNudgeField(
+        settingKey: 'countdown_format',
+        value: format.key,
+        save: (userId) => ref
+            .read(profileRepositoryProvider)
+            .updateCountdownFormat(userId: userId, format: format),
+      );
+
+  Future<String?> updateEveningDumpEnabled(bool enabled) => _updateNudgeField(
+    settingKey: 'evening_dump_enabled',
+    value: '$enabled',
+    save: (userId) => ref
+        .read(profileRepositoryProvider)
+        .updateEveningDumpEnabled(userId: userId, enabled: enabled),
+  );
+
+  Future<String?> updateNewWeekPromptEnabled(bool enabled) => _updateNudgeField(
+    settingKey: 'new_week_prompt_enabled',
+    value: '$enabled',
+    save: (userId) => ref
+        .read(profileRepositoryProvider)
+        .updateNewWeekPromptEnabled(userId: userId, enabled: enabled),
+  );
+
+  Future<String?> updateCheckinEnabled(bool enabled) => _updateNudgeField(
+    settingKey: 'checkin_enabled',
+    value: '$enabled',
+    save: (userId) => ref
+        .read(profileRepositoryProvider)
+        .updateCheckinEnabled(userId: userId, enabled: enabled),
+  );
+
+  Future<String?> updateSlackNoteEnabled(bool enabled) => _updateNudgeField(
+    settingKey: 'slack_note_enabled',
+    value: '$enabled',
+    save: (userId) => ref
+        .read(profileRepositoryProvider)
+        .updateSlackNoteEnabled(userId: userId, enabled: enabled),
+  );
+
+  Future<String?> updateWeekStart(WeekStart weekStart) => _updateNudgeField(
+    settingKey: 'week_start',
+    value: weekStart.key,
+    save: (userId) => ref
+        .read(profileRepositoryProvider)
+        .updateWeekStart(userId: userId, weekStart: weekStart),
+  );
+
+  Future<String?> _updateNudgeField({
+    required String settingKey,
+    required String value,
+    required Future<void> Function(String userId) save,
+  }) async {
+    final userId = _activeUserId;
+    if (userId == null) {
+      return 'Sign in to update your settings.';
+    }
+    try {
+      await save(userId);
+      ref
+          .read(planBAnalyticsProvider)
+          .trackSettingsChanged(settingKey: settingKey, value: value);
+      return null;
+    } on Object {
+      return 'Could not save that setting right now. Please try again.';
     }
   }
 }

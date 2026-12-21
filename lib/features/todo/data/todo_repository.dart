@@ -4,6 +4,7 @@ import 'package:planb/core/db/json_converters.dart';
 import 'package:planb/core/time/clock.dart';
 import 'package:planb/core/time/clock_provider.dart';
 import 'package:planb/features/todo/data/todo_model.dart';
+import 'package:planb/features/todo/domain/todo_when_slot.dart';
 import 'package:powersync/powersync.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -98,6 +99,7 @@ class TodoRepository {
     required String title,
     required DateTime date,
     int sortOrder = 0,
+    TodoWhenSlot? whenSlot,
   }) async {
     final db = _requireDb;
     final id = idGenerator.nextId();
@@ -108,11 +110,20 @@ class TodoRepository {
     await db.execute(
       '''
       INSERT INTO todos (
-        id, user_id, title, date, done_at, sort_order,
+        id, user_id, title, date, done_at, sort_order, when_slot,
         created_at, updated_at, deleted_at
-      ) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, NULL)
+      ) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, NULL)
       ''',
-      <Object?>[id, userId, title.trim(), dateStr, sortOrder, nowIso, nowIso],
+      <Object?>[
+        id,
+        userId,
+        title.trim(),
+        dateStr,
+        sortOrder,
+        whenSlot?.key,
+        nowIso,
+        nowIso,
+      ],
     );
 
     return TodoModel(
@@ -121,6 +132,7 @@ class TodoRepository {
       title: title.trim(),
       date: DateOnlyConverter.parseDateOnly(dateStr),
       sortOrder: sortOrder,
+      whenSlot: whenSlot,
       createdAt: now,
       updatedAt: now,
     );
@@ -134,7 +146,8 @@ class TodoRepository {
     await db.execute(
       '''
       UPDATE todos
-      SET title = ?, date = ?, done_at = ?, sort_order = ?, updated_at = ?
+      SET title = ?, date = ?, done_at = ?, sort_order = ?, when_slot = ?,
+          updated_at = ?
       WHERE id = ? AND deleted_at IS NULL
       ''',
       <Object?>[
@@ -142,12 +155,24 @@ class TodoRepository {
         DateOnlyConverter.formatDateOnly(todo.date),
         todo.doneAt?.toUtc().toIso8601String(),
         todo.sortOrder,
+        todo.whenSlot?.key,
         nowIso,
         todo.id,
       ],
     );
 
     return todo.copyWith(title: todo.title.trim(), updatedAt: now);
+  }
+
+  /// Updates (or clears with `null`) the optional `when_slot` on a todo.
+  Future<void> updateTodoWhenSlot(String id, TodoWhenSlot? whenSlot) async {
+    final db = _requireDb;
+    final nowIso = clock.nowUtc().toIso8601String();
+    await db.execute(
+      'UPDATE todos SET when_slot = ?, updated_at = ? '
+      'WHERE id = ? AND deleted_at IS NULL',
+      <Object?>[whenSlot?.key, nowIso, id],
+    );
   }
 
   Future<void> updateTodoTitle(String id, String title) async {

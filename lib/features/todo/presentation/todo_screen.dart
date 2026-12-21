@@ -15,9 +15,11 @@ import 'package:planb/features/task_dump/presentation/task_dump_responsive_views
 import 'package:planb/features/todo/data/todo_model.dart';
 import 'package:planb/features/todo/domain/todo_filter.dart';
 import 'package:planb/features/todo/domain/todo_list_snapshot.dart';
+import 'package:planb/features/todo/domain/todo_when_slot.dart';
 import 'package:planb/features/todo/presentation/todo_date_section.dart';
 import 'package:planb/features/todo/presentation/todo_input_bar.dart';
 import 'package:planb/features/todo/presentation/todo_overdue_banner.dart';
+import 'package:planb/features/todo/presentation/todo_progress_card.dart';
 import 'package:planb/features/todo/presentation/todo_providers.dart';
 import 'package:planb/features/todo/presentation/todo_responsive_views.dart';
 
@@ -57,6 +59,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
   final Map<String, GlobalKey> _groupKeys = <String, GlobalKey>{};
 
   DateTime? _customSelectedDate;
+  TodoWhenSlot? _newTodoWhen;
   String? _editingTodoId;
   bool _isHeaderCollapsed = false;
   bool _isDraggingTodo = false;
@@ -79,7 +82,7 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
     _inputController = TextEditingController(
       text: widget.initialInputText ?? '',
     );
-    _inputFocusNode = FocusNode();
+    _inputFocusNode = FocusNode()..addListener(_handleInputFocusChange);
     final pendingFocusSeq = ref.read(todoFocusRequestProvider);
     if (widget.initialInputFocused || pendingFocusSeq > _handledFocusSeq) {
       _handledFocusSeq = pendingFocusSeq;
@@ -98,7 +101,9 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
       ..removeListener(_handleScroll)
       ..dispose();
     _inputController.dispose();
-    _inputFocusNode.dispose();
+    _inputFocusNode
+      ..removeListener(_handleInputFocusChange)
+      ..dispose();
     super.dispose();
   }
 
@@ -118,6 +123,16 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
       });
     }
   }
+
+  void _handleInputFocusChange() {
+    if (mounted) setState(() {});
+  }
+
+  /// R3 when chips show while the user is adding a todo.
+  bool get _showWhenChips =>
+      _inputFocusNode.hasFocus ||
+      _inputController.text.trim().isNotEmpty ||
+      _newTodoWhen != null;
 
   GlobalKey _keyForGroup(String dateKey) {
     return _groupKeys.putIfAbsent(
@@ -142,10 +157,11 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
     try {
       final created = await ref
           .read(todoActionsControllerProvider.notifier)
-          .addTodo(title: text, date: targetDate);
+          .addTodo(title: text, date: targetDate, whenSlot: _newTodoWhen);
       if (!mounted || created == null) return;
       _inputController.clear();
       setState(() {
+        _newTodoWhen = null;
         // Expand the target date group if the user had collapsed it.
         _collapsedDates.remove(formatIsoDate(targetDate));
       });
@@ -183,14 +199,18 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
     }
   }
 
-  Future<void> _handleCommitEdit(TodoModel todo, String nextTitle) async {
+  Future<void> _handleCommitEdit(
+    TodoModel todo,
+    String nextTitle,
+    TodoWhenSlot? whenSlot,
+  ) async {
     setState(() {
       _editingTodoId = null;
     });
     try {
       await ref
           .read(todoActionsControllerProvider.notifier)
-          .editTodoTitle(todo, nextTitle);
+          .editTodo(todo, title: nextTitle, whenSlot: whenSlot);
     } on Object {
       if (!mounted) return;
       _showCalmSnackBar("Couldn't update todo. Try again.");
@@ -400,6 +420,9 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
             },
             onPickDate: () => unawaited(_handlePickDate(today)),
             onSubmit: () => unawaited(_handleAddTodo(today)),
+            whenSlot: _newTodoWhen,
+            showWhenChips: _showWhenChips,
+            onWhenChanged: (next) => setState(() => _newTodoWhen = next),
           ),
         ],
       ),
@@ -505,6 +528,10 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (data.todayProgress != null) ...[
+                    TodoProgressCard(progress: data.todayProgress!),
+                    const SizedBox(height: PlanBPrimitives.spacing4),
+                  ],
                   if (!isDesktop &&
                       data.hasOverdue &&
                       data.oldestOverdueDate != null) ...[
@@ -540,8 +567,10 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
                         onStartEditTodo: (todo) {
                           setState(() => _editingTodoId = todo.id);
                         },
-                        onCommitEditTodo: (todo, nextTitle) =>
-                            unawaited(_handleCommitEdit(todo, nextTitle)),
+                        onCommitEditTodo: (todo, nextTitle, whenSlot) =>
+                            unawaited(
+                              _handleCommitEdit(todo, nextTitle, whenSlot),
+                            ),
                         onCancelEditTodo: () {
                           setState(() => _editingTodoId = null);
                         },
@@ -584,6 +613,9 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
             },
             onPickDate: () => unawaited(_handlePickDate(today)),
             onSubmit: () => unawaited(_handleAddTodo(today)),
+            whenSlot: _newTodoWhen,
+            showWhenChips: _showWhenChips,
+            onWhenChanged: (next) => setState(() => _newTodoWhen = next),
           ),
         ],
       ),
@@ -755,6 +787,10 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (snapshot.todayProgress != null) ...[
+                    TodoProgressCard(progress: snapshot.todayProgress!),
+                    const SizedBox(height: PlanBPrimitives.spacing6),
+                  ],
                   if (snapshot.hasOverdue &&
                       snapshot.oldestOverdueDate != null) ...[
                     TodoOverdueBanner(
@@ -791,8 +827,10 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
                             _editingTodoId = todo.id;
                           });
                         },
-                        onCommitEditTodo: (todo, nextTitle) =>
-                            unawaited(_handleCommitEdit(todo, nextTitle)),
+                        onCommitEditTodo: (todo, nextTitle, whenSlot) =>
+                            unawaited(
+                              _handleCommitEdit(todo, nextTitle, whenSlot),
+                            ),
                         onCancelEditTodo: () {
                           setState(() {
                             _editingTodoId = null;

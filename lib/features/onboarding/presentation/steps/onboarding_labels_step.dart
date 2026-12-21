@@ -11,7 +11,7 @@ typedef OnboardingLabelSaveCallback = String? Function({
   required String colourKey,
 });
 
-/// Step 5 of 8 — Editable starter labels matching Figma
+/// Step 5 of 9 — Editable starter labels matching Figma
 /// `PlanB/Onboarding-Labels` (`2178:71189`).
 class OnboardingLabelsStep extends StatelessWidget {
   const OnboardingLabelsStep({

@@ -38,6 +38,7 @@ String planBRouteTitleForPath(String path) {
   if (clean == '/charts') return 'Charts \u00B7 PlanB';
   if (clean == '/todo') return 'Todo \u00B7 PlanB';
   if (clean == '/dump') return 'Task Dump \u00B7 PlanB';
+  if (clean == '/dump/review') return 'Review & place \u00B7 PlanB';
   if (clean == '/task/new') return 'New Task \u00B7 PlanB';
   if (clean.startsWith('/task/') && clean.endsWith('/edit')) {
     return 'Edit Task \u00B7 PlanB';
@@ -48,6 +49,7 @@ String planBRouteTitleForPath(String path) {
   if (clean == '/settings/routine') return 'Daily Routine \u00B7 PlanB';
   if (clean == '/settings/appearance') return 'Appearance \u00B7 PlanB';
   if (clean == '/settings/delete-account') return 'Delete Account \u00B7 PlanB';
+  if (clean == '/settings/why-planb') return 'Why PlanB works \u00B7 PlanB';
   if (clean == '/auth') return 'Sign in \u00B7 PlanB';
   if (clean == '/onboarding') return 'Welcome \u00B7 PlanB';
   if (clean == '/dev/gallery') return 'Component Gallery \u00B7 PlanB';

@@ -3,6 +3,8 @@ import 'package:planb/core/time/completion.dart';
 import 'package:planb/core/time/date_math.dart';
 import 'package:planb/core/time/day_budget.dart';
 import 'package:planb/core/time/free_slots.dart';
+import 'package:planb/features/charts/domain/charts_revamp.dart';
+import 'package:planb/features/settings/domain/week_start.dart';
 
 /// Time-range selector for the Charts tab.
 enum ChartsRangeKind { day, week, month }
@@ -24,19 +26,24 @@ class ChartsDateRange {
   /// Computes the canonical [ChartsDateRange] containing [anchorDate] for
   /// [kind]:
   /// - [ChartsRangeKind.day]: `[anchorDate, anchorDate]`
-  /// - [ChartsRangeKind.week]: ISO Monday..Sunday containing [anchorDate]
+  /// - [ChartsRangeKind.week]: the 7-day week containing [anchorDate] that
+  ///   starts on [weekStart] (Monday by default)
   /// - [ChartsRangeKind.month]: 1st..last day of [anchorDate]'s month
-  factory ChartsDateRange.forAnchor(ChartsRangeKind kind, DateTime anchorDate) {
+  factory ChartsDateRange.forAnchor(
+    ChartsRangeKind kind,
+    DateTime anchorDate, {
+    WeekStart weekStart = WeekStart.monday,
+  }) {
     final anchor = dateOnly(anchorDate);
     switch (kind) {
       case ChartsRangeKind.day:
         return ChartsDateRange(kind: kind, start: anchor, end: anchor);
       case ChartsRangeKind.week:
-        final monday = addDays(anchor, -(anchor.weekday - DateTime.monday));
+        final first = weekStart.startOfWeek(anchor);
         return ChartsDateRange(
           kind: kind,
-          start: monday,
-          end: addDays(monday, 6),
+          start: first,
+          end: addDays(first, 6),
         );
       case ChartsRangeKind.month:
         final first = DateTime.utc(anchor.year, anchor.month);
@@ -56,13 +63,26 @@ class ChartsDateRange {
   /// `countsTomorrow` midnight-crossing tasks are included.
   DateTime get fetchEndDate => addDays(end, 1);
 
+  /// Days of history loaded before a Week range so plan realism and the
+  /// weekly review (previous week) can be calculated.
+  static const int weekHistoryDays = 84;
+
+  /// Inclusive first query date. Week ranges also load [weekHistoryDays] of
+  /// history.
+  DateTime get fetchStartDate =>
+      kind == ChartsRangeKind.week ? addDays(start, -weekHistoryDays) : start;
+
   /// Previous range of the same [kind].
   ChartsDateRange previous() {
     switch (kind) {
       case ChartsRangeKind.day:
         return ChartsDateRange.forAnchor(kind, addDays(start, -1));
       case ChartsRangeKind.week:
-        return ChartsDateRange.forAnchor(kind, addDays(start, -7));
+        return ChartsDateRange(
+          kind: kind,
+          start: addDays(start, -7),
+          end: addDays(end, -7),
+        );
       case ChartsRangeKind.month:
         return ChartsDateRange.forAnchor(
           kind,
@@ -77,7 +97,11 @@ class ChartsDateRange {
       case ChartsRangeKind.day:
         return ChartsDateRange.forAnchor(kind, addDays(start, 1));
       case ChartsRangeKind.week:
-        return ChartsDateRange.forAnchor(kind, addDays(start, 7));
+        return ChartsDateRange(
+          kind: kind,
+          start: addDays(start, 7),
+          end: addDays(end, 7),
+        );
       case ChartsRangeKind.month:
         return ChartsDateRange.forAnchor(
           kind,
@@ -257,6 +281,8 @@ class DayChartData {
     required List<FreeSlot> freeSlots,
     required this.freeBlocksSummary,
     required this.clearedDumpCount,
+    this.checkinStats = CheckinCompletionStats.empty,
+    this.radial,
   }) : labelBreakdown = List<LabelBreakdownEntry>.unmodifiable(labelBreakdown),
        hourlyBins = List<HourlyAvailabilityBin>.unmodifiable(hourlyBins),
        freeSlots = List<FreeSlot>.unmodifiable(freeSlots);
@@ -264,6 +290,7 @@ class DayChartData {
   final ChartsDateRange range;
   final DayBudget budget;
   final CompletionSummary completion;
+  final CheckinCompletionStats checkinStats;
   final bool isToday;
   final bool isPast;
   final bool isFuture;
@@ -272,6 +299,9 @@ class DayChartData {
   final List<FreeSlot> freeSlots;
   final String freeBlocksSummary;
   final int clearedDumpCount;
+
+  /// R6 `"Your 24 hours"` radial.
+  final DayRadialData? radial;
 
   bool get isEmpty => budget.isEmpty;
 
@@ -464,17 +494,31 @@ class WeekChartData {
     required this.patterns,
     required this.clearedDumpCount,
     required this.prevClearedDumpCount,
+    this.checkinStats = CheckinCompletionStats.empty,
+    this.intensity,
+    this.realism,
+    this.weeklyReview,
   }) : days = List<ChartDaySummary>.unmodifiable(days),
        labelBreakdown = List<LabelBreakdownEntry>.unmodifiable(labelBreakdown);
 
   final ChartsDateRange range;
   final List<ChartDaySummary> days;
+
+  /// R6 Week intensity heatmap.
+  final WeekIntensityData? intensity;
+
+  /// R6 `"How realistic were your plans?"`.
+  final PlanRealismData? realism;
+
+  /// R6 Monday review of the previous week.
+  final WeeklyReviewData? weeklyReview;
   final int plannedMin;
   final int fixedMin;
   final int flexibleMin;
   final int availableMin;
   final int totalTaskCount;
   final CompletionSummary totalCompletion;
+  final CheckinCompletionStats checkinStats;
   final List<LabelBreakdownEntry> labelBreakdown;
   final String availableTrendInsight;
   final PatternsData patterns;
@@ -533,11 +577,13 @@ class MonthChartData {
     required List<MonthWeekBucket> weeklyBuckets,
     required List<LabelBreakdownEntry> labelBreakdown,
     required this.patterns,
+    this.checkinStats = CheckinCompletionStats.empty,
   }) : days = List<ChartDaySummary>.unmodifiable(days),
        weeklyBuckets = List<MonthWeekBucket>.unmodifiable(weeklyBuckets),
        labelBreakdown = List<LabelBreakdownEntry>.unmodifiable(labelBreakdown);
 
   final ChartsDateRange range;
+  final CheckinCompletionStats checkinStats;
 
   /// Number of leading empty cells before day 1 in a Monday-first calendar
   /// grid (`0` for Monday .. `6` for Sunday).

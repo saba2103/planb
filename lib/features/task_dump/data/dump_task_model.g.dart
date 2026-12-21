@@ -21,6 +21,10 @@ _DumpTaskModel _$DumpTaskModelFromJson(Map<String, dynamic> json) =>
           $enumDecodeNullable(_$DumpTaskSourceEnumMap, json['source']) ??
           DumpTaskSource.typed,
       sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
+      whenSlot: $enumDecodeNullable(_$DumpWhenSlotEnumMap, json['when_slot']),
+      dueDate: const NullableDateOnlyConverter().fromJson(
+        json['due_date'] as String?,
+      ),
       clearedAt: const NullableUtcDateTimeConverter().fromJson(
         json['cleared_at'] as String?,
       ),
@@ -41,6 +45,8 @@ Map<String, dynamic> _$DumpTaskModelToJson(
   'updated_at': const UtcDateTimeConverter().toJson(instance.updatedAt),
   'source': _$DumpTaskSourceEnumMap[instance.source]!,
   'sort_order': instance.sortOrder,
+  'when_slot': _$DumpWhenSlotEnumMap[instance.whenSlot],
+  'due_date': const NullableDateOnlyConverter().toJson(instance.dueDate),
   'cleared_at': const NullableUtcDateTimeConverter().toJson(instance.clearedAt),
   'cleared_task_id': instance.clearedTaskId,
   'cleared_series_id': instance.clearedSeriesId,
@@ -50,4 +56,11 @@ Map<String, dynamic> _$DumpTaskModelToJson(
 const _$DumpTaskSourceEnumMap = {
   DumpTaskSource.typed: 'typed',
   DumpTaskSource.voice: 'voice',
+};
+
+const _$DumpWhenSlotEnumMap = {
+  DumpWhenSlot.morning: 'morning',
+  DumpWhenSlot.afternoon: 'afternoon',
+  DumpWhenSlot.evening: 'evening',
+  DumpWhenSlot.later: 'later',
 };

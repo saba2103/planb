@@ -1,12 +1,14 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:planb/core/db/json_converters.dart';
+import 'package:planb/features/settings/domain/countdown_format.dart';
 import 'package:planb/features/settings/domain/theme_preference.dart';
+import 'package:planb/features/settings/domain/week_start.dart';
 
 part 'profile_model.freezed.dart';
 part 'profile_model.g.dart';
 
 /// Database record for `public.profiles`.
-@freezed
+@Freezed(fromJson: true, toJson: true)
 abstract class ProfileModel with _$ProfileModel {
   const factory ProfileModel({
     required String id,
@@ -41,6 +43,26 @@ abstract class ProfileModel with _$ProfileModel {
     @JsonKey(name: 'notify_evening_time')
     @Default('20:00:00')
     String notifyEveningTime,
+    @JsonKey(name: 'countdown_format')
+    @Default(CountdownFormat.decimal)
+    CountdownFormat countdownFormat,
+    @JsonKey(name: 'evening_dump_enabled')
+    @SqlBoolConverter()
+    @Default(true)
+    bool eveningDumpEnabled,
+    @JsonKey(name: 'new_week_prompt_enabled')
+    @SqlBoolConverter()
+    @Default(true)
+    bool newWeekPromptEnabled,
+    @JsonKey(name: 'checkin_enabled')
+    @SqlBoolConverter()
+    @Default(true)
+    bool checkinEnabled,
+    @JsonKey(name: 'slack_note_enabled')
+    @SqlBoolConverter()
+    @Default(true)
+    bool slackNoteEnabled,
+    @JsonKey(name: 'week_start') @Default(WeekStart.monday) WeekStart weekStart,
     @JsonKey(name: 'deleted_at')
     @NullableUtcDateTimeConverter()
     DateTime? deletedAt,

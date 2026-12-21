@@ -171,23 +171,38 @@ class _PatternsSectionState extends State<PatternsSection> {
           ),
         ),
         const SizedBox(height: PlanBPrimitives.spacing4),
-        ChartsCard(
+        ChartsInsightsCard(
           key: const Key('charts_patterns_insights_card'),
-          title: 'Insights',
-          semanticsSummary: 'Time-use insights. $insightSummary',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < patterns.insights.length; i++) ...[
-                _InsightRow(insight: patterns.insights[i]),
-                if (i < patterns.insights.length - 1)
-                  const SizedBox(height: PlanBPrimitives.spacing3),
-              ],
-            ],
-          ),
+          insights: patterns.insights,
         ),
       ],
+    );
+  }
+}
+
+/// Shared `"Insights"` card listing calm, calculated [PatternInsight]s.
+class ChartsInsightsCard extends StatelessWidget {
+  const ChartsInsightsCard({required this.insights, super.key});
+
+  final List<PatternInsight> insights;
+
+  @override
+  Widget build(BuildContext context) {
+    final summary = insights.map((i) => '${i.title}. ${i.subtitle}').join(' ');
+    return ChartsCard(
+      title: 'Insights',
+      semanticsSummary: 'Time-use insights. $summary',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < insights.length; i++) ...[
+            _InsightRow(insight: insights[i]),
+            if (i < insights.length - 1)
+              const SizedBox(height: PlanBPrimitives.spacing3),
+          ],
+        ],
+      ),
     );
   }
 }

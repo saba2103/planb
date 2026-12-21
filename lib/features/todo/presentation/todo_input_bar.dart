@@ -5,6 +5,8 @@ import 'package:planb/core/time/date_math.dart';
 import 'package:planb/core/widgets/planb_button.dart';
 import 'package:planb/core/widgets/planb_chips.dart';
 import 'package:planb/features/todo/domain/todo_list_snapshot.dart';
+import 'package:planb/features/todo/domain/todo_when_slot.dart';
+import 'package:planb/features/todo/presentation/todo_when_chips.dart';
 
 /// Bottom pinned Todo input bar matching Figma `PlanB/Todo` (`Input+Calendar`).
 ///
@@ -13,6 +15,8 @@ import 'package:planb/features/todo/domain/todo_list_snapshot.dart';
 /// - `Today`, `Tomorrow`, and calendar date-picker chips (plus an active chip
 ///   for any custom picked date).
 /// - `"Add"` ghost button.
+/// - R3 "When will you do it? Optional" chips above the input while
+///   [showWhenChips] is true.
 class TodoInputBar extends StatelessWidget {
   const TodoInputBar({
     required this.controller,
@@ -24,6 +28,9 @@ class TodoInputBar extends StatelessWidget {
     required this.onSelectDate,
     required this.onPickDate,
     required this.onSubmit,
+    this.whenSlot,
+    this.showWhenChips = false,
+    this.onWhenChanged,
     super.key,
   });
 
@@ -36,6 +43,9 @@ class TodoInputBar extends StatelessWidget {
   final ValueChanged<DateTime> onSelectDate;
   final VoidCallback onPickDate;
   final VoidCallback onSubmit;
+  final TodoWhenSlot? whenSlot;
+  final bool showWhenChips;
+  final ValueChanged<TodoWhenSlot?>? onWhenChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +66,7 @@ class TodoInputBar extends StatelessWidget {
         ? colors.surfaceTertiaryDark
         : colors.surfaceTertiaryLight2;
 
-    return DecoratedBox(
+    final inputBar = DecoratedBox(
       key: const Key('todo_input_bar'),
       decoration: BoxDecoration(
         color: surfaceColor,
@@ -176,6 +186,45 @@ class TodoInputBar extends StatelessWidget {
           ),
         ),
       ),
+    );
+
+    // Always a Column so the keyed input bar keeps its element (and the text
+    // field its focus) when the chips band appears or hides.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (showWhenChips && onWhenChanged != null)
+          DecoratedBox(
+            key: const Key('todo_when_chips_band'),
+            decoration: BoxDecoration(
+              color: colors.surfaceDefault,
+              border: Border(top: BorderSide(color: colors.borderDefault)),
+            ),
+            child: Center(
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    PlanBPrimitives.spacing5,
+                    PlanBPrimitives.spacing3,
+                    PlanBPrimitives.spacing5,
+                    PlanBPrimitives.spacing1,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: TodoWhenChips(
+                      selected: whenSlot,
+                      onChanged: onWhenChanged!,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        inputBar,
+      ],
     );
   }
 }

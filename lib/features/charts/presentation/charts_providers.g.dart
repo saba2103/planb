@@ -94,7 +94,7 @@ final class ChartsFilterControllerProvider
 }
 
 String _$chartsFilterControllerHash() =>
-    r'3540e597a35828820b6c2124b643b6f120141acf';
+    r'0c2f6551a6a731376a4c7e4f27d0705a77686e36';
 
 /// Manages active Charts range (`Day` / `Week` / `Month`), sub-view
 /// (`Overview` / `By label` / `Patterns`), and anchor date navigation.
@@ -212,7 +212,57 @@ final class ChartsRangeTasksProvider
   }
 }
 
-String _$chartsRangeTasksHash() => r'7ef55db8797297b8dcd29c025755ed99206b3125';
+String _$chartsRangeTasksHash() => r'f4e17d26f2cb2cfb563c6a9881d456e113ba5250';
+
+/// Streams active check-ins for the active Charts range so skipped tasks are
+/// excluded from completed totals and check-in breakdowns stay reactive.
+
+@ProviderFor(chartsRangeCheckins)
+final chartsRangeCheckinsProvider = ChartsRangeCheckinsProvider._();
+
+/// Streams active check-ins for the active Charts range so skipped tasks are
+/// excluded from completed totals and check-in breakdowns stay reactive.
+
+final class ChartsRangeCheckinsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<TaskCheckinModel>>,
+          List<TaskCheckinModel>,
+          Stream<List<TaskCheckinModel>>
+        >
+    with
+        $FutureModifier<List<TaskCheckinModel>>,
+        $StreamProvider<List<TaskCheckinModel>> {
+  /// Streams active check-ins for the active Charts range so skipped tasks are
+  /// excluded from completed totals and check-in breakdowns stay reactive.
+  ChartsRangeCheckinsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'chartsRangeCheckinsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$chartsRangeCheckinsHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<List<TaskCheckinModel>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<List<TaskCheckinModel>> create(Ref ref) {
+    return chartsRangeCheckins(ref);
+  }
+}
+
+String _$chartsRangeCheckinsHash() =>
+    r'5fb532ff436920fc15a3f49c891cd53a5e2c29ac';
 
 /// Streams UTC `cleared_at` timestamps of cleared dump tasks for Charts
 /// `"Dump tasks cleared"` metrics.
@@ -264,15 +314,15 @@ String _$chartsClearedDumpTimestampsHash() =>
     r'88e25963123a4b9e66ab5785a166cc2f975a6502';
 
 /// Computed [ChartsViewSnapshot] for the active Charts range, re-evaluated
-/// reactively whenever local tasks, cleared dump tasks, clock minute, or
-/// filter range changes.
+/// reactively whenever local tasks, check-ins, cleared dump tasks, clock
+/// minute, or filter range changes.
 
 @ProviderFor(chartsViewSnapshot)
 final chartsViewSnapshotProvider = ChartsViewSnapshotProvider._();
 
 /// Computed [ChartsViewSnapshot] for the active Charts range, re-evaluated
-/// reactively whenever local tasks, cleared dump tasks, clock minute, or
-/// filter range changes.
+/// reactively whenever local tasks, check-ins, cleared dump tasks, clock
+/// minute, or filter range changes.
 
 final class ChartsViewSnapshotProvider
     extends
@@ -283,8 +333,8 @@ final class ChartsViewSnapshotProvider
         >
     with $Provider<AsyncValue<ChartsViewSnapshot>> {
   /// Computed [ChartsViewSnapshot] for the active Charts range, re-evaluated
-  /// reactively whenever local tasks, cleared dump tasks, clock minute, or
-  /// filter range changes.
+  /// reactively whenever local tasks, check-ins, cleared dump tasks, clock
+  /// minute, or filter range changes.
   ChartsViewSnapshotProvider._()
     : super(
         from: null,
@@ -322,4 +372,105 @@ final class ChartsViewSnapshotProvider
 }
 
 String _$chartsViewSnapshotHash() =>
-    r'6195cb065862cf1f0bbe479e1ba83b6063f8a1d6';
+    r'88a44e3618bc78998c7f7b0d8d6f5d47f18218fc';
+
+/// Number of active (not cleared) dump tasks, for the weekly review's
+/// "N dump tasks waiting" chip.
+
+@ProviderFor(chartsWaitingDumpCount)
+final chartsWaitingDumpCountProvider = ChartsWaitingDumpCountProvider._();
+
+/// Number of active (not cleared) dump tasks, for the weekly review's
+/// "N dump tasks waiting" chip.
+
+final class ChartsWaitingDumpCountProvider
+    extends $FunctionalProvider<AsyncValue<int>, int, Stream<int>>
+    with $FutureModifier<int>, $StreamProvider<int> {
+  /// Number of active (not cleared) dump tasks, for the weekly review's
+  /// "N dump tasks waiting" chip.
+  ChartsWaitingDumpCountProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'chartsWaitingDumpCountProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$chartsWaitingDumpCountHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<int> $createElement($ProviderPointer pointer) =>
+      $StreamProviderElement(pointer);
+
+  @override
+  Stream<int> create(Ref ref) {
+    return chartsWaitingDumpCount(ref);
+  }
+}
+
+String _$chartsWaitingDumpCountHash() =>
+    r'be24603987b7bafe51caffa14ea158212a32d9f7';
+
+/// Local-first writes triggered from Charts.
+
+@ProviderFor(ChartsActionsController)
+final chartsActionsControllerProvider = ChartsActionsControllerProvider._();
+
+/// Local-first writes triggered from Charts.
+final class ChartsActionsControllerProvider
+    extends $NotifierProvider<ChartsActionsController, void> {
+  /// Local-first writes triggered from Charts.
+  ChartsActionsControllerProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'chartsActionsControllerProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$chartsActionsControllerHash();
+
+  @$internal
+  @override
+  ChartsActionsController create() => ChartsActionsController();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(void value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<void>(value),
+    );
+  }
+}
+
+String _$chartsActionsControllerHash() =>
+    r'f7f47ab201923d69e57f28acbd34eea004c1c7d3';
+
+/// Local-first writes triggered from Charts.
+
+abstract class _$ChartsActionsController extends $Notifier<void> {
+  void build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<void, void>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<void, void>,
+              void,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}

@@ -1,0 +1,1 @@
+[{"id": "P12a-fix", "title": "Slack suggestions open the edit screen", "phase": "11 Revamp", "file": "plan/prompts/P12a-fix-slack-edit-screen.md", "depends": ["P12a", "P12b", "P14c"], "decisions": ["D03"]}]

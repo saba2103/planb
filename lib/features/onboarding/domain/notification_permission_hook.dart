@@ -1,4 +1,4 @@
-/// Hook invoked right after Step 7 (Routine) in onboarding to ask the OS /
+/// Hook invoked from the Notifications step (after Routine) in onboarding to ask the OS /
 /// browser for notification permission.
 ///
 /// Bound to P08b's `PlanBNotificationPermissionRequester` by default and
