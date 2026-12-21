@@ -18,8 +18,12 @@ import 'package:planb/features/calendar/presentation/calendar_anytime_strip.dart
 import 'package:planb/features/calendar/presentation/calendar_hour_grid.dart';
 import 'package:planb/features/home/domain/home_day_snapshot.dart';
 import 'package:planb/features/home/domain/home_donut_selection.dart';
+import 'package:planb/features/home/domain/home_revamp_snapshot.dart';
 import 'package:planb/features/home/presentation/home_countdown_clock.dart';
+import 'package:planb/features/home/presentation/home_countdown_payoff_card.dart';
+import 'package:planb/features/home/presentation/home_greetings_bar.dart';
 import 'package:planb/features/home/presentation/home_over_budget_banner.dart';
+import 'package:planb/features/settings/domain/countdown_format.dart';
 import 'package:planb/features/tasks/domain/task_kind.dart';
 import 'package:planb/features/todo/data/todo_model.dart';
 import 'package:planb/features/todo/presentation/todo_providers.dart';
@@ -76,7 +80,10 @@ class HomeResponsiveCountdownCard extends StatelessWidget {
     required this.onMidnightCrossed,
     super.key,
     this.snapshot,
+    this.revampSnapshot,
+    this.priorityCardsWidget,
     this.onOpenTaskDetail,
+    this.onNextFixedTap,
   });
 
   final String displayName;
@@ -86,7 +93,10 @@ class HomeResponsiveCountdownCard extends StatelessWidget {
   final bool tickEnabled;
   final VoidCallback onMidnightCrossed;
   final HomeDaySnapshot? snapshot;
+  final HomeRevampSnapshot? revampSnapshot;
+  final Widget? priorityCardsWidget;
   final ValueChanged<DayTask>? onOpenTaskDetail;
+  final ValueChanged<DayTask>? onNextFixedTap;
 
   @override
   Widget build(BuildContext context) {
@@ -94,6 +104,10 @@ class HomeResponsiveCountdownCard extends StatelessWidget {
     final colors = theme.colors;
     final trimmed = displayName.trim();
     final name = trimmed.isEmpty ? 'there' : trimmed;
+    final countdownFormat =
+        revampSnapshot?.countdownFormat ?? CountdownFormat.decimal;
+    final isWindDown = revampSnapshot?.isWindDown ?? false;
+    final showPayoff = revampSnapshot?.shouldShowPayoff ?? false;
     final budget =
         snapshot?.budget ??
         DayBudget(
@@ -143,28 +157,43 @@ class HomeResponsiveCountdownCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: PlanBPrimitives.spacing3),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  HomeCountdownClock(
-                    clock: clock,
-                    policy: policy,
-                    tickEnabled: tickEnabled,
-                    onMidnightCrossed: onMidnightCrossed,
-                  ),
-                  const SizedBox(height: PlanBPrimitives.border4),
-                  Text(
-                    'hours left today',
-                    style: PlanBTypography.captionsRegular.copyWith(
-                      color: colors.textSecondary,
+              if (countdownFormat != CountdownFormat.off) ...[
+                const SizedBox(width: PlanBPrimitives.spacing3),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    HomeCountdownClock(
+                      clock: clock,
+                      policy: policy,
+                      format: countdownFormat,
+                      isWindDown: isWindDown,
+                      tickEnabled: tickEnabled,
+                      onMidnightCrossed: onMidnightCrossed,
                     ),
-                  ),
-                ],
-              ),
+                    const SizedBox(height: PlanBPrimitives.border4),
+                    Text(
+                      HomeGreetingsBar.subtitleFor(
+                        format: countdownFormat,
+                        isWindDown: isWindDown,
+                      ),
+                      key: const Key('home_countdown_subtitle'),
+                      style: PlanBTypography.captionsRegular.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
+          if (showPayoff) ...[
+            const SizedBox(height: PlanBPrimitives.spacing3),
+            HomeCountdownPayoffCard(
+              payoff: revampSnapshot!.payoff,
+              onNextFixedTap: onNextFixedTap ?? onOpenTaskDetail,
+            ),
+          ],
           const SizedBox(height: PlanBPrimitives.spacing3),
           Text(
             formatFullLongDate(today),
@@ -193,7 +222,12 @@ class HomeResponsiveCountdownCard extends StatelessWidget {
               ),
             ],
           ),
-          if (snapshot != null &&
+          if (priorityCardsWidget != null &&
+              (revampSnapshot?.visibleCards.isNotEmpty ?? false)) ...[
+            const SizedBox(height: PlanBPrimitives.spacing4),
+            priorityCardsWidget!,
+          ] else if (priorityCardsWidget == null &&
+              snapshot != null &&
               snapshot!.isOverBudget &&
               onOpenTaskDetail != null) ...[
             const SizedBox(height: PlanBPrimitives.spacing4),

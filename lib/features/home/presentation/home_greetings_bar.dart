@@ -4,16 +4,19 @@ import 'package:planb/core/theme/tokens.dart';
 import 'package:planb/core/time/clock.dart';
 import 'package:planb/core/time/day_policy.dart';
 import 'package:planb/features/home/presentation/home_countdown_clock.dart';
+import 'package:planb/features/settings/domain/countdown_format.dart';
 
-/// Top greeting (`"Hello, <name>!"`) paired with the isolated ticking decimal
-/// countdown (`"16.78631 hours left today"`), matching Figma
-/// Molecules/Greetings Bar.
+/// Top greeting (`"Hello, <name>!"`) paired with the isolated ticking
+/// countdown (`"16.78631 hours left today"`), respecting `countdown_format`
+/// and wind-down quiet styling (R1 Home revamp, D03).
 class HomeGreetingsBar extends StatelessWidget {
   const HomeGreetingsBar({
     required this.displayName,
     required this.clock,
     required this.policy,
     super.key,
+    this.countdownFormat = CountdownFormat.decimal,
+    this.isWindDown = false,
     this.tickEnabled = true,
     this.onMidnightCrossed,
   });
@@ -21,8 +24,24 @@ class HomeGreetingsBar extends StatelessWidget {
   final String displayName;
   final Clock clock;
   final DayPolicy policy;
+  final CountdownFormat countdownFormat;
+  final bool isWindDown;
   final bool tickEnabled;
   final VoidCallback? onMidnightCrossed;
+
+  /// Subtitle displayed directly beneath the countdown value.
+  static String subtitleFor({
+    required CountdownFormat format,
+    required bool isWindDown,
+  }) {
+    return switch (format) {
+      CountdownFormat.decimal =>
+        isWindDown ? 'hours left \u00B7 day is done' : 'hours left today',
+      CountdownFormat.hm =>
+        isWindDown ? 'left \u00B7 day is done' : 'left today',
+      CountdownFormat.off => '',
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -52,6 +71,15 @@ class HomeGreetingsBar extends StatelessWidget {
       ],
     );
 
+    if (countdownFormat == CountdownFormat.off) {
+      return greeting;
+    }
+
+    final subtitle = subtitleFor(
+      format: countdownFormat,
+      isWindDown: isWindDown,
+    );
+
     final countdown = Column(
       crossAxisAlignment: stackVertically
           ? CrossAxisAlignment.start
@@ -61,13 +89,16 @@ class HomeGreetingsBar extends StatelessWidget {
         HomeCountdownClock(
           clock: clock,
           policy: policy,
+          format: countdownFormat,
+          isWindDown: isWindDown,
           tickEnabled: tickEnabled,
           onMidnightCrossed: onMidnightCrossed,
           textAlign: stackVertically ? TextAlign.left : TextAlign.right,
         ),
         const SizedBox(height: PlanBPrimitives.spacing1),
         Text(
-          'hours left today',
+          subtitle,
+          key: const Key('home_countdown_subtitle'),
           style: PlanBTypography.bodyRegular.copyWith(
             color: colors.textSecondary,
           ),

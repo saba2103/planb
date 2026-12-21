@@ -724,7 +724,12 @@ void main() {
       await pumpHome(tester, tasksAsync: AsyncValue.data(tasks));
 
       // Tap the task row -> opens Task Detail sheet.
-      await tester.ensureVisible(find.text('Client Workshop'));
+      await tester.dragUntilVisible(
+        find.text('Client Workshop'),
+        find.byType(ListView).first,
+        const Offset(0, -160),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Client Workshop'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('task_detail_not_found')), findsOneWidget);
@@ -737,7 +742,12 @@ void main() {
       final afternoonSlot = find.byKey(
         const ValueKey<String>('home_slot_720_1440'),
       );
-      await tester.ensureVisible(afternoonSlot);
+      await tester.dragUntilVisible(
+        afternoonSlot,
+        find.byType(ListView).first,
+        const Offset(0, -160),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(afternoonSlot);
       await tester.pumpAndSettle();
       expect(find.text('Create a New Task'), findsOneWidget);

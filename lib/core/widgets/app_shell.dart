@@ -10,7 +10,9 @@ import 'package:planb/core/widgets/responsive_layout.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
 import 'package:planb/features/home/presentation/home_countdown_clock.dart';
 import 'package:planb/features/home/presentation/home_providers.dart';
+import 'package:planb/features/settings/domain/countdown_format.dart';
 import 'package:planb/features/settings/domain/settings_models.dart';
+import 'package:planb/features/settings/presentation/settings_providers.dart';
 import 'package:planb/features/todo/presentation/todo_providers.dart';
 
 /// Responsive shell hosting PlanB's 5 tab branches via
@@ -75,6 +77,12 @@ class _PlanBAppShellState extends ConsumerState<PlanBAppShell> {
       final clock = ref.watch(clockProvider);
       final policy = ref.watch(homeDayPolicyProvider);
       final tickEnabled = ref.watch(homeLiveTickerEnabledProvider);
+      final countdownFormat = ref.watch(
+        currentNudgeSettingsProvider.select((s) => s.countdownFormat),
+      );
+      final isWindDown =
+          ref.watch(homeRevampSnapshotProvider).asData?.value.isWindDown ??
+          false;
 
       sideNavigation = PlanBSideNav(
         currentIndex: widget.navigationShell.currentIndex,
@@ -87,12 +95,25 @@ class _PlanBAppShellState extends ConsumerState<PlanBAppShell> {
         avatarInitials: avatarInitials,
         todoOverdueCount: todoOverdueCount,
         dumpActiveCount: dumpActiveCount,
+        showCountdown: countdownFormat != CountdownFormat.off,
+        countdownHeaderLabel: countdownFormat == CountdownFormat.hm
+            ? 'Time left today'
+            : 'Hours left today',
+        countdownFooterLabel: isWindDown
+            ? 'Day is done \u00B7 ticking quietly'
+            : countdownFormat == CountdownFormat.hm
+            ? 'Updates every minute'
+            : 'Ticks down every second',
         countdownWidget: HomeCountdownClock(
           clock: clock,
           policy: policy,
+          format: countdownFormat,
+          isWindDown: isWindDown,
           tickEnabled: tickEnabled,
           textAlign: TextAlign.left,
-          textColor: PlanBPrimitives.primaryNeutral0,
+          textColor: isWindDown
+              ? PlanBPrimitives.primaryNeutral400
+              : PlanBPrimitives.primaryNeutral0,
           boundaryKey: const Key('side_nav_countdown_repaint_boundary'),
           valueKey: const Key('side_nav_countdown_value'),
           onMidnightCrossed: () {

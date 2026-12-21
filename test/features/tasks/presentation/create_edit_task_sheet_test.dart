@@ -580,11 +580,12 @@ void main() {
           of: find.byKey(const PageStorageKey<String>('home_tab_scroll')),
           matching: find.byType(Scrollable),
         );
-        await tester.scrollUntilVisible(
+        await tester.dragUntilVisible(
           find.text('Add New Task'),
-          200,
-          scrollable: homeScroll,
+          homeScroll,
+          const Offset(0, -160),
         );
+        await _settleAsync(tester);
         await tester.tap(find.text('Add New Task'));
         await _settleAsync(tester);
 
