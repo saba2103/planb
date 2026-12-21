@@ -8,6 +8,8 @@ import 'package:planb/core/time/day_task.dart';
 import 'package:planb/features/charts/domain/charts_models.dart';
 import 'package:planb/features/charts/domain/charts_service.dart';
 import 'package:planb/features/home/presentation/home_providers.dart';
+import 'package:planb/features/settings/domain/week_start.dart';
+import 'package:planb/features/settings/presentation/settings_providers.dart';
 import 'package:planb/features/task_dump/data/dump_task_repository.dart';
 import 'package:planb/features/tasks/data/checkin_repository.dart';
 import 'package:planb/features/tasks/data/task_checkin_model.dart';
@@ -29,6 +31,7 @@ class ChartsFilterState {
     required this.subView,
     required DateTime anchorDate,
     this.reviewRequested = false,
+    this.weekStart = WeekStart.monday,
   }) : anchorDate = dateOnly(anchorDate);
 
   final ChartsRangeKind rangeKind;
@@ -39,29 +42,34 @@ class ChartsFilterState {
   /// fresh-start card) so it shows on any day, not only Mondays.
   final bool reviewRequested;
 
-  ChartsDateRange get range => ChartsDateRange.forAnchor(rangeKind, anchorDate);
+  /// First day of the week from `profiles.week_start`.
+  final WeekStart weekStart;
+
+  ChartsDateRange get range =>
+      ChartsDateRange.forAnchor(rangeKind, anchorDate, weekStart: weekStart);
 
   /// Whether Week > Overview shows the R6 weekly review for [today]: the
-  /// viewed week is the current week and today is Monday or it was requested.
-  // PRODUCT-QUESTION: the review uses ISO Monday weeks even when the profile
-  // week starts on Sunday.
+  /// viewed week is the current week and today is the first day of the week
+  /// ([weekStart]) or it was requested.
   bool showsWeeklyReview(DateTime today) =>
       rangeKind == ChartsRangeKind.week &&
       subView == ChartsSubView.overview &&
       range.contains(today) &&
-      (reviewRequested || dateOnly(today).weekday == DateTime.monday);
+      (reviewRequested || weekStart.isStartDay(today));
 
   ChartsFilterState copyWith({
     ChartsRangeKind? rangeKind,
     ChartsSubView? subView,
     DateTime? anchorDate,
     bool? reviewRequested,
+    WeekStart? weekStart,
   }) {
     return ChartsFilterState(
       rangeKind: rangeKind ?? this.rangeKind,
       subView: subView ?? this.subView,
       anchorDate: anchorDate ?? this.anchorDate,
       reviewRequested: reviewRequested ?? this.reviewRequested,
+      weekStart: weekStart ?? this.weekStart,
     );
   }
 
@@ -72,11 +80,12 @@ class ChartsFilterState {
           rangeKind == other.rangeKind &&
           subView == other.subView &&
           anchorDate == other.anchorDate &&
-          reviewRequested == other.reviewRequested;
+          reviewRequested == other.reviewRequested &&
+          weekStart == other.weekStart;
 
   @override
   int get hashCode =>
-      Object.hash(rangeKind, subView, anchorDate, reviewRequested);
+      Object.hash(rangeKind, subView, anchorDate, reviewRequested, weekStart);
 }
 
 /// Manages active Charts range (`Day` / `Week` / `Month`), sub-view
@@ -86,10 +95,18 @@ class ChartsFilterController extends _$ChartsFilterController {
   @override
   ChartsFilterState build() {
     final today = ref.watch(homeClockProvider.select((s) => s.date));
+    // Follow Settings › Week starts on without resetting the current view.
+    ref.listen(currentNudgeSettingsProvider.select((s) => s.weekStart), (
+      _,
+      next,
+    ) {
+      state = state.copyWith(weekStart: next);
+    });
     return ChartsFilterState(
       rangeKind: ChartsRangeKind.day,
       subView: ChartsSubView.overview,
       anchorDate: today,
+      weekStart: ref.read(currentNudgeSettingsProvider).weekStart,
     );
   }
 
@@ -126,6 +143,7 @@ class ChartsFilterController extends _$ChartsFilterController {
       subView: ChartsSubView.overview,
       anchorDate: today,
       reviewRequested: true,
+      weekStart: state.weekStart,
     );
   }
 
@@ -142,6 +160,7 @@ class ChartsFilterController extends _$ChartsFilterController {
           ? ChartsSubView.overview
           : state.subView,
       anchorDate: dateOnly(date),
+      weekStart: state.weekStart,
     );
   }
 }

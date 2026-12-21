@@ -14,20 +14,24 @@ import 'package:planb/features/auth/presentation/auth_providers.dart';
 import 'package:planb/features/settings/data/label_repository.dart';
 import 'package:planb/features/settings/domain/settings_models.dart';
 import 'package:planb/features/settings/domain/theme_preference.dart';
+import 'package:planb/features/settings/domain/week_start.dart';
 import 'package:planb/features/settings/presentation/settings_providers.dart';
+import 'package:planb/features/settings/presentation/widgets/countdown_nudges_section.dart';
 import 'package:planb/features/settings/presentation/widgets/edit_profile_name_sheet.dart';
 import 'package:planb/features/settings/presentation/widgets/legal_placeholder_dialog.dart';
 import 'package:planb/features/settings/presentation/widgets/notifications_settings_card.dart';
 import 'package:planb/features/settings/presentation/widgets/settings_responsive_views.dart';
 import 'package:planb/features/settings/presentation/widgets/settings_section_card.dart';
 import 'package:planb/features/settings/presentation/widgets/sign_out_sheet.dart';
+import 'package:planb/features/settings/presentation/widgets/week_start_sheet.dart';
 
 /// Main Profile & Settings screen (`/settings`) adapted from Figma
 /// `PlanB/Settings` (`2177:70406`), `PlanB/Dark-Settings` (`2183:75370`),
 /// `PlanB/Tablet-Settings` (`2184:76313`), and `PlanB/Desktop-Settings`
 /// (`2186:75550`), plus the Notifications section wired to P08b providers.
 ///
-/// Deferred D09 (Revamp R7 Science settings) is intentionally excluded.
+/// Includes the R7 (D09) revamp from Figma `2195:79688`: Countdown & nudges,
+/// a persisted Week starts on, and About › "Why PlanB works".
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -102,6 +106,98 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  Widget _weekStartRow(BuildContext context, WeekStart weekStart) {
+    return SettingsRowTile(
+      key: const Key('settings_row_week_starts'),
+      leading: const SettingsIconBadge(icon: Icons.calendar_today_outlined),
+      title: 'Week starts on',
+      trailingValue: weekStart.label,
+      showChevron: true,
+      onTap: () async {
+        final chosen = await showWeekStartSheet(context, selected: weekStart);
+        if (chosen == null || chosen == weekStart) return;
+        await ref
+            .read(settingsActionsControllerProvider.notifier)
+            .updateWeekStart(chosen);
+      },
+    );
+  }
+
+  /// About: "Why PlanB works" card, then share usage, legal and version.
+  List<Widget> _aboutGroups(
+    BuildContext context, {
+    required bool shareUsageData,
+    required double gap,
+  }) {
+    return [
+      SettingsSectionGroup(
+        title: 'About',
+        children: [
+          SettingsRowTile(
+            key: const Key('settings_row_why_planb'),
+            title: 'Why PlanB works',
+            subtitle: 'The research behind it, in plain words',
+            showChevron: true,
+            onTap: () => unawaited(context.push('/settings/why-planb')),
+          ),
+        ],
+      ),
+      const SizedBox(height: PlanBPrimitives.spacing3),
+      SettingsSectionGroup(
+        children: [
+          SettingsRowTile(
+            key: const Key('settings_row_share_usage_data'),
+            leading: const SettingsIconBadge(icon: Icons.bar_chart_rounded),
+            title: 'Share usage data',
+            subtitle:
+                'Anonymous feature counts only. Never task, todo, or dump '
+                'titles.',
+            trailing: PlanBToggle(
+              key: const Key('settings_toggle_share_usage_data'),
+              value: shareUsageData,
+              semanticLabel: 'Share usage data',
+              onChanged: (enabled) => unawaited(
+                ref
+                    .read(analyticsConsentControllerProvider.notifier)
+                    .setShareUsageData(enabled: enabled),
+              ),
+            ),
+          ),
+          const SettingsDivider(),
+          SettingsRowTile(
+            key: const Key('settings_row_terms'),
+            leading: const SettingsIconBadge(icon: Icons.description_outlined),
+            title: 'Terms of Service',
+            showChevron: true,
+            onTap: () => showPlanBLegalPlaceholderDialog(
+              context,
+              title: 'Terms of Service',
+            ),
+          ),
+          const SettingsDivider(),
+          SettingsRowTile(
+            key: const Key('settings_row_privacy'),
+            leading: const SettingsIconBadge(icon: Icons.shield_outlined),
+            title: 'Privacy Policy',
+            showChevron: true,
+            onTap: () => showPlanBLegalPlaceholderDialog(
+              context,
+              title: 'Privacy Policy',
+            ),
+          ),
+          const SettingsDivider(),
+          const SettingsRowTile(
+            key: Key('settings_row_version'),
+            leading: SettingsIconBadge(icon: Icons.info_outline_rounded),
+            title: 'App version',
+            trailingValue: kPlanBAppVersion,
+          ),
+        ],
+      ),
+      SizedBox(height: gap),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = context.planB;
@@ -114,6 +210,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         const RoutineOverviewSnapshot.empty();
     final activeTheme = ref.watch(activeThemePreferenceProvider);
     final shareUsageData = ref.watch(analyticsConsentControllerProvider);
+    final weekStart = ref.watch(
+      currentNudgeSettingsProvider.select((s) => s.weekStart),
+    );
     final actions = ref.read(settingsActionsControllerProvider.notifier);
 
     final labelCount = labels?.length ?? 0;
@@ -130,6 +229,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         routine: routine,
         activeTheme: activeTheme,
         shareUsageData: shareUsageData,
+        weekStart: weekStart,
         actions: actions,
       );
     }
@@ -180,25 +280,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       onTap: () => unawaited(context.push('/settings/routine')),
                     ),
                     const SettingsDivider(),
-                    // PRODUCT-QUESTION: Confirm whether "Week starts on"
-                    // (Monday vs Sunday) should become a persisted user
-                    // preference on `profiles` in a future migration.
-                    SettingsRowTile(
-                      key: const Key('settings_row_week_starts'),
-                      leading: const SettingsIconBadge(
-                        icon: Icons.calendar_today_outlined,
-                      ),
-                      title: 'Week starts on',
-                      trailingValue: 'Monday',
-                      showChevron: true,
-                      onTap: () => _showInfoDialog(
-                        context,
-                        title: 'Week starts on Monday',
-                        body:
-                            'Plan B currently starts weekly charts and '
-                            'summaries on Monday.',
-                      ),
-                    ),
+                    _weekStartRow(context, weekStart),
                     const SettingsDivider(),
                     SettingsRowTile(
                       key: const Key('settings_row_midnight_rule'),
@@ -223,6 +305,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const SizedBox(height: PlanBPrimitives.spacing6),
                 const NotificationsSettingsCard(),
+                const SizedBox(height: PlanBPrimitives.spacing6),
+                const CountdownNudgesSection(),
                 const SizedBox(height: PlanBPrimitives.spacing6),
                 SettingsSectionGroup(
                   title: 'Appearance',
@@ -301,67 +385,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ],
                 ),
                 const SizedBox(height: PlanBPrimitives.spacing6),
-                SettingsSectionGroup(
-                  title: 'About',
-                  children: [
-                    SettingsRowTile(
-                      key: const Key('settings_row_share_usage_data'),
-                      leading: const SettingsIconBadge(
-                        icon: Icons.bar_chart_rounded,
-                      ),
-                      title: 'Share usage data',
-                      subtitle:
-                          'Anonymous feature counts only. Never task, todo, '
-                          'or dump titles.',
-                      trailing: PlanBToggle(
-                        key: const Key('settings_toggle_share_usage_data'),
-                        value: shareUsageData,
-                        semanticLabel: 'Share usage data',
-                        onChanged: (enabled) => unawaited(
-                          ref
-                              .read(analyticsConsentControllerProvider.notifier)
-                              .setShareUsageData(enabled: enabled),
-                        ),
-                      ),
-                    ),
-                    const SettingsDivider(),
-                    SettingsRowTile(
-                      key: const Key('settings_row_terms'),
-                      leading: const SettingsIconBadge(
-                        icon: Icons.description_outlined,
-                      ),
-                      title: 'Terms of Service',
-                      showChevron: true,
-                      onTap: () => showPlanBLegalPlaceholderDialog(
-                        context,
-                        title: 'Terms of Service',
-                      ),
-                    ),
-                    const SettingsDivider(),
-                    SettingsRowTile(
-                      key: const Key('settings_row_privacy'),
-                      leading: const SettingsIconBadge(
-                        icon: Icons.shield_outlined,
-                      ),
-                      title: 'Privacy Policy',
-                      showChevron: true,
-                      onTap: () => showPlanBLegalPlaceholderDialog(
-                        context,
-                        title: 'Privacy Policy',
-                      ),
-                    ),
-                    const SettingsDivider(),
-                    const SettingsRowTile(
-                      key: Key('settings_row_version'),
-                      leading: SettingsIconBadge(
-                        icon: Icons.info_outline_rounded,
-                      ),
-                      title: 'App version',
-                      trailingValue: kPlanBAppVersion,
-                    ),
-                  ],
+                ..._aboutGroups(
+                  context,
+                  shareUsageData: shareUsageData,
+                  gap: PlanBPrimitives.spacing6,
                 ),
-                const SizedBox(height: PlanBPrimitives.spacing6),
                 SettingsSectionGroup(
                   title: 'Account',
                   children: [
@@ -408,6 +436,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     required RoutineOverviewSnapshot routine,
     required ThemePreference activeTheme,
     required bool shareUsageData,
+    required WeekStart weekStart,
     required SettingsActionsController actions,
   }) {
     final theme = context.planB;
@@ -468,22 +497,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
             const SettingsDivider(),
-            SettingsRowTile(
-              key: const Key('settings_row_week_starts'),
-              leading: const SettingsIconBadge(
-                icon: Icons.calendar_today_outlined,
-              ),
-              title: 'Week starts on',
-              trailingValue: 'Monday',
-              showChevron: true,
-              onTap: () => _showInfoDialog(
-                context,
-                title: 'Week starts on Monday',
-                body:
-                    'Plan B currently starts weekly charts and summaries on '
-                    'Monday.',
-              ),
-            ),
+            _weekStartRow(context, weekStart),
             const SettingsDivider(),
             SettingsRowTile(
               key: const Key('settings_row_midnight_rule'),
@@ -536,64 +550,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 }),
               ),
             ),
-          ],
-        ),
-        const SizedBox(height: PlanBPrimitives.spacing5),
-        SettingsSectionGroup(
-          title: 'About',
-          children: [
-            SettingsRowTile(
-              key: const Key('settings_row_share_usage_data'),
-              leading: const SettingsIconBadge(icon: Icons.bar_chart_rounded),
-              title: 'Share usage data',
-              subtitle:
-                  'Anonymous feature counts only. Never task, todo, or dump '
-                  'titles.',
-              trailing: PlanBToggle(
-                key: const Key('settings_toggle_share_usage_data'),
-                value: shareUsageData,
-                semanticLabel: 'Share usage data',
-                onChanged: (enabled) => unawaited(
-                  ref
-                      .read(analyticsConsentControllerProvider.notifier)
-                      .setShareUsageData(enabled: enabled),
+            const SettingsDivider(),
+            wrapMasterRow(
+              selected: activeDetail == SettingsDetailSection.nudges,
+              child: SettingsRowTile(
+                key: const Key('settings_row_nudges'),
+                leading: const SettingsIconBadge(icon: Icons.timer_outlined),
+                title: 'Countdown & nudges',
+                trailingValue: ref.watch(
+                  currentNudgeSettingsProvider.select(
+                    (s) => s.countdownFormat.label,
+                  ),
                 ),
+                showChevron: true,
+                onTap: () => setState(() {
+                  _selectedDetail = SettingsDetailSection.nudges;
+                }),
               ),
-            ),
-            const SettingsDivider(),
-            SettingsRowTile(
-              key: const Key('settings_row_terms'),
-              leading: const SettingsIconBadge(
-                icon: Icons.description_outlined,
-              ),
-              title: 'Terms of Service',
-              showChevron: true,
-              onTap: () => showPlanBLegalPlaceholderDialog(
-                context,
-                title: 'Terms of Service',
-              ),
-            ),
-            const SettingsDivider(),
-            SettingsRowTile(
-              key: const Key('settings_row_privacy'),
-              leading: const SettingsIconBadge(icon: Icons.shield_outlined),
-              title: 'Privacy Policy',
-              showChevron: true,
-              onTap: () => showPlanBLegalPlaceholderDialog(
-                context,
-                title: 'Privacy Policy',
-              ),
-            ),
-            const SettingsDivider(),
-            const SettingsRowTile(
-              key: Key('settings_row_version'),
-              leading: SettingsIconBadge(icon: Icons.info_outline_rounded),
-              title: 'App version',
-              trailingValue: kPlanBAppVersion,
             ),
           ],
         ),
         const SizedBox(height: PlanBPrimitives.spacing5),
+        ..._aboutGroups(
+          context,
+          shareUsageData: shareUsageData,
+          gap: PlanBPrimitives.spacing5,
+        ),
         SettingsSectionGroup(
           title: 'Account',
           children: [
@@ -630,6 +612,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       SettingsDetailSection.appearance => const SettingsAppearanceDetailCard(),
       SettingsDetailSection.notifications =>
         const SettingsNotificationsDetailCard(),
+      SettingsDetailSection.nudges => const KeyedSubtree(
+        key: Key('settings_detail_nudges_card'),
+        child: CountdownNudgesSection(),
+      ),
     };
 
     return SettingsResponsiveChrome(

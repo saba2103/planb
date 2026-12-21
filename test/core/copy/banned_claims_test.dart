@@ -9,6 +9,8 @@ const List<String> bannedPhrases = <String>[
   'willpower',
   'open loops',
   'achieve more',
+  'ego depletion',
+  'ego-depletion',
 ];
 
 void main() {

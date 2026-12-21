@@ -152,8 +152,7 @@ class ChartsService {
     );
   }
 
-  /// Computes all Week charts for the 7-day Monday..Sunday week containing
-  /// [weekStart].
+  /// Computes all Week charts for the 7-day week starting on [weekStart].
   ///
   /// When [includeReview] is `true`, also computes the R6 weekly review of the
   /// previous week (from tasks loaded before [weekStart]).
@@ -174,7 +173,11 @@ class ChartsService {
     final taskList = tasks is List<DayTask>
         ? tasks
         : tasks.toList(growable: false);
-    final range = ChartsDateRange.forAnchor(ChartsRangeKind.week, weekStart);
+    final range = ChartsDateRange(
+      kind: ChartsRangeKind.week,
+      start: weekStart,
+      end: addDays(weekStart, 6),
+    );
     final zonedNow = policy.toZoned(now);
     final today = DateTime.utc(zonedNow.year, zonedNow.month, zonedNow.day);
     final checkinIndex = CheckinIndex.fromCheckins(checkinList);
