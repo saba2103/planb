@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
 import 'package:planb/core/widgets/hatched_fill.dart';
+import 'package:planb/features/onboarding/domain/research_note.dart';
+import 'package:planb/features/onboarding/presentation/widgets/why_this_works.dart';
 
-/// Step 2 of 8 — Plan Backwards concept slide matching Figma
-/// `PlanB/Onboarding-PlanBackwards` (`2178:70863`).
+/// Step 2 of 9 — Plan Backwards concept slide matching the R5 revamp frame
+/// `Revamp/Onboarding-Planbackwards(copy)` (`2195:78945`).
 class OnboardingPlanBackwardsStep extends StatelessWidget {
   const OnboardingPlanBackwardsStep({required this.displayName, super.key});
 
@@ -31,8 +33,8 @@ class OnboardingPlanBackwardsStep extends StatelessWidget {
         ),
         const SizedBox(height: PlanBPrimitives.spacing3),
         Text(
-          'Not a to-do list. Add tasks with a duration and watch your day '
-          'take shape.',
+          'People underestimate how long things take. Seeing all 24 hours '
+          'keeps your plan honest.',
           style: PlanBTypography.bodyRegular.copyWith(
             color: colors.textSecondary,
           ),
@@ -148,12 +150,14 @@ class OnboardingPlanBackwardsStep extends StatelessWidget {
         ),
         const SizedBox(height: PlanBPrimitives.spacing5),
         Text(
-          'The countdown ticks in decimal hours on purpose: a gentle nudge '
-          'that time is moving.',
+          'The countdown ticks in decimal hours on purpose. Your day is '
+          'finite: spend it on purpose.',
           style: PlanBTypography.paragraphSmMedium.copyWith(
             color: colors.textSecondary,
           ),
         ),
+        const SizedBox(height: PlanBPrimitives.spacing2),
+        const WhyThisWorksLink(note: ResearchNote.planningFallacy),
       ],
     );
   }

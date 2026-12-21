@@ -10,7 +10,7 @@ import 'package:planb/features/settings/data/label_model.dart';
 import 'package:planb/features/tasks/data/task_series_model.dart';
 import 'package:planb/features/tasks/domain/task_kind.dart';
 
-/// Ordered steps in PlanB's approved 8-step onboarding flow.
+/// Ordered steps in PlanB's 9-step onboarding flow (R5 revamp, D07).
 enum OnboardingStep {
   name,
   planBackwards,
@@ -19,9 +19,10 @@ enum OnboardingStep {
   labels,
   sleep,
   routine,
+  notifications,
   summary;
 
-  /// 1-based step number shown in `"Step X of 8"`.
+  /// 1-based step number shown in `"Step X of 9"`.
   int get stepNumber => index + 1;
 
   /// Total number of steps in the flow.
@@ -29,10 +30,11 @@ enum OnboardingStep {
 
   /// Whether the Figma frame displays the `"Skip"` action in the header row.
   ///
-  /// Steps 1–5 show `"Skip"`; Steps 6–8 (Sleep, Routine, Summary) do not.
+  /// Steps 1–5 show `"Skip"`; later steps do not (Notifications has its own
+  /// `"Not now"`).
   bool get showsSkip => index <= OnboardingStep.labels.index;
 
-  /// Whether a Back button is shown (Steps 2–8).
+  /// Whether a Back button is shown (Steps 2–9).
   bool get canGoBack => index > 0;
 
   /// Next step, or `null` when already at [summary].
@@ -293,8 +295,19 @@ class OnboardingRoutineItemDraft {
   int get storageStartMinute =>
       crossesMidnight ? startMinute - minutesPerDay : startMinute;
 
-  RecurrenceSpec toRecurrenceSpec() =>
-      isDaily ? RecurrenceSpec.daily() : RecurrenceSpec.weekdays(weekdays);
+  /// Repeat rule for the stored series.
+  ///
+  /// A task that crosses midnight is stored on the date it ends (PlanB's
+  /// midnight rule), so its weekdays shift forward by one day: a Mon–Fri
+  /// 10 PM shift counts on Tue–Sat.
+  RecurrenceSpec toRecurrenceSpec() {
+    if (isDaily) return RecurrenceSpec.daily();
+    if (!crossesMidnight) return RecurrenceSpec.weekdays(weekdays);
+    return RecurrenceSpec.weekdays({
+      for (final day in weekdays)
+        RecurrenceWeekday.fromDateTimeWeekday(day.dateTimeWeekday % 7 + 1),
+    });
+  }
 
   String get repeatLabel {
     if (isDaily) return 'Daily';
@@ -653,7 +666,7 @@ class OnboardingDraft {
   );
 }
 
-/// One coloured arc segment in Step 8's typical-weekday donut preview.
+/// One coloured arc segment in the head start step's donut preview.
 @immutable
 class OnboardingDonutSegment {
   const OnboardingDonutSegment({
@@ -678,8 +691,8 @@ class OnboardingDonutSegment {
   int get hashCode => Object.hash(title, durationMin, colourKey);
 }
 
-/// Computed typical weekday & weekend budgets for Step 8 (Summary), derived
-/// directly from P04's [DayBudget] and [RecurrenceEngine].
+/// Computed typical weekday & weekend budgets for the head start step,
+/// derived directly from P04's [DayBudget] and [RecurrenceEngine].
 @immutable
 class OnboardingSummary {
   OnboardingSummary({
@@ -695,8 +708,8 @@ class OnboardingSummary {
   final List<OnboardingDonutSegment> weekdaySegments;
 }
 
-/// Computes the Step 8 [OnboardingSummary] for [draft] using [DayBudget] and
-/// [RecurrenceEngine] on a representative weekday (Monday) and weekend
+/// Computes the head start [OnboardingSummary] for [draft] using [DayBudget]
+/// and [RecurrenceEngine] on a representative weekday (Monday) and weekend
 /// (Saturday).
 OnboardingSummary computeOnboardingSummary(
   OnboardingDraft draft,
@@ -811,4 +824,50 @@ String _shortWeekdayName(RecurrenceWeekday weekday) {
     RecurrenceWeekday.saturday => 'Sat',
     RecurrenceWeekday.sunday => 'Sun',
   };
+}
+
+/// Text for the head start step (Figma `2195:78876`), computed from the
+/// routine just entered.
+@immutable
+class OnboardingHeadStartCopy {
+  const OnboardingHeadStartCopy({
+    required this.title,
+    required this.subtitle,
+    required this.weekendLine,
+  });
+
+  final String title;
+  final String subtitle;
+  final String weekendLine;
+}
+
+/// Builds [OnboardingHeadStartCopy] from a computed [OnboardingSummary].
+OnboardingHeadStartCopy headStartCopy(OnboardingSummary summary) {
+  final weekday = summary.weekdayBudget;
+  final weekend = summary.weekendBudget;
+  final planned = formatDurationLower(weekday.plannedMin);
+  final available = formatDurationLower(weekday.availableMin);
+  final weekendAvailable = formatDurationLower(weekend.availableMin);
+
+  // PRODUCT-QUESTION: Figma only shows the normal case; the copy for a
+  // routine that fills or exceeds 24 hours is ours.
+  final subtitle = weekday.isOverBudget
+      ? 'That’s more than 24 hours. Go back to trim your routine.'
+      : weekday.availableMin == 0
+      ? 'That’s your whole day. Go back to trim your routine if you '
+            'need room.'
+      : 'That’s your head start. Let’s place the $available '
+            'that’s left.';
+
+  final weekendLine = weekend.availableMin > weekday.availableMin
+      ? 'Weekends have more free time: about $weekendAvailable available.'
+      : weekend.availableMin == weekday.availableMin
+      ? 'Weekends have the same schedule: $weekendAvailable available.'
+      : 'Weekends have about $weekendAvailable available.';
+
+  return OnboardingHeadStartCopy(
+    title: 'Your weekday is already $planned planned',
+    subtitle: subtitle,
+    weekendLine: weekendLine,
+  );
 }

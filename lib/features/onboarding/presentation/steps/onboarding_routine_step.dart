@@ -19,7 +19,7 @@ typedef RoutineUpsertCallback = void Function({
   bool enabled,
 });
 
-/// Step 7 of 8 — Daily routine items matching Figma `PlanB/Onboarding-Routine`
+/// Step 7 of 9 — Daily routine items matching Figma `PlanB/Onboarding-Routine`
 /// (`2178:71402`).
 class OnboardingRoutineStep extends StatelessWidget {
   const OnboardingRoutineStep({

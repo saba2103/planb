@@ -3,7 +3,7 @@ import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
 import 'package:planb/core/widgets/planb_text_input.dart';
 
-/// Step 1 of 8 — Name input matching Figma `PlanB/Onboarding-Name`
+/// Step 1 of 9 — Name input matching Figma `PlanB/Onboarding-Name`
 /// (`2178:70771`).
 class OnboardingNameStep extends StatefulWidget {
   const OnboardingNameStep({

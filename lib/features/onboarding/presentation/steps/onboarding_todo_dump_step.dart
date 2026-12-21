@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
+import 'package:planb/features/onboarding/domain/research_note.dart';
+import 'package:planb/features/onboarding/presentation/widgets/why_this_works.dart';
 
-/// Step 4 of 8 — Todo & Task Dump concept slide matching Figma
-/// `PlanB/Onboarding-TodoDump` (`2178:71084`).
+/// Step 4 of 9 — Todo & Task Dump concept slide matching the R5 revamp frame
+/// `Revamp/Onboarding-Whythisworks` (`2195:79012`).
 class OnboardingTodoDumpStep extends StatelessWidget {
   const OnboardingTodoDumpStep({super.key});
 
@@ -44,9 +46,11 @@ class OnboardingTodoDumpStep extends StatelessWidget {
           icon: Icons.schedule_rounded,
           title: 'Task Dump',
           description:
-              'Capture now, plan later. Type or speak a task, then add it to '
-              'your calendar when there\u2019s room.',
+              'Get it out of your head. Decide later. Type or speak a task, '
+              'then place it on your calendar when there\u2019s room.',
         ),
+        const SizedBox(height: PlanBPrimitives.spacing3),
+        const WhyThisWorksLink(note: ResearchNote.offloading),
       ],
     );
   }
