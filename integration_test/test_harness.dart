@@ -324,7 +324,23 @@ Future<void> pumpUntilFound(
       return;
     }
   }
-  expect(finder, findsWidgets, reason: 'Timed out waiting for $finder');
+  expect(
+    finder,
+    findsWidgets,
+    reason: 'Timed out waiting for $finder. ${describeVisibleText()}',
+  );
+}
+
+/// Lists the on-screen text so a CI timeout shows where the flow stopped.
+String describeVisibleText() {
+  final texts = find
+      .byType(Text)
+      .hitTestable()
+      .evaluate()
+      .map((element) => (element.widget as Text).data)
+      .whereType<String>()
+      .toList();
+  return 'On screen: $texts';
 }
 
 /// Pumps fixed frames until [condition] returns `true` or [timeout] elapses.
@@ -341,16 +357,55 @@ Future<void> pumpUntilCondition(
       return;
     }
   }
-  fail('Timed out waiting for async condition');
+  fail('Timed out waiting for async condition. ${describeVisibleText()}');
 }
 
-/// Scrolls [target] into view (if inside a scrollable) and taps it cleanly.
-Future<void> tapVisible(WidgetTester tester, Finder target) async {
+/// Pumps fixed frames until [finder] matches nothing or [timeout] elapses.
+Future<void> pumpUntilGone(
+  WidgetTester tester,
+  Finder finder, {
+  Duration timeout = const Duration(seconds: 15),
+  Duration step = const Duration(milliseconds: 100),
+}) async {
+  final end = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(step);
+    if (finder.evaluate().isEmpty) {
+      return;
+    }
+  }
+  fail('Timed out waiting for $finder to close. ${describeVisibleText()}');
+}
+
+/// Scrolls [target] into view (if inside a scrollable), waits until it can
+/// receive taps and has stopped moving, then taps it.
+///
+/// A sheet's contents exist from its first frame, while it is still sliding in
+/// from off screen. Tapping then misses on slow devices.
+Future<void> tapVisible(
+  WidgetTester tester,
+  Finder target, {
+  Duration timeout = const Duration(seconds: 15),
+}) async {
   await pumpUntilFound(tester, target);
   await tester.ensureVisible(target.first);
-  await tester.pump(const Duration(milliseconds: 120));
-  await tester.tap(target.first, warnIfMissed: false);
-  await tester.pump(const Duration(milliseconds: 250));
+
+  final hittable = target.hitTestable();
+  final end = DateTime.now().add(timeout);
+  Offset? previous;
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 60));
+    final current = hittable.evaluate().isEmpty
+        ? null
+        : tester.getCenter(hittable.first);
+    if (current != null && current == previous) {
+      await tester.tapAt(current);
+      await tester.pump(const Duration(milliseconds: 250));
+      return;
+    }
+    previous = current;
+  }
+  fail('Timed out waiting to tap $target. ${describeVisibleText()}');
 }
 
 /// Enters text into a [TextField] inside [target] (either the field itself or

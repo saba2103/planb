@@ -61,6 +61,21 @@ Future<void> _pumpStreams(WidgetTester tester, {int ticks = 4}) async {
   await tester.pump(const Duration(milliseconds: 260));
 }
 
+/// Awaits a database call while pumping. The app's live queries share the one
+/// connection, so waiting without pumping can block on them forever.
+Future<T> _pumpUntilDone<T>(WidgetTester tester, Future<T> future) async {
+  var done = false;
+  unawaited(future.whenComplete(() => done = true));
+  for (var i = 0; i < 100 && !done; i++) {
+    await _pumpStreams(tester, ticks: 1);
+  }
+  expect(done, isTrue, reason: 'Database call did not finish');
+  return await future;
+}
+
+String? _detailTitle(WidgetTester tester) =>
+    tester.widget<Text>(find.byKey(const Key('task_detail_title'))).data;
+
 void main() {
   group('Calendar, Home & Task Detail integration (SQLite seed data)', () {
     late PowerSyncDatabase db;
@@ -553,6 +568,125 @@ void main() {
         'Quick Sync',
       );
     });
+
+    testWidgets(
+      'Task Detail never switches to another task when the opened one is gone',
+      (tester) async {
+        final router = await pumpApp(
+          tester,
+          initialLocation: '/calendar/$seedIso',
+        );
+        unawaited(router.push('/task/$oneOffLunchId?date=$seedIso'));
+        await _pumpStreams(tester);
+        expect(_detailTitle(tester), 'Team Lunch');
+
+        // Another device deletes the opened task while the sheet is showing.
+        await _pumpUntilDone(tester, taskRepo.softDeleteTask(oneOffLunchId));
+        await _pumpStreams(tester, ticks: 8);
+
+        expect(find.byKey(const Key('task_detail_not_found')), findsOneWidget);
+        expect(
+          find.byKey(const Key('task_detail_delete_button')),
+          findsNothing,
+        );
+        expect(find.byKey(const Key('task_detail_edit_button')), findsNothing);
+
+        // It comes back as itself if the task is restored (Undo / late sync).
+        await _pumpUntilDone(tester, taskRepo.restoreTask(oneOffLunchId));
+        await _pumpStreams(tester, ticks: 8);
+        expect(_detailTitle(tester), 'Team Lunch');
+      },
+    );
+
+    testWidgets(
+      'Task Detail shows the opened task once it arrives after the sheet opens',
+      (tester) async {
+        final router = await pumpApp(
+          tester,
+          initialLocation: '/calendar/$seedIso',
+        );
+        await _pumpUntilDone(tester, taskRepo.softDeleteTask(oneOffLunchId));
+        await _pumpStreams(tester, ticks: 8);
+        unawaited(router.push('/task/$oneOffLunchId?date=$seedIso'));
+        await _pumpStreams(tester);
+        expect(find.byKey(const Key('task_detail_title')), findsNothing);
+
+        await _pumpUntilDone(tester, taskRepo.restoreTask(oneOffLunchId));
+        await _pumpStreams(tester, ticks: 8);
+        expect(_detailTitle(tester), 'Team Lunch');
+      },
+    );
+
+    testWidgets(
+      'Task Detail keeps the opened task when others around it change',
+      (tester) async {
+        final router = await pumpApp(
+          tester,
+          initialLocation: '/calendar/$seedIso',
+        );
+        unawaited(router.push('/task/$oneOffLunchId?date=$seedIso'));
+        await _pumpStreams(tester);
+
+        final sync = (await _pumpUntilDone(
+          tester,
+          taskRepo.getDay(seedToday),
+        )).firstWhere((t) => t.title == 'Quick Sync');
+        await _pumpUntilDone(tester, taskRepo.softDeleteTask(sync.id));
+        await _pumpStreams(tester, ticks: 8);
+        expect(_detailTitle(tester), 'Team Lunch');
+      },
+    );
+
+    testWidgets(
+      'editing "This and following tasks" closes Task Detail and leaves other '
+      'tasks alone',
+      (tester) async {
+        final router = await pumpApp(
+          tester,
+          initialLocation: '/calendar/$seedIso',
+        );
+        unawaited(
+          router.push('/task/${repeatingWorkSeriesId}_$seedIso?date=$seedIso'),
+        );
+        await _pumpStreams(tester);
+        expect(_detailTitle(tester), 'Deep Work');
+
+        await tester.tap(find.byKey(const Key('task_detail_edit_button')));
+        await _pumpStreams(tester, ticks: 8);
+        await tester.enterText(find.byType(TextField).first, 'Focus Time');
+        await tester.pump();
+        await tester.tap(find.text('Save Changes'));
+        await _pumpStreams(tester);
+        await tester.tap(find.text('This and following tasks'));
+        await tester.pump();
+        await tester.tap(find.text('Continue'));
+        // The split writes several rows; let it finish before querying, or the
+        // query waits on a lock that only more pumps can release.
+        final sheet = find.byKey(const Key('task_detail_title'));
+        for (var i = 0; i < 40 && sheet.evaluate().isNotEmpty; i++) {
+          await _pumpStreams(tester);
+        }
+        expect(sheet, findsNothing);
+
+        final titles = (await _pumpUntilDone(
+          tester,
+          taskRepo.getDay(seedToday),
+        )).map((t) => t.title).toList();
+        expect(titles, contains('Focus Time'));
+        expect(titles, contains('Sleep'));
+        expect(titles, isNot(contains('Deep Work')));
+
+        // The split gives the task a new id, so the sheet must not stay open
+        // on some other task.
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byKey(const Key('task_detail_title')), findsNothing);
+        expect(find.byKey(const Key('task_detail_not_found')), findsNothing);
+        expect(
+          router.routeInformationProvider.value.uri.path,
+          '/calendar/$seedIso',
+        );
+      },
+    );
 
     testWidgets('Task Detail Edit button opens P05b form for that task', (
       tester,

@@ -9,6 +9,8 @@ import 'package:planb/core/router/app_router.dart';
 import 'package:planb/core/time/date_math.dart';
 import 'package:planb/features/task_dump/data/dump_task_repository.dart';
 import 'package:planb/features/tasks/data/task_repository.dart';
+import 'package:planb/features/tasks/presentation/create_edit_task_sheet.dart';
+import 'package:planb/features/tasks/presentation/task_detail_sheet.dart';
 import 'package:planb/features/todo/data/todo_repository.dart';
 
 import 'test_harness.dart';
@@ -24,6 +26,11 @@ import 'test_harness.dart';
 /// + Privacy assertion: PostHog analytics events fire across flows with zero
 ///   user-authored titles in any property.
 void main() {
+  // Home stays mounted behind the task sheet and shows the same words
+  // ("Fixed", "Flexible"), so form finders must be limited to the sheet.
+  Finder inTaskSheet(Finder matching) =>
+      find.descendant(of: find.byType(CreateEditTaskSheet), matching: matching);
+
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('PlanB end-to-end release flows (all 7 journeys + privacy)', (
@@ -35,6 +42,11 @@ void main() {
     const todoTitle = 'Buy Oat Milk Secret';
     const dumpTitle = 'Call Dentist Secret';
     const offlineTaskTitle = 'Offline Strategy Block';
+
+    // Device tests use the real keyboard by default. It isn't told about text
+    // the test injects, so on a slow device it can put the old text back.
+    tester.testTextInput.register();
+    addTearDown(tester.testTextInput.unregister);
 
     final harness = await E2eTestHarness.create();
     addTearDown(harness.dispose);
@@ -111,11 +123,12 @@ void main() {
 
     await enterTextInField(
       tester,
-      find.byType(TextField).first,
+      inTaskSheet(find.byType(TextField)).first,
       fixedTaskTitle,
     );
-    await tapVisible(tester, find.text('Fixed').first);
+    await tapVisible(tester, inTaskSheet(find.text('Fixed')));
     await tapVisible(tester, find.text('Add Task'));
+    await pumpUntilGone(tester, find.byType(CreateEditTaskSheet));
 
     await pumpUntilCondition(tester, () async {
       final tasks = await taskRepo.getDay(today);
@@ -137,11 +150,12 @@ void main() {
 
     await enterTextInField(
       tester,
-      find.byType(TextField).first,
+      inTaskSheet(find.byType(TextField)).first,
       repeatingOriginalTitle,
     );
-    await tapVisible(tester, find.text('Flexible').first);
+    await tapVisible(tester, inTaskSheet(find.text('Flexible')));
     await tapVisible(tester, find.text('Add Task'));
+    await pumpUntilGone(tester, find.byType(CreateEditTaskSheet));
 
     final tomorrow = addDays(today, 1);
     final dayAfter = addDays(today, 2);
@@ -170,8 +184,13 @@ void main() {
     await pumpUntilFound(tester, find.text('Save Changes'));
     await enterTextInField(
       tester,
-      find.byType(TextField).first,
+      inTaskSheet(find.byType(TextField)).first,
       repeatingUpdatedTitle,
+    );
+    expect(
+      inTaskSheet(find.text(repeatingUpdatedTitle)),
+      findsOneWidget,
+      reason: 'The new title must still be in the field when saving',
     );
     await tapVisible(tester, find.text('Save Changes'));
 
@@ -187,6 +206,10 @@ void main() {
           dec15.any((t) => t.title == repeatingUpdatedTitle) &&
           dec16.any((t) => t.title == repeatingUpdatedTitle);
     });
+
+    // The split gives the task a new id, so Task Detail closes rather than
+    // showing some other task.
+    await pumpUntilGone(tester, find.byType(TaskDetailSheet));
 
     // -----------------------------------------------------------------------
     // Flow 5: Add and tick a todo
@@ -225,7 +248,13 @@ void main() {
       find.byKey(const Key('dump_input_field')),
       dumpTitle,
     );
-    await tapVisible(tester, find.byKey(const Key('dump_add_button')));
+    // Wide layouts have no Add button; the field submits on Enter instead.
+    final dumpAddButton = find.byKey(const Key('dump_add_button'));
+    if (dumpAddButton.evaluate().isNotEmpty) {
+      await tapVisible(tester, dumpAddButton);
+    } else {
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+    }
     await pumpUntilFound(tester, find.text(dumpTitle));
 
     final dumpRepo = container.read(dumpTaskRepositoryProvider);
@@ -236,12 +265,16 @@ void main() {
     final addedDump = (await dumpRepo.getDumpListSnapshot()).activeItems
         .firstWhere((d) => d.title == dumpTitle);
 
+    // Phones show a calendar icon on each row; wide layouts a Schedule button.
+    final phoneAction = find.byKey(Key('dump_calendar_action_${addedDump.id}'));
     await tapVisible(
       tester,
-      find.byKey(Key('dump_calendar_action_${addedDump.id}')),
+      phoneAction.evaluate().isNotEmpty
+          ? phoneAction
+          : find.byKey(Key('dump_schedule_${addedDump.id}')),
     );
     await pumpUntilFound(tester, find.text('Schedule Dump Task'));
-    await tapVisible(tester, find.text('Flexible').first);
+    await tapVisible(tester, inTaskSheet(find.text('Flexible')));
     await tapVisible(tester, find.text('Add to Calendar'));
 
     await pumpUntilCondition(tester, () async {
@@ -283,11 +316,12 @@ void main() {
     await pumpUntilFound(tester, find.text('Create a New Task'));
     await enterTextInField(
       tester,
-      find.byType(TextField).first,
+      inTaskSheet(find.byType(TextField)).first,
       offlineTaskTitle,
     );
-    await tapVisible(tester, find.text('Flexible').first);
+    await tapVisible(tester, inTaskSheet(find.text('Flexible')));
     await tapVisible(tester, find.text('Add Task'));
+    await pumpUntilGone(tester, find.byType(CreateEditTaskSheet));
 
     await pumpUntilCondition(tester, () async {
       final tasks = await taskRepo.getDay(today);
