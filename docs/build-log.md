@@ -172,3 +172,5 @@ Template:
 - D02-D09: the revamp is approved (R1 Home to R7 Settings). Recorded in `docs/decisions.md` and `docs/figma-map.md`. No revamp screens are built yet.
 - Phones with an older test build will show PlanB as a second app; delete the old one.
 - Left for later: the hosted setup for the new ID (Supabase redirect URL, Google clients, Apple App ID and Services ID).
+- iOS: added the Sign in with Apple capability (`ios/Runner/Runner.entitlements`, set for Debug, Profile and Release). The Google return URL scheme is a TODO in `Info.plist` until the iOS client ID exists.
+- Plan: added the revamp prompts P11-P14c, `plan/prompts/queue-revamp.json` and `run.py add`. They aren't queued yet.
