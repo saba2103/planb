@@ -9,6 +9,7 @@ Usage (from the repo root):
   python3 plan/runner/run.py answer Q02 "..."         answer a product question agy raised
   python3 plan/runner/run.py retry P04                put a failed or interrupted prompt back in the queue
   python3 plan/runner/run.py run --dry-run            show what would run next and what would stop it
+  python3 plan/runner/run.py add plan/prompts/queue-revamp.json   queue new prompts (skips ids already there)
 
 The runner owns plan/runner/build.json. agy never edits it: agy writes a report to
 plan/runner/reports/<ID>.json and the runner copies what matters into build.json.
@@ -616,6 +617,29 @@ def cmd_retry(args):
     event(b, f"{p['id']} queued again")
 
 
+def cmd_add(args):
+    """Queue prompts from a JSON list: [{id, title, phase, file, depends, decisions, review_after, platforms}]."""
+    b = load()
+    have = {p["id"] for p in b["prompts"]}
+    order = max((p["order"] for p in b["prompts"]), default=0)
+    added = []
+    for e in json.loads(Path(args.file).read_text()):
+        if e["id"] in have:
+            continue
+        if not (ROOT / e["file"]).exists():
+            sys.exit(f"{e['id']}: {e['file']} does not exist")
+        order += 1
+        p = {"status": "queued", "depends": [], "decisions": [], "review_after": None,
+             "platforms": ["android", "ios", "web"], "note": ""}
+        p.update(e)
+        p["order"] = order
+        b["prompts"].append(p)
+        added.append(e["id"])
+    if b["runner"].get("state") == "finished" and added:
+        b["runner"].update(state="stopped", reason=f"New prompts queued: {', '.join(added)}. Run again to build them.")
+    event(b, f"Queued {', '.join(added) or 'nothing new'}")
+
+
 def main():
     ap = argparse.ArgumentParser(description="PlanB build runner")
     sub = ap.add_subparsers(dest="cmd")
@@ -627,6 +651,7 @@ def main():
     a = sub.add_parser("approve"); a.add_argument("id"); a.add_argument("--note")
     d = sub.add_parser("decide"); d.add_argument("id"); d.add_argument("answer")
     q = sub.add_parser("answer"); q.add_argument("id"); q.add_argument("answer")
+    n = sub.add_parser("add", help="queue prompts from a JSON file"); n.add_argument("file")
     t = sub.add_parser("retry"); t.add_argument("id"); t.add_argument("--fresh", action="store_true", help="start a new agy conversation")
     args = ap.parse_args()
     if args.cmd in (None, "run"):
@@ -634,7 +659,7 @@ def main():
             args.dry_run, args.only, args.max = False, None, None
         cmd_run(args)
     else:
-        {"status": cmd_status, "approve": cmd_approve, "decide": cmd_decide, "answer": cmd_answer, "retry": cmd_retry}[args.cmd](args)
+        {"status": cmd_status, "approve": cmd_approve, "decide": cmd_decide, "answer": cmd_answer, "retry": cmd_retry, "add": cmd_add}[args.cmd](args)
 
 
 if __name__ == "__main__":
