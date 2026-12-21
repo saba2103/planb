@@ -21,6 +21,7 @@ _TodoModel _$TodoModelFromJson(Map<String, dynamic> json) => _TodoModel(
     json['done_at'] as String?,
   ),
   sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
+  whenSlot: $enumDecodeNullable(_$TodoWhenSlotEnumMap, json['when_slot']),
   deletedAt: const NullableUtcDateTimeConverter().fromJson(
     json['deleted_at'] as String?,
   ),
@@ -37,5 +38,13 @@ Map<String, dynamic> _$TodoModelToJson(
   'updated_at': const UtcDateTimeConverter().toJson(instance.updatedAt),
   'done_at': const NullableUtcDateTimeConverter().toJson(instance.doneAt),
   'sort_order': instance.sortOrder,
+  'when_slot': _$TodoWhenSlotEnumMap[instance.whenSlot],
   'deleted_at': const NullableUtcDateTimeConverter().toJson(instance.deletedAt),
+};
+
+const _$TodoWhenSlotEnumMap = {
+  TodoWhenSlot.morning: 'morning',
+  TodoWhenSlot.afternoon: 'afternoon',
+  TodoWhenSlot.evening: 'evening',
+  TodoWhenSlot.any: 'any',
 };

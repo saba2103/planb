@@ -1,8 +1,8 @@
 begin;
 
-select plan(50);
+select plan(59);
 
--- Seed two isolated users (User A and User B) and data in all six tables as postgres.
+-- Seed two isolated users (User A and User B) and data in all seven tables as postgres.
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at
@@ -70,6 +70,23 @@ insert into public.todos (id, user_id, title, date, sort_order) values
 insert into public.dump_tasks (id, user_id, title, source, sort_order) values
   ('15000000-0000-4000-8000-00000000000a', '10000000-0000-4000-8000-00000000000a', 'Dump A', 'typed', 0),
   ('25000000-0000-4000-8000-00000000000b', '20000000-0000-4000-8000-00000000000b', 'Dump B', 'voice', 0);
+
+-- Task check-ins for A and B
+insert into public.task_checkins (id, user_id, task_id, occurrence_date, outcome) values
+  (
+    '16000000-0000-4000-8000-00000000000a',
+    '10000000-0000-4000-8000-00000000000a',
+    '13000000-0000-4000-8000-00000000000a',
+    current_date,
+    'as_planned'
+  ),
+  (
+    '26000000-0000-4000-8000-00000000000b',
+    '20000000-0000-4000-8000-00000000000b',
+    '23000000-0000-4000-8000-00000000000b',
+    current_date,
+    'skipped'
+  );
 
 -- =============================================================================
 -- Act as authenticated User A
@@ -295,6 +312,45 @@ with deleted as (
 )
 select is((select count(*)::int from deleted), 0, 'dump_tasks: User A cannot delete User B dump task');
 
+-- 7. task_checkins
+select is(
+  (select count(*)::int from public.task_checkins where user_id = '20000000-0000-4000-8000-00000000000b'),
+  0,
+  'task_checkins: User A cannot select User B check-ins'
+);
+select is(
+  (select count(*)::int from public.task_checkins where user_id = '10000000-0000-4000-8000-00000000000a'),
+  1,
+  'task_checkins: User A can select own check-ins'
+);
+select throws_ok(
+  $$
+    insert into public.task_checkins (user_id, series_id, occurrence_date, outcome)
+    values (
+      '20000000-0000-4000-8000-00000000000b',
+      '22000000-0000-4000-8000-00000000000b',
+      current_date,
+      'as_planned'
+    )
+  $$,
+  '42501',
+  null,
+  'task_checkins: User A cannot insert check-in for User B'
+);
+with updated as (
+  update public.task_checkins
+  set outcome = 'as_planned'
+  where id = '26000000-0000-4000-8000-00000000000b'
+  returning id
+)
+select is((select count(*)::int from updated), 0, 'task_checkins: User A cannot update User B check-in');
+with deleted as (
+  delete from public.task_checkins
+  where id = '26000000-0000-4000-8000-00000000000b'
+  returning id
+)
+select is((select count(*)::int from deleted), 0, 'task_checkins: User A cannot delete User B check-in');
+
 -- User A cannot reassign their own row to User B (WITH CHECK on UPDATE).
 select throws_ok(
   $$
@@ -305,6 +361,16 @@ select throws_ok(
   '42501',
   null,
   'tasks: User A cannot reassign own task user_id to User B'
+);
+select throws_ok(
+  $$
+    update public.task_checkins
+    set user_id = '20000000-0000-4000-8000-00000000000b'
+    where id = '16000000-0000-4000-8000-00000000000a'
+  $$,
+  '42501',
+  null,
+  'task_checkins: User A cannot reassign own check-in user_id to User B'
 );
 
 -- User A CAN write/update/delete own rows across all six tables.
@@ -358,9 +424,22 @@ select lives_ok(
   $$,
   'dump_tasks: User A can insert own dump task'
 );
+select lives_ok(
+  $$
+    insert into public.task_checkins (user_id, series_id, occurrence_date, outcome, actual_duration_min)
+    values (
+      '10000000-0000-4000-8000-00000000000a',
+      '12000000-0000-4000-8000-00000000000a',
+      current_date,
+      'ran_over',
+      80
+    )
+  $$,
+  'task_checkins: User A can insert own check-in'
+);
 
 -- =============================================================================
--- Act as anon (unauthenticated): zero visibility across all six tables
+-- Act as anon (unauthenticated): zero visibility across all seven tables
 -- =============================================================================
 set local role anon;
 select set_config('request.jwt.claims', '', true);
@@ -371,6 +450,7 @@ select is((select count(*)::int from public.task_series), 0, 'anon sees 0 task_s
 select is((select count(*)::int from public.tasks), 0, 'anon sees 0 tasks');
 select is((select count(*)::int from public.todos), 0, 'anon sees 0 todos');
 select is((select count(*)::int from public.dump_tasks), 0, 'anon sees 0 dump_tasks');
+select is((select count(*)::int from public.task_checkins), 0, 'anon sees 0 task_checkins');
 
 -- =============================================================================
 -- Verify as postgres that User B's rows remain completely intact
@@ -407,6 +487,11 @@ select is(
   (select title from public.dump_tasks where id = '25000000-0000-4000-8000-00000000000b'),
   'Dump B',
   'dump_tasks: User B row intact after User A cross-tenant attempts'
+);
+select is(
+  (select outcome from public.task_checkins where id = '26000000-0000-4000-8000-00000000000b'),
+  'skipped',
+  'task_checkins: User B row intact after User A cross-tenant attempts'
 );
 
 select * from finish();

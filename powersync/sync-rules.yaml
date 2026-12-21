@@ -16,3 +16,4 @@ bucket_definitions:
       - SELECT * FROM tasks WHERE user_id = bucket.user_id
       - SELECT * FROM todos WHERE user_id = bucket.user_id
       - SELECT * FROM dump_tasks WHERE user_id = bucket.user_id
+      - SELECT * FROM task_checkins WHERE user_id = bucket.user_id

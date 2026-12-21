@@ -23,6 +23,7 @@ import 'package:planb/features/task_dump/data/dump_task_model.dart';
 import 'package:planb/features/task_dump/data/dump_task_repository.dart';
 import 'package:planb/features/task_dump/domain/dump_list_snapshot.dart';
 import 'package:planb/features/task_dump/domain/dump_task_source.dart';
+import 'package:planb/features/task_dump/domain/dump_when_slot.dart';
 import 'package:planb/features/task_dump/domain/voice_dump_models.dart';
 import 'package:planb/features/task_dump/presentation/task_dump_providers.dart';
 import 'package:planb/features/task_dump/presentation/task_dump_screen.dart';
@@ -110,6 +111,8 @@ class _FakeDumpRepository extends DumpTaskRepository {
     required String userId,
     required String title,
     DumpTaskSource source = DumpTaskSource.typed,
+    DumpWhenSlot? whenSlot,
+    DateTime? dueDate,
   }) async {
     final now = this.clock.nowUtc();
     final active = _items.where((e) => !e.isDeleted && !e.isCleared);
@@ -122,6 +125,8 @@ class _FakeDumpRepository extends DumpTaskRepository {
       title: title.trim(),
       source: source,
       sortOrder: minOrder == null ? 0 : minOrder - 1,
+      whenSlot: whenSlot,
+      dueDate: dueDate,
       createdAt: now,
       updatedAt: now,
     );

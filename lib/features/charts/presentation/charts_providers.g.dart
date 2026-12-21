@@ -214,6 +214,56 @@ final class ChartsRangeTasksProvider
 
 String _$chartsRangeTasksHash() => r'7ef55db8797297b8dcd29c025755ed99206b3125';
 
+/// Streams active check-ins for the active Charts range so skipped tasks are
+/// excluded from completed totals and check-in breakdowns stay reactive.
+
+@ProviderFor(chartsRangeCheckins)
+final chartsRangeCheckinsProvider = ChartsRangeCheckinsProvider._();
+
+/// Streams active check-ins for the active Charts range so skipped tasks are
+/// excluded from completed totals and check-in breakdowns stay reactive.
+
+final class ChartsRangeCheckinsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<TaskCheckinModel>>,
+          List<TaskCheckinModel>,
+          Stream<List<TaskCheckinModel>>
+        >
+    with
+        $FutureModifier<List<TaskCheckinModel>>,
+        $StreamProvider<List<TaskCheckinModel>> {
+  /// Streams active check-ins for the active Charts range so skipped tasks are
+  /// excluded from completed totals and check-in breakdowns stay reactive.
+  ChartsRangeCheckinsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'chartsRangeCheckinsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$chartsRangeCheckinsHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<List<TaskCheckinModel>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<List<TaskCheckinModel>> create(Ref ref) {
+    return chartsRangeCheckins(ref);
+  }
+}
+
+String _$chartsRangeCheckinsHash() =>
+    r'c7ce340db61bef80381dc3732bbde1a93f399a81';
+
 /// Streams UTC `cleared_at` timestamps of cleared dump tasks for Charts
 /// `"Dump tasks cleared"` metrics.
 
@@ -264,15 +314,15 @@ String _$chartsClearedDumpTimestampsHash() =>
     r'88e25963123a4b9e66ab5785a166cc2f975a6502';
 
 /// Computed [ChartsViewSnapshot] for the active Charts range, re-evaluated
-/// reactively whenever local tasks, cleared dump tasks, clock minute, or
-/// filter range changes.
+/// reactively whenever local tasks, check-ins, cleared dump tasks, clock
+/// minute, or filter range changes.
 
 @ProviderFor(chartsViewSnapshot)
 final chartsViewSnapshotProvider = ChartsViewSnapshotProvider._();
 
 /// Computed [ChartsViewSnapshot] for the active Charts range, re-evaluated
-/// reactively whenever local tasks, cleared dump tasks, clock minute, or
-/// filter range changes.
+/// reactively whenever local tasks, check-ins, cleared dump tasks, clock
+/// minute, or filter range changes.
 
 final class ChartsViewSnapshotProvider
     extends
@@ -283,8 +333,8 @@ final class ChartsViewSnapshotProvider
         >
     with $Provider<AsyncValue<ChartsViewSnapshot>> {
   /// Computed [ChartsViewSnapshot] for the active Charts range, re-evaluated
-  /// reactively whenever local tasks, cleared dump tasks, clock minute, or
-  /// filter range changes.
+  /// reactively whenever local tasks, check-ins, cleared dump tasks, clock
+  /// minute, or filter range changes.
   ChartsViewSnapshotProvider._()
     : super(
         from: null,
@@ -322,4 +372,4 @@ final class ChartsViewSnapshotProvider
 }
 
 String _$chartsViewSnapshotHash() =>
-    r'6195cb065862cf1f0bbe479e1ba83b6063f8a1d6';
+    r'88a44e3618bc78998c7f7b0d8d6f5d47f18218fc';

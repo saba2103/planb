@@ -3,9 +3,10 @@
 --   - Sleep 11:00 PM to 7:00 AM crossing midnight (start_minute = -60, duration_min = 480)
 --   - Daily routine: Getting Ready, Lunch
 --   - Weekday-repeating series: Deep Work (with one edited occurrence and one cancelled occurrence)
+--   - Repeating Flexible series: Gym (Mon/Wed/Fri) with past check-ins (as_planned, skipped, ran_over)
 --   - One-off tasks: Gym (Fixed), an untimed Flexible task, and a Flexible task converted from Task Dump
---   - Todos: one overdue unticked, one today open, one today completed, one tomorrow
---   - Dump tasks: active typed, active voice, and one cleared linked to its created task
+--   - Todos: one overdue unticked, one today open, one today completed, one tomorrow (with when_slot)
+--   - Dump tasks: active typed/voice with when_slot & due_date, plus one cleared linked to its created task
 
 do $$
 declare
@@ -21,6 +22,7 @@ declare
   ser_ready    constant uuid := '31111111-1111-4111-8111-111111111102';
   ser_work     constant uuid := '31111111-1111-4111-8111-111111111103';
   ser_lunch    constant uuid := '31111111-1111-4111-8111-111111111104';
+  ser_gym      constant uuid := '31111111-1111-4111-8111-111111111105';
 
   tsk_gym      constant uuid := '41111111-1111-4111-8111-111111111101';
   tsk_read     constant uuid := '41111111-1111-4111-8111-111111111102';
@@ -32,6 +34,13 @@ declare
   week_start   constant date := date_trunc('week', current_date)::date;
   wednesday    constant date := week_start + 2;
   friday       constant date := week_start + 4;
+  week_end     constant date := week_start + 6;
+  prev_mon     constant date := week_start - 7;
+  prev_wed     constant date := week_start - 5;
+  prev_fri     constant date := week_start - 3;
+  two_wk_mon   constant date := week_start - 14;
+  two_wk_wed   constant date := week_start - 12;
+  two_wk_fri   constant date := week_start - 10;
 begin
   -- 1. Demo auth user (trigger on_auth_user_created inserts the matching profile).
   insert into auth.users (
@@ -100,7 +109,13 @@ begin
     notify_morning_enabled = true,
     notify_morning_time = time '08:00:00',
     notify_evening_enabled = true,
-    notify_evening_time = time '20:00:00'
+    notify_evening_time = time '20:00:00',
+    countdown_format = 'decimal',
+    evening_dump_enabled = true,
+    new_week_prompt_enabled = true,
+    checkin_enabled = true,
+    slack_note_enabled = true,
+    week_start = 'monday'
   where id = demo_user_id;
 
   -- 2. Labels (palette keys only, resolved per theme on device).
@@ -136,6 +151,11 @@ begin
     (
       ser_lunch, demo_user_id, 'Lunch', lbl_routine, 'flexible', 780, 45,
       'FREQ=DAILY', current_date - 21, null, null
+    ),
+    -- Repeating Gym session 6:30 AM to 7:30 AM Mon/Wed/Fri (Flexible, 60 min planned).
+    (
+      ser_gym, demo_user_id, 'Gym', lbl_health, 'flexible', 390, 60,
+      'FREQ=WEEKLY;BYDAY=MO,WE,FR', current_date - 28, null, null
     )
   on conflict (id) do nothing;
 
@@ -171,42 +191,91 @@ begin
     )
   on conflict (id) do nothing;
 
-  -- 5. Todos (including one overdue unticked item).
-  insert into public.todos (id, user_id, title, date, done_at, sort_order) values
+  -- 5. Todos (including one overdue unticked item and optional when_slot).
+  insert into public.todos (
+    id, user_id, title, date, done_at, sort_order, when_slot
+  ) values
     (
       '51111111-1111-4111-8111-111111111101',
-      demo_user_id, 'Send tax receipts to accountant', current_date - 2, null, 0
+      demo_user_id, 'Send tax receipts to accountant', current_date - 2, null, 0, 'morning'
     ),
     (
       '51111111-1111-4111-8111-111111111102',
-      demo_user_id, 'Buy running shoes', current_date, null, 0
+      demo_user_id, 'Buy running shoes', current_date, null, 0, 'afternoon'
     ),
     (
       '51111111-1111-4111-8111-111111111103',
-      demo_user_id, 'Confirm dentist appointment', current_date, now() - interval '2 hours', 1
+      demo_user_id, 'Confirm dentist appointment', current_date, now() - interval '2 hours', 1, 'morning'
     ),
     (
       '51111111-1111-4111-8111-111111111104',
-      demo_user_id, 'Pack charger for weekend trip', current_date + 1, null, 0
+      demo_user_id, 'Pack charger for weekend trip', current_date + 1, null, 0, 'any'
     )
   on conflict (id) do nothing;
 
-  -- 6. Dump tasks (typed active, voice active, and one cleared linked to its task).
+  -- 6. Dump tasks (typed/voice active with when_slot & due_date, plus one cleared).
   insert into public.dump_tasks (
-    id, user_id, title, source, sort_order, cleared_at, cleared_task_id, cleared_series_id
+    id, user_id, title, source, sort_order, when_slot, due_date,
+    cleared_at, cleared_task_id, cleared_series_id
   ) values
     (
       '61111111-1111-4111-8111-111111111101',
-      demo_user_id, 'Research standing desk converters', 'typed', 0, null, null, null
+      demo_user_id, 'Research standing desk converters', 'typed', 0,
+      'evening', week_end, null, null, null
     ),
     (
       '61111111-1111-4111-8111-111111111102',
-      demo_user_id, 'Call Mom about flights', 'voice', 1, null, null, null
+      demo_user_id, 'Call Mom about flights', 'voice', 1,
+      'afternoon', current_date + 2, null, null, null
     ),
     (
       '61111111-1111-4111-8111-111111111103',
       demo_user_id, 'Review Q4 roadmap', 'typed', 2,
-      now() - interval '3 hours', tsk_roadmap, null
+      null, null, now() - interval '3 hours', tsk_roadmap, null
+    ),
+    (
+      '61111111-1111-4111-8111-111111111104',
+      demo_user_id, 'Book car service', 'typed', 3,
+      'morning', friday, null, null, null
+    ),
+    (
+      '61111111-1111-4111-8111-111111111105',
+      demo_user_id, 'Organise cloud photos', 'voice', 4,
+      'later', null, null, null, null
+    )
+  on conflict (id) do nothing;
+
+  -- 7. Past task check-ins (as_planned, skipped, and ran_over for repeating Gym).
+  insert into public.task_checkins (
+    id, user_id, task_id, series_id, occurrence_date, outcome, actual_duration_min
+  ) values
+    (
+      '71111111-1111-4111-8111-111111111101',
+      demo_user_id, null, ser_gym, two_wk_mon, 'as_planned', null
+    ),
+    (
+      '71111111-1111-4111-8111-111111111102',
+      demo_user_id, null, ser_gym, two_wk_wed, 'ran_over', 75
+    ),
+    (
+      '71111111-1111-4111-8111-111111111103',
+      demo_user_id, null, ser_gym, two_wk_fri, 'skipped', null
+    ),
+    (
+      '71111111-1111-4111-8111-111111111104',
+      demo_user_id, null, ser_gym, prev_mon, 'ran_over', 80
+    ),
+    (
+      '71111111-1111-4111-8111-111111111105',
+      demo_user_id, null, ser_gym, prev_wed, 'ran_over', 85
+    ),
+    (
+      '71111111-1111-4111-8111-111111111106',
+      demo_user_id, null, ser_gym, prev_fri, 'ran_over', 80
+    ),
+    (
+      '71111111-1111-4111-8111-111111111107',
+      demo_user_id, null, ser_lunch, current_date - 1, 'as_planned', null
     )
   on conflict (id) do nothing;
 end $$;

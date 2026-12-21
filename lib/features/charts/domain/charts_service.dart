@@ -8,6 +8,7 @@ import 'package:planb/core/time/day_task.dart';
 import 'package:planb/core/time/duration_formatting.dart';
 import 'package:planb/core/time/free_slots.dart';
 import 'package:planb/features/charts/domain/charts_models.dart';
+import 'package:planb/features/tasks/data/task_checkin_model.dart';
 
 /// Pure-Dart domain service that computes all PlanB Charts series from resolved
 /// [DayTask] occurrences (expanded repeats, applied exceptions/cancellations,
@@ -25,6 +26,7 @@ class ChartsService {
     required DateTime now,
     DayPolicy policy = const DayPolicy(),
     Iterable<DateTime> clearedDumpTimestamps = const <DateTime>[],
+    Iterable<TaskCheckinModel> checkins = const <TaskCheckinModel>[],
   }) {
     switch (range.kind) {
       case ChartsRangeKind.day:
@@ -35,6 +37,7 @@ class ChartsService {
             now: now,
             policy: policy,
             clearedDumpTimestamps: clearedDumpTimestamps,
+            checkins: checkins,
           ),
         );
       case ChartsRangeKind.week:
@@ -45,6 +48,7 @@ class ChartsService {
             now: now,
             policy: policy,
             clearedDumpTimestamps: clearedDumpTimestamps,
+            checkins: checkins,
           ),
         );
       case ChartsRangeKind.month:
@@ -56,6 +60,7 @@ class ChartsService {
             now: now,
             policy: policy,
             clearedDumpTimestamps: clearedDumpTimestamps,
+            checkins: checkins,
           ),
         );
     }
@@ -71,11 +76,13 @@ class ChartsService {
     required DateTime now,
     DayPolicy policy = const DayPolicy(),
     Iterable<DateTime> clearedDumpTimestamps = const <DateTime>[],
+    Iterable<TaskCheckinModel> checkins = const <TaskCheckinModel>[],
   }) {
     final targetDate = dateOnly(date);
     final range = ChartsDateRange.forAnchor(ChartsRangeKind.day, targetDate);
     final zonedNow = policy.toZoned(now);
     final today = DateTime.utc(zonedNow.year, zonedNow.month, zonedNow.day);
+    final checkinIndex = CheckinIndex.fromCheckins(checkins);
 
     final byDate = _bucketTasksByDate(tasks);
     final dayTasks = byDate[targetDate] ?? const <DayTask>[];
@@ -93,6 +100,14 @@ class ChartsService {
     final completion = computeCompletionSummary(
       tasks: dayTasks,
       now: zonedNow,
+      from: targetDate,
+      to: targetDate,
+      checkinIndex: checkinIndex,
+    );
+    final checkinStats = computeCheckinCompletionStats(
+      tasks: dayTasks,
+      now: zonedNow,
+      checkinIndex: checkinIndex,
       from: targetDate,
       to: targetDate,
     );
@@ -118,6 +133,7 @@ class ChartsService {
       range: range,
       budget: budget,
       completion: completion,
+      checkinStats: checkinStats,
       isToday: isSameCalendarDate(targetDate, today),
       isPast: targetDate.isBefore(today),
       isFuture: targetDate.isAfter(today),
@@ -137,10 +153,12 @@ class ChartsService {
     required DateTime now,
     DayPolicy policy = const DayPolicy(),
     Iterable<DateTime> clearedDumpTimestamps = const <DateTime>[],
+    Iterable<TaskCheckinModel> checkins = const <TaskCheckinModel>[],
   }) {
     final range = ChartsDateRange.forAnchor(ChartsRangeKind.week, weekStart);
     final zonedNow = policy.toZoned(now);
     final today = DateTime.utc(zonedNow.year, zonedNow.month, zonedNow.day);
+    final checkinIndex = CheckinIndex.fromCheckins(checkins);
 
     final byDate = _bucketTasksByDate(tasks);
     final days = <ChartDaySummary>[];
@@ -171,6 +189,7 @@ class ChartsService {
         now: zonedNow,
         from: date,
         to: date,
+        checkinIndex: checkinIndex,
       );
 
       plannedMin += budget.plannedMin;
@@ -193,6 +212,14 @@ class ChartsService {
     final totalCompletion = computeCompletionSummary(
       tasks: inRangeTasks,
       now: zonedNow,
+      from: range.start,
+      to: range.end,
+      checkinIndex: checkinIndex,
+    );
+    final checkinStats = computeCheckinCompletionStats(
+      tasks: inRangeTasks,
+      now: zonedNow,
+      checkinIndex: checkinIndex,
       from: range.start,
       to: range.end,
     );
@@ -227,6 +254,7 @@ class ChartsService {
       availableMin: availableMin,
       totalTaskCount: totalTaskCount,
       totalCompletion: totalCompletion,
+      checkinStats: checkinStats,
       labelBreakdown: labelBreakdown,
       availableTrendInsight: _computeAvailableTrendInsight(
         days: days,
@@ -246,6 +274,7 @@ class ChartsService {
     required DateTime now,
     DayPolicy policy = const DayPolicy(),
     Iterable<DateTime> clearedDumpTimestamps = const <DateTime>[],
+    Iterable<TaskCheckinModel> checkins = const <TaskCheckinModel>[],
   }) {
     final range = ChartsDateRange.forAnchor(
       ChartsRangeKind.month,
@@ -253,6 +282,7 @@ class ChartsService {
     );
     final zonedNow = policy.toZoned(now);
     final today = DateTime.utc(zonedNow.year, zonedNow.month, zonedNow.day);
+    final checkinIndex = CheckinIndex.fromCheckins(checkins);
 
     final byDate = _bucketTasksByDate(tasks);
     final days = <ChartDaySummary>[];
@@ -285,6 +315,7 @@ class ChartsService {
         now: zonedNow,
         from: date,
         to: date,
+        checkinIndex: checkinIndex,
       );
 
       totalPlannedMin += budget.plannedMin;
@@ -347,6 +378,13 @@ class ChartsService {
       );
     }
 
+    final checkinStats = computeCheckinCompletionStats(
+      tasks: inRangeTasks,
+      now: zonedNow,
+      checkinIndex: checkinIndex,
+      from: range.start,
+      to: range.end,
+    );
     final labelBreakdown = computeLabelBreakdown(inRangeTasks);
     final prevRange = range.previous();
     final clearedDumpCount = _countClearedInRange(
@@ -371,6 +409,7 @@ class ChartsService {
 
     return MonthChartData(
       range: range,
+      checkinStats: checkinStats,
       leadingEmptyCells: range.start.weekday - DateTime.monday,
       days: days,
       totalPlannedMin: totalPlannedMin,

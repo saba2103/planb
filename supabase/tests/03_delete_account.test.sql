@@ -1,8 +1,8 @@
 begin;
 
-select plan(17);
+select plan(19);
 
--- Seed two isolated users (User A and User B) and data in all six tables.
+-- Seed two isolated users (User A and User B) and data in all seven tables.
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at
@@ -66,6 +66,22 @@ insert into public.dump_tasks (id, user_id, title, source, sort_order) values
   ('35000000-0000-4000-8000-00000000000a', '30000000-0000-4000-8000-00000000000a', 'Dump A', 'typed', 0),
   ('45000000-0000-4000-8000-00000000000b', '40000000-0000-4000-8000-00000000000b', 'Dump B', 'voice', 0);
 
+insert into public.task_checkins (id, user_id, task_id, occurrence_date, outcome) values
+  (
+    '36000000-0000-4000-8000-00000000000a',
+    '30000000-0000-4000-8000-00000000000a',
+    '33000000-0000-4000-8000-00000000000a',
+    current_date,
+    'as_planned'
+  ),
+  (
+    '46000000-0000-4000-8000-00000000000b',
+    '40000000-0000-4000-8000-00000000000b',
+    '43000000-0000-4000-8000-00000000000b',
+    current_date,
+    'skipped'
+  );
+
 -- 1. Anonymous role cannot execute delete_my_account
 set local role anon;
 select throws_ok(
@@ -128,6 +144,10 @@ select is(
   (select count(*)::int from public.dump_tasks where user_id = '30000000-0000-4000-8000-00000000000a'),
   0, 'User A dump_tasks cascaded'
 );
+select is(
+  (select count(*)::int from public.task_checkins where user_id = '30000000-0000-4000-8000-00000000000a'),
+  0, 'User A task_checkins cascaded'
+);
 
 -- Verify User B is 100% untouched
 select is(
@@ -157,6 +177,10 @@ select is(
 select is(
   (select count(*)::int from public.dump_tasks where user_id = '40000000-0000-4000-8000-00000000000b'),
   1, 'User B dump_tasks preserved'
+);
+select is(
+  (select count(*)::int from public.task_checkins where user_id = '40000000-0000-4000-8000-00000000000b'),
+  1, 'User B task_checkins preserved'
 );
 
 select * from finish();

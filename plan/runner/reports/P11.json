@@ -1,0 +1,32 @@
+{
+  "summary": "Implemented the complete P11 science-backed revamp data and domain foundation with zero UI changes and no stored completed flags or totals. Added Supabase migration 20261221000001_revamp_data.sql creating public.task_checkins (with target/ran_over checks, partial unique active indexes, updated_at trigger, user_id = auth.uid() RLS, and PowerSync replication) and adding todos.when_slot, dump_tasks.when_slot/due_date, and six profiles countdown/nudge/week_start columns; extended seed.sql and pgTAP tests (149/149 passing). Updated PowerSync sync rules, local SQLite schema, SupabaseConnector boolean normalization, and Freezed models; built offline-first CheckinRepository and Profile/Todo/Dump repository methods; implemented pure-Dart domain services (CheckinCompletionStats + skipped-task exclusion in Completion and ChartsService, DurationHintCalculator, SlackCalculator, DayPhaseCalculator, FreshStartCalculator, and DumpFit); verified with 536/536 Flutter tests, zero analyzer issues, and clean Android/iOS/Web Wasm builds.",
+  "deviations": [
+    "Enforced mutual exclusivity between task_id and (series_id, occurrence_date) on public.task_checkins so repeating virtual occurrences and edited exception rows always resolve to one unambiguous (series_id, occurrence_date) check-in.",
+    "P11 has no UI screens, so Android, iOS, and Web were verified via local PowerSync SQLite repository tests, 536 Flutter tests, and clean platform builds (flutter build apk --debug, flutter build ios --simulator --no-codesign, flutter build web --wasm) rather than interactive app launches."
+  ],
+  "product_questions": [
+    {
+      "question": "On days where a midnight-crossing Sleep task ending at 7 AM is the only Fixed task of the day, should wind-down (DayPhase) begin at 7 AM (current literal rule) or exclude overnight Sleep tasks?",
+      "blocking": false
+    },
+    {
+      "question": "Since dump_tasks has no stored duration_min column, DumpFit resolves known durations via an optional durationResolver (with a history-based helper from past tasks/check-ins) and treats unknown-duration dump tasks as untimed (listed, not counted). Should dump tasks stay durationless and rely on history/resolver inference, or gain an optional duration field later?",
+      "blocking": false
+    }
+  ],
+  "review_items": [
+    "Review supabase/migrations/20261221000001_revamp_data.sql constraints and partial unique indexes on task_checkins.",
+    "Review the pure-Dart domain contracts in lib/core/time/{completion,duration_hint,slack_calculator,day_phase,fresh_start,dump_fit}.dart that P12a-P14c UI screens will consume.",
+    "Review the two non-blocking PRODUCT-QUESTIONs (Sleep-only DayPhase wind-down and DumpFit duration inference) before or during P12a/P13b."
+  ],
+  "platforms_run": [
+    "android",
+    "ios",
+    "web"
+  ],
+  "left_for_later": [
+    "Build all revamp UI screens in P12a-P14c.",
+    "Wire SharedPreferences persistence behind FreshStartStore in P12a Home.",
+    "Deploy migration 20261221000001_revamp_data.sql and updated powersync/sync-rules.yaml to hosted staging/production via CI once merged."
+  ]
+}
