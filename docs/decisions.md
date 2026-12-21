@@ -1,6 +1,6 @@
 # PlanB decisions log (source of truth)
 
-This file wins over every other doc in `docs/` when they disagree. It is kept in sync by the PlanB planning project (not in this repo). Last synced: 12 Dec 2026.
+This file wins over every other doc in `docs/` when they disagree. It is kept in sync by the PlanB planning project (not in this repo). Last synced: 21 Dec 2026.
 
 ## Platforms
 - One Flutter codebase for **Android, iOS and web** (PWA). All three are first-class: every feature ships on all three unless this file says otherwise.
@@ -55,5 +55,19 @@ This file wins over every other doc in `docs/` when they disagree. It is kept in
 - In: Home, Calendar, Create/Edit Task, Task Detail, Todo, Task Dump, Voice Dump, Onboarding, **all planned Charts** (allocation by day/week/month, Fixed vs Flexible, available-time trends, by label, planned vs completed, patterns), Profile/Settings, sign-out, delete account, notifications, **tablet and desktop/web layouts, dark mode**.
 - Later phases (AI, gamification, widgets, calendar sync) are out of scope.
 
-## Pending review (do not build unless this file marks it approved)
-- **Science-backed revamp** in Figma section `2195:75161` (R1 Home … R7 Settings). Status: **awaiting Saba's review**. See `docs/figma-map.md` for which revamp frames touch which screen.
+## App identity
+- **D01:** the bundle ID / application ID is **`club.planbapp.saba`** on Android and iOS (Saba, 21 Dec 2026). The display name stays "PlanB". The login redirect is `club.planbapp.saba://login-callback/`.
+
+## Science-backed revamp (approved)
+**Approved by Saba, 21 Dec 2026: build all revamp screens**, R1 Home to R7 Settings, in Figma section `2195:75161`. `docs/figma-map.md` lists the frames.
+
+| ID | Decision |
+|---|---|
+| D02 | Add the database fields for the R2 "How did it go" check-in and the R4 "by when", as a new migration |
+| D03 | Build R1 Home: countdown payoff, slack warning, wind-down, past-task check-in, Monday fresh start |
+| D04 | Build R2 Create Task: Fixed time nudge, Leisure = Anytime, and the Task Detail check-in |
+| D05 | Build R3 Todo: progress, when chips |
+| D06 | Build R4 Task Dump and Voice: review card, when + by when, evening voice dump |
+| D07 | Build R5 Onboarding: head start, plan backwards copy, why this works, notifications permission |
+| D08 | Build R6 Charts: day radial, week intensity, weekly review |
+| D09 | Build R7 Settings: science settings |
