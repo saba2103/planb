@@ -1,0 +1,29 @@
+{"summary": "R5 Onboarding revamp (D07). Onboarding is now 9 steps: a new Notifications step sits after Routine, and the old summary is the Head start, so the counter reads 'Step x of 9'. Plan backwards has the honest copy ('Start with the 24 hours you have · People underestimate how long things take. Seeing all 24 hours keeps your plan honest.'), the new decimal countdown note and a 'Why this works ›' link to a planning fallacy sheet. Two places has the Figma Task Dump copy and a link to the offloading sheet (Risko & Gilbert, 2016). Head start reads 'Your weekday is already {planned} planned · That's your head start. Let's place the {available} that's left.', computed by DayBudget from the routine just entered, with the donut, the Fixed/Flexible/Available rows, the weekend line and a 'Why we show this ›' sheet. The Notifications step follows frame 2209:78716: 'Allow notifications' asks the OS only when permission is undecided, and 'Not now' moves on without asking. It replaces P08b's dialog in onboarding. Skip on steps 1–5 is unchanged. Midnight fix: a weekly routine item that crosses midnight now repeats on the day it ends (a Mon–Fri 10 PM shift counts Tue–Sat), and the typical weekday sample moved from Monday to Wednesday. New tests: head-start maths (weekday vs weekend, midnight-crossing sleep and routine, over budget), step order, notifications Allow/Not now/already granted, both sheets, and a lib/ scan for 'Zeigarnik', 'willpower', 'open loops' and 'achieve more'. 16 P14a goldens (light and dark). Unchanged P08a goldens were regenerated for the 9-step header. format, analyze and 682/682 tests pass.",
+ "deviations": [
+  "'Why this works' opens as a modal bottom sheet (as the prompt asks), not inline under the cards as drawn in frame 2195:79012.",
+  "The Notifications frame's emoji (⏰ ☀️ 🌙) are Material icons, matching P13b's choice.",
+  "The weekend line uses computed values (13h for the default routine) instead of Figma's static '12h 30m'.",
+  "The head start donut's 'Available' row swatch stays textSecondary grey as in P08a (Figma #808080).",
+  "The typical weekday sample is now Wednesday (was Monday) so overnight Mon–Fri routines show up.",
+  "On web, the Notifications step also shows the existing note 'Browser reminders only appear while PlanB is open in a tab.'"
+ ],
+ "product_questions": [
+  {"question": "The 24h step's 'Why this works' sheet has no copy in Figma. I wrote a planning fallacy line and source (Buehler, Griffin & Ross, 1994). Approve or replace?", "blocking": false},
+  {"question": "Head start's 'Why we show this ›' has no sheet copy in Figma. I wrote an endowed-progress line ('Research: moderate', Nunes & Drèze, 2006). Approve or replace?", "blocking": false},
+  {"question": "Head start copy when the routine fills 24h ('That's your whole day. Go back to trim your routine if you need room.') or exceeds it ('That's more than 24 hours. Go back to trim your routine.') is ours. OK?", "blocking": false},
+  {"question": "A weekly routine item that crosses midnight now repeats on the day it ends (a Mon–Fri 10 PM shift is stored Tue–Sat), matching the 'counts on the next day' rule in Settings. Confirm this is the intended model.", "blocking": false},
+  {"question": "When permission is already granted, denied or unsupported, the Notifications step still shows, and 'Allow notifications' just moves on. Should the step be hidden in that case instead (the counter would jump 7 → 9)?", "blocking": false}
+ ],
+ "review_items": [
+  "Onboarding step 2: new copy, the countdown note, and the 'Why this works ›' sheet.",
+  "Onboarding step 4: Task Dump copy and the offloading sheet (Risko & Gilbert, 2016).",
+  "Step 8 Notifications: 'Allow notifications' shows the OS prompt once; 'Not now' doesn't.",
+  "Step 9 Head start: change sleep or routine and check the planned and left values and the weekend line. Try a late sleep (1 AM–9 AM) and an overnight Mon–Fri routine.",
+  "Skip on steps 1–5 still jumps to Sleep."
+ ],
+ "platforms_run": [],
+ "left_for_later": [
+  "Interactive device and browser smoke tests. Only builds ran: flutter build web --wasm, ios --simulator --no-codesign and apk --debug all succeeded, but nothing was launched.",
+  "NotificationPermissionExplainerDialog is no longer used in lib/ (only its P08b tests and goldens). Reuse it for asking outside onboarding or remove it.",
+  "Drafts saved at the old summary index (7) resume on the Notifications step (harmless)."
+ ]}
