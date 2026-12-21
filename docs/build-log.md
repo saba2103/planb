@@ -159,3 +159,9 @@ Template:
 - Built: Golden tests are tagged `golden` and run in their own macOS CI job; the Linux job runs everything else. Integration test finders are limited to the task sheet, `tapVisible` waits until a target is tappable and has stopped moving, and the Task Dump flow handles the wide layouts (Enter to add, Schedule button). Test timeouts now print the on-screen text.
 - Files: `.github/workflows/ci.yml`, `dart_test.yaml`, `integration_test/{app_flows_test,test_harness}.dart`, `test/goldens/*_test.dart` (tag only). No app code changed.
 - Ran on: Chrome at 500, 800 and 1600 px wide (debug, headless). Not run on Android or iOS locally; no Android emulator image is installed on this Mac.
+
+## Task Detail wrong-task fix and Android integration test · PR #1 · 2026-12-21
+- Built: Task Detail no longer falls back to the day's first task when the opened one isn't in the list; it shows "Task not found" (no Edit or Delete) and recovers if the task appears. The carousel restarts on the opened task when the day's tasks change. After a saved edit that gives the task a new id or moves it to another day, the sheet closes.
+- Android test cause: the emulator's real keyboard sent the old title back after the test typed the new one, so the edit saved the old title. The test now registers Flutter's simulated keyboard. No app change was needed for this.
+- Files: `lib/features/tasks/presentation/task_detail_sheet.dart`, `test/features/calendar/presentation/calendar_and_task_detail_test.dart` (4 new tests), `integration_test/app_flows_test.dart`.
+- PRODUCT-QUESTION (non-blocking): after "This and following tasks", or moving a task to another day, should Task Detail close (current, simplest) or stay open on the updated task?

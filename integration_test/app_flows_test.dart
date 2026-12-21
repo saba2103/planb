@@ -10,6 +10,7 @@ import 'package:planb/core/time/date_math.dart';
 import 'package:planb/features/task_dump/data/dump_task_repository.dart';
 import 'package:planb/features/tasks/data/task_repository.dart';
 import 'package:planb/features/tasks/presentation/create_edit_task_sheet.dart';
+import 'package:planb/features/tasks/presentation/task_detail_sheet.dart';
 import 'package:planb/features/todo/data/todo_repository.dart';
 
 import 'test_harness.dart';
@@ -41,6 +42,11 @@ void main() {
     const todoTitle = 'Buy Oat Milk Secret';
     const dumpTitle = 'Call Dentist Secret';
     const offlineTaskTitle = 'Offline Strategy Block';
+
+    // Device tests use the real keyboard by default. It isn't told about text
+    // the test injects, so on a slow device it can put the old text back.
+    tester.testTextInput.register();
+    addTearDown(tester.testTextInput.unregister);
 
     final harness = await E2eTestHarness.create();
     addTearDown(harness.dispose);
@@ -181,6 +187,11 @@ void main() {
       inTaskSheet(find.byType(TextField)).first,
       repeatingUpdatedTitle,
     );
+    expect(
+      inTaskSheet(find.text(repeatingUpdatedTitle)),
+      findsOneWidget,
+      reason: 'The new title must still be in the field when saving',
+    );
     await tapVisible(tester, find.text('Save Changes'));
 
     await pumpUntilFound(tester, find.text('This and following tasks'));
@@ -195,6 +206,10 @@ void main() {
           dec15.any((t) => t.title == repeatingUpdatedTitle) &&
           dec16.any((t) => t.title == repeatingUpdatedTitle);
     });
+
+    // The split gives the task a new id, so Task Detail closes rather than
+    // showing some other task.
+    await pumpUntilGone(tester, find.byType(TaskDetailSheet));
 
     // -----------------------------------------------------------------------
     // Flow 5: Add and tick a todo
