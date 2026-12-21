@@ -192,6 +192,97 @@ final class TaskDetailSeriesFamily extends $Family
   String toString() => r'taskDetailSeriesProvider';
 }
 
+/// Watches the live check-in for a Task Detail occurrence (one-off task or
+/// repeating occurrence).
+
+@ProviderFor(taskDetailCheckin)
+final taskDetailCheckinProvider = TaskDetailCheckinFamily._();
+
+/// Watches the live check-in for a Task Detail occurrence (one-off task or
+/// repeating occurrence).
+
+final class TaskDetailCheckinProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<TaskCheckinModel?>,
+          TaskCheckinModel?,
+          Stream<TaskCheckinModel?>
+        >
+    with
+        $FutureModifier<TaskCheckinModel?>,
+        $StreamProvider<TaskCheckinModel?> {
+  /// Watches the live check-in for a Task Detail occurrence (one-off task or
+  /// repeating occurrence).
+  TaskDetailCheckinProvider._({
+    required TaskDetailCheckinFamily super.from,
+    required DayTask super.argument,
+  }) : super(
+         retry: null,
+         name: r'taskDetailCheckinProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$taskDetailCheckinHash();
+
+  @override
+  String toString() {
+    return r'taskDetailCheckinProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $StreamProviderElement<TaskCheckinModel?> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<TaskCheckinModel?> create(Ref ref) {
+    final argument = this.argument as DayTask;
+    return taskDetailCheckin(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is TaskDetailCheckinProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$taskDetailCheckinHash() => r'22ddfc29e77024a8b2c15ab02fe40f29457c63f4';
+
+/// Watches the live check-in for a Task Detail occurrence (one-off task or
+/// repeating occurrence).
+
+final class TaskDetailCheckinFamily extends $Family
+    with $FunctionalFamilyOverride<Stream<TaskCheckinModel?>, DayTask> {
+  TaskDetailCheckinFamily._()
+    : super(
+        retry: null,
+        name: r'taskDetailCheckinProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// Watches the live check-in for a Task Detail occurrence (one-off task or
+  /// repeating occurrence).
+
+  TaskDetailCheckinProvider call(DayTask task) =>
+      TaskDetailCheckinProvider._(argument: task, from: this);
+
+  @override
+  String toString() => r'taskDetailCheckinProvider';
+}
+
 @ProviderFor(taskDetailActions)
 final taskDetailActionsProvider = TaskDetailActionsProvider._();
 
@@ -237,4 +328,4 @@ final class TaskDetailActionsProvider
   }
 }
 
-String _$taskDetailActionsHash() => r'991b95385fc03a3498aab1b511588fe92c79294f';
+String _$taskDetailActionsHash() => r'7df6fad051eb4d9a8df8bed9d344ce0bae7efb7c';

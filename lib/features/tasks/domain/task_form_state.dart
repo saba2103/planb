@@ -4,6 +4,7 @@ import 'package:planb/core/recurrence/series_editor.dart';
 import 'package:planb/core/time/date_math.dart';
 import 'package:planb/core/time/day_budget.dart';
 import 'package:planb/core/time/day_task.dart';
+import 'package:planb/core/time/duration_hint.dart';
 import 'package:planb/core/time/fixed_overlap_checker.dart';
 import 'package:planb/features/settings/data/label_model.dart';
 import 'package:planb/features/tasks/data/task_model.dart';
@@ -144,6 +145,9 @@ class TaskFormState {
     this.fixedScope,
     this.conflict,
     this.budgetImpact,
+    this.durationHint,
+    this.isLeisure = false,
+    this.startTimeSetByUser = false,
     this.titleError,
     this.durationError,
     this.repeatError,
@@ -179,6 +183,7 @@ class TaskFormState {
             ? exc.remindOffsetMin
             : series.remindOffsetMin,
         remindManuallyEdited: true,
+        startTimeSetByUser: true,
         editTarget: target,
         fixedScope: fixedScope,
       );
@@ -195,6 +200,7 @@ class TaskFormState {
       labelId: task.labelId,
       remindOffsetMin: task.remindOffsetMin,
       remindManuallyEdited: true,
+      startTimeSetByUser: true,
       editTarget: target,
     );
   }
@@ -213,6 +219,16 @@ class TaskFormState {
   final SeriesEditScope? fixedScope;
   final TaskFormConflict? conflict;
   final TaskFormBudgetImpact? budgetImpact;
+
+  /// Calculated "usually takes" hint for the current title / series, if any.
+  final DurationHint? durationHint;
+
+  /// Whether the selected label is a leisure label (R2 Leisure = Anytime).
+  final bool isLeisure;
+
+  /// Whether the start time was picked by the user in this form (or loaded
+  /// from an existing task). Pre-filled launch times are defaults.
+  final bool startTimeSetByUser;
   final String? titleError;
   final String? durationError;
   final String? repeatError;
@@ -246,6 +262,9 @@ class TaskFormState {
   /// True when Type is Fixed and Time is unset (shows the calm Fixed time
   /// suggestion while still allowing save).
   bool get isFixedWithoutTime => kind == TaskKind.fixed && startMinute == null;
+
+  /// True for a Flexible task with a leisure label (defaults to Anytime).
+  bool get isLeisureFlexible => isLeisure && kind == TaskKind.flexible;
 
   /// Effective reminder offset to persist (`null` whenever untimed).
   int? get effectiveRemindOffsetMin => hasTime ? remindOffsetMin : null;
@@ -305,6 +324,10 @@ class TaskFormState {
     bool clearConflict = false,
     TaskFormBudgetImpact? budgetImpact,
     bool clearBudgetImpact = false,
+    DurationHint? durationHint,
+    bool clearDurationHint = false,
+    bool? isLeisure,
+    bool? startTimeSetByUser,
     String? titleError,
     bool clearTitleError = false,
     String? durationError,
@@ -335,6 +358,11 @@ class TaskFormState {
       budgetImpact: clearBudgetImpact
           ? null
           : (budgetImpact ?? this.budgetImpact),
+      durationHint: clearDurationHint
+          ? null
+          : (durationHint ?? this.durationHint),
+      isLeisure: isLeisure ?? this.isLeisure,
+      startTimeSetByUser: startTimeSetByUser ?? this.startTimeSetByUser,
       titleError: clearTitleError ? null : (titleError ?? this.titleError),
       durationError: clearDurationError
           ? null

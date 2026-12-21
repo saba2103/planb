@@ -798,7 +798,7 @@ final class HomeRevampActionsControllerProvider
 }
 
 String _$homeRevampActionsControllerHash() =>
-    r'8c17e63d473c71916a7a0ca98f619a235b40576d';
+    r'adcb684e724a409659a9202bc968b74331ecbf4c';
 
 /// Coordinates local-first SQLite mutations triggered by Home's R1 cards:
 /// Slack one-tap shorten/move (with Undo, reusing [SeriesEditor] for repeating

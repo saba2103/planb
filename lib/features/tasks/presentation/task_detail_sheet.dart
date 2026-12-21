@@ -8,15 +8,22 @@ import 'package:planb/core/recurrence/series_editor.dart';
 import 'package:planb/core/theme/label_colour.dart';
 import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
+import 'package:planb/core/time/clock_provider.dart';
 import 'package:planb/core/time/date_math.dart';
+import 'package:planb/core/time/day_policy.dart';
 import 'package:planb/core/time/day_task.dart';
 import 'package:planb/core/time/duration_formatting.dart';
 import 'package:planb/core/widgets/widgets.dart';
+import 'package:planb/features/auth/presentation/auth_providers.dart';
 import 'package:planb/features/calendar/domain/calendar_day_snapshot.dart';
 import 'package:planb/features/calendar/presentation/calendar_providers.dart';
+import 'package:planb/features/settings/presentation/settings_providers.dart';
 import 'package:planb/features/tasks/data/task_series_model.dart';
+import 'package:planb/features/tasks/domain/checkin_outcome.dart';
+import 'package:planb/features/tasks/domain/task_detail_checkin.dart';
 import 'package:planb/features/tasks/domain/task_repeat_option.dart';
 import 'package:planb/features/tasks/presentation/pickers/task_delete_scope_sheet.dart';
+import 'package:planb/features/tasks/presentation/task_detail_checkin_block.dart';
 import 'package:planb/features/tasks/presentation/task_detail_mini_timeline.dart';
 import 'package:planb/features/tasks/presentation/task_detail_providers.dart';
 import 'package:planb/features/tasks/presentation/task_sheet_page.dart';
@@ -264,6 +271,72 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
     }
   }
 
+  String? _resolveUserId() {
+    final authUser = ref.read(authUserStreamProvider).asData?.value;
+    if (authUser != null && authUser.id.isNotEmpty) return authUser.id;
+    final profile = ref.read(currentProfileProvider).asData?.value;
+    if (profile != null && profile.userId.isNotEmpty) return profile.userId;
+    return null;
+  }
+
+  Future<void> _runCheckinAction(Future<void> Function() action) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      await action();
+    } on Object {
+      messenger?.showSnackBar(
+        const SnackBar(content: Text("Couldn't save that. Try again.")),
+      );
+    }
+  }
+
+  void _recordCheckin(
+    DayTask task,
+    CheckinOutcome outcome, {
+    int? actualDurationMin,
+  }) {
+    final userId = _resolveUserId();
+    if (userId == null) return;
+    final actions = ref.read(taskDetailActionsProvider);
+    unawaited(
+      _runCheckinAction(
+        () => actions.recordCheckin(
+          userId: userId,
+          task: task,
+          outcome: outcome,
+          actualDurationMin: actualDurationMin,
+        ),
+      ),
+    );
+  }
+
+  void _clearCheckin(DayTask task) {
+    final actions = ref.read(taskDetailActionsProvider);
+    unawaited(_runCheckinAction(() => actions.clearCheckin(task)));
+  }
+
+  Widget? _buildCheckin(DayTask task) {
+    final settings = ref.watch(currentNudgeSettingsProvider);
+    final profile = ref.watch(currentProfileProvider).asData?.value;
+    final now = DayPolicy(timeZone: profile?.timeZone ?? 'UTC')
+        .toZoned(ref.watch(clockProvider).now());
+    if (!showTaskDetailCheckin(
+      task: task,
+      now: now,
+      checkinEnabled: settings.checkinEnabled,
+    )) {
+      return null;
+    }
+    final checkin = ref.watch(taskDetailCheckinProvider(task)).asData?.value;
+    return TaskDetailCheckinBlock(
+      checkin: checkin,
+      plannedDurationMin: task.durationMin,
+      onRecord: (outcome, {actualDurationMin}) =>
+          _recordCheckin(task, outcome, actualDurationMin: actualDurationMin),
+      onClear: () => _clearCheckin(task),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final parsedParam = parseIsoDateOrNull(widget.occurrenceDate);
@@ -351,6 +424,7 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
     final textScale = MediaQuery.textScalerOf(context).scale(1);
     final carouselHeight = (PlanBPrimitives.size16 * textScale.clamp(1.0, 1.8))
         .roundToDouble();
+    final checkinBlock = _buildCheckin(activeTask);
 
     return SafeArea(
       top: false,
@@ -576,6 +650,12 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
                 }
               },
             ),
+
+            // Optional "How did it go?" check-in (R2).
+            if (checkinBlock != null) ...[
+              const SizedBox(height: PlanBPrimitives.spacing7),
+              checkinBlock,
+            ],
 
             const SizedBox(height: PlanBPrimitives.spacing7),
 
