@@ -117,7 +117,10 @@ GoRouter createAppRouter({
               GoRoute(
                 path: '/charts',
                 name: 'charts',
-                builder: (context, state) => const ChartsScreen(),
+                builder: (context, state) => ChartsScreen(
+                  openWeeklyReview:
+                      state.uri.queryParameters['review'] == 'week',
+                ),
               ),
             ],
           ),

@@ -8,6 +8,7 @@ import 'package:planb/core/time/day_task.dart';
 import 'package:planb/core/time/duration_formatting.dart';
 import 'package:planb/core/time/free_slots.dart';
 import 'package:planb/features/charts/domain/charts_models.dart';
+import 'package:planb/features/charts/domain/charts_revamp.dart';
 import 'package:planb/features/tasks/data/task_checkin_model.dart';
 
 /// Pure-Dart domain service that computes all PlanB Charts series from resolved
@@ -142,11 +143,20 @@ class ChartsService {
       freeSlots: freeSlots,
       freeBlocksSummary: _formatFreeBlocksSummary(freeSlots),
       clearedDumpCount: clearedDumpCount,
+      radial: computeDayRadial(
+        dayTasks: dayTasks,
+        tomorrowTasks: nextDayTasks,
+        isToday: isSameCalendarDate(targetDate, today),
+        now: zonedNow,
+      ),
     );
   }
 
   /// Computes all Week charts for the 7-day Monday..Sunday week containing
   /// [weekStart].
+  ///
+  /// When [includeReview] is `true`, also computes the R6 weekly review of the
+  /// previous week (from tasks loaded before [weekStart]).
   WeekChartData computeWeek({
     required DateTime weekStart,
     required Iterable<DayTask> tasks,
@@ -154,13 +164,22 @@ class ChartsService {
     DayPolicy policy = const DayPolicy(),
     Iterable<DateTime> clearedDumpTimestamps = const <DateTime>[],
     Iterable<TaskCheckinModel> checkins = const <TaskCheckinModel>[],
+    bool includeReview = true,
+    String periodLabel = 'this week',
+    String previousPeriodLabel = 'last week',
   }) {
+    final checkinList = checkins is List<TaskCheckinModel>
+        ? checkins
+        : checkins.toList(growable: false);
+    final taskList = tasks is List<DayTask>
+        ? tasks
+        : tasks.toList(growable: false);
     final range = ChartsDateRange.forAnchor(ChartsRangeKind.week, weekStart);
     final zonedNow = policy.toZoned(now);
     final today = DateTime.utc(zonedNow.year, zonedNow.month, zonedNow.day);
-    final checkinIndex = CheckinIndex.fromCheckins(checkins);
+    final checkinIndex = CheckinIndex.fromCheckins(checkinList);
 
-    final byDate = _bucketTasksByDate(tasks);
+    final byDate = _bucketTasksByDate(taskList);
     final days = <ChartDaySummary>[];
     final inRangeTasks = <DayTask>[];
 
@@ -243,7 +262,51 @@ class ChartsService {
       tasksByDate: byDate,
       clearedDumpCount: clearedDumpCount,
       prevClearedDumpCount: prevClearedDumpCount,
+      periodLabel: periodLabel,
+      previousPeriodLabel: previousPeriodLabel,
     );
+
+    final historyTasks = taskList
+        .where((t) => !t.date.isAfter(range.end))
+        .toList(growable: false);
+    final realism = computePlanRealism(
+      weekStats: checkinStats,
+      weekTasks: inRangeTasks,
+      historyTasks: historyTasks,
+      checkins: checkinList,
+      checkinIndex: checkinIndex,
+      now: zonedNow,
+    );
+
+    WeeklyReviewData? weeklyReview;
+    if (includeReview) {
+      final prev = computeWeek(
+        weekStart: prevRange.start,
+        tasks: taskList,
+        now: now,
+        policy: policy,
+        clearedDumpTimestamps: clearedDumpTimestamps,
+        checkins: checkinList,
+        includeReview: false,
+        periodLabel: 'last week',
+        previousPeriodLabel: 'the week before',
+      );
+      final prevTasks = <DayTask>[
+        for (var i = 0; i < 7; i++) ...?byDate[addDays(prevRange.start, i)],
+      ];
+      weeklyReview = WeeklyReviewData(
+        range: prev.range,
+        plannedMin: prev.plannedMin,
+        dumpPlacedCount: prev.clearedDumpCount,
+        realism: prev.realism!,
+        repeats: computeRepeatsKept(
+          weekTasks: prevTasks,
+          checkinIndex: checkinIndex,
+          now: zonedNow,
+        ),
+        insights: prev.patterns.insights,
+      );
+    }
 
     return WeekChartData(
       range: range,
@@ -263,6 +326,12 @@ class ChartsService {
       patterns: patterns,
       clearedDumpCount: clearedDumpCount,
       prevClearedDumpCount: prevClearedDumpCount,
+      intensity: computeWeekIntensity(
+        dates: [for (final d in days) d.date],
+        tasksByDate: byDate,
+      ),
+      realism: realism,
+      weeklyReview: weeklyReview,
     );
   }
 
@@ -491,6 +560,8 @@ class ChartsService {
     required Map<DateTime, List<DayTask>> tasksByDate,
     required int clearedDumpCount,
     required int prevClearedDumpCount,
+    String? periodLabel,
+    String? previousPeriodLabel,
   }) {
     const windows = PatternTimeWindow.standard;
     final sumFractions = List<List<double>>.generate(
@@ -548,6 +619,8 @@ class ChartsService {
       weekdayFlexibleSum: weekdayFlexibleSum,
       clearedDumpCount: clearedDumpCount,
       prevClearedDumpCount: prevClearedDumpCount,
+      periodLabel: periodLabel,
+      previousPeriodLabel: previousPeriodLabel,
     );
 
     return PatternsData(rows: rows, insights: insights);
@@ -741,6 +814,8 @@ class ChartsService {
     required List<int> weekdayFlexibleSum,
     required int clearedDumpCount,
     required int prevClearedDumpCount,
+    String? periodLabel,
+    String? previousPeriodLabel,
   }) {
     final insights = <PatternInsight>[];
 
@@ -841,8 +916,9 @@ class ChartsService {
 
     // 3. Dump tasks cleared insight.
     final isMonth = range.kind == ChartsRangeKind.month;
-    final periodLabel = isMonth ? 'this month' : 'this week';
-    final prevLabel = isMonth ? 'last month' : 'last week';
+    final period = periodLabel ?? (isMonth ? 'this month' : 'this week');
+    final prevLabel =
+        previousPeriodLabel ?? (isMonth ? 'last month' : 'last week');
     final delta = clearedDumpCount - prevClearedDumpCount;
     final String dumpSubtitle;
     if (clearedDumpCount == 0 && prevClearedDumpCount == 0) {
@@ -857,7 +933,7 @@ class ChartsService {
     insights.add(
       PatternInsight(
         kind: PatternInsightKind.dumpCleared,
-        title: 'Dump tasks cleared: $clearedDumpCount $periodLabel',
+        title: 'Dump tasks cleared: $clearedDumpCount $period',
         subtitle: dumpSubtitle,
       ),
     );
