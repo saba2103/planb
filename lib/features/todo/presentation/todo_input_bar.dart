@@ -188,40 +188,41 @@ class TodoInputBar extends StatelessWidget {
       ),
     );
 
-    if (!showWhenChips || onWhenChanged == null) return inputBar;
-
+    // Always a Column so the keyed input bar keeps its element (and the text
+    // field its focus) when the chips band appears or hides.
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DecoratedBox(
-          key: const Key('todo_when_chips_band'),
-          decoration: BoxDecoration(
-            color: colors.surfaceDefault,
-            border: Border(top: BorderSide(color: colors.borderDefault)),
-          ),
-          child: Center(
-            heightFactor: 1,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  PlanBPrimitives.spacing5,
-                  PlanBPrimitives.spacing3,
-                  PlanBPrimitives.spacing5,
-                  PlanBPrimitives.spacing1,
-                ),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: TodoWhenChips(
-                    selected: whenSlot,
-                    onChanged: onWhenChanged!,
+        if (showWhenChips && onWhenChanged != null)
+          DecoratedBox(
+            key: const Key('todo_when_chips_band'),
+            decoration: BoxDecoration(
+              color: colors.surfaceDefault,
+              border: Border(top: BorderSide(color: colors.borderDefault)),
+            ),
+            child: Center(
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    PlanBPrimitives.spacing5,
+                    PlanBPrimitives.spacing3,
+                    PlanBPrimitives.spacing5,
+                    PlanBPrimitives.spacing1,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: TodoWhenChips(
+                      selected: whenSlot,
+                      onChanged: onWhenChanged!,
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
         inputBar,
       ],
     );

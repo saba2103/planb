@@ -56,9 +56,6 @@ class TodoWhenChips extends StatelessWidget {
                 PlanBChipSm(
                   key: Key('todo_when_chip_${slot.key}'),
                   label: slot.label,
-                  leadingIcon: slot == TodoWhenSlot.morning
-                      ? Icons.wb_sunny_outlined
-                      : null,
                   selected: slot == selected,
                   selectedColor: colors.sectionTodo,
                   onTap: () => onChanged(slot == selected ? null : slot),
