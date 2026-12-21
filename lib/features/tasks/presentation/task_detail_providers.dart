@@ -7,9 +7,12 @@ import 'package:planb/core/time/clock_provider.dart';
 import 'package:planb/core/time/date_math.dart';
 import 'package:planb/core/time/day_task.dart';
 import 'package:planb/features/calendar/domain/calendar_day_snapshot.dart';
+import 'package:planb/features/tasks/data/checkin_repository.dart';
+import 'package:planb/features/tasks/data/task_checkin_model.dart';
 import 'package:planb/features/tasks/data/task_repository.dart';
 import 'package:planb/features/tasks/data/task_series_model.dart';
 import 'package:planb/features/tasks/data/task_series_repository.dart';
+import 'package:planb/features/tasks/domain/checkin_outcome.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'task_detail_providers.g.dart';
@@ -41,6 +44,13 @@ Stream<TaskSeriesModel?> taskDetailSeries(Ref ref, String seriesId) {
   return ref.watch(taskSeriesRepositoryProvider).watchTaskSeriesById(seriesId);
 }
 
+/// Watches the live check-in for a Task Detail occurrence (one-off task or
+/// repeating occurrence).
+@riverpod
+Stream<TaskCheckinModel?> taskDetailCheckin(Ref ref, DayTask task) {
+  return ref.watch(checkinRepositoryProvider).watchCheckinForTask(task);
+}
+
 /// Actions for deleting and restoring tasks from Task Detail.
 ///
 /// Captures its concrete dependencies up front so async delete/restore calls
@@ -53,6 +63,7 @@ class TaskDetailActions {
     required this.clock,
     required this.idGenerator,
     required this.analytics,
+    required this.checkinRepository,
   });
 
   final TaskRepository taskRepository;
@@ -60,6 +71,27 @@ class TaskDetailActions {
   final Clock clock;
   final IdGenerator idGenerator;
   final PlanBAnalytics analytics;
+  final CheckinRepository checkinRepository;
+
+  /// Records or changes the check-in for [task]. Repeating occurrences are
+  /// keyed by `(series_id, occurrence_date)`, so the series is never edited.
+  Future<void> recordCheckin({
+    required String userId,
+    required DayTask task,
+    required CheckinOutcome outcome,
+    int? actualDurationMin,
+  }) async {
+    await checkinRepository.recordCheckin(
+      userId: userId,
+      task: task,
+      outcome: outcome,
+      actualDurationMin: actualDurationMin,
+    );
+  }
+
+  /// Clears the check-in for [task], back to "no check-in" (completed).
+  Future<void> clearCheckin(DayTask task) =>
+      checkinRepository.clearCheckinForTask(task);
 
   Future<void> deleteOneOff(DayTask task) async {
     await taskRepository.softDeleteTask(task.id);
@@ -120,4 +152,5 @@ TaskDetailActions taskDetailActions(Ref ref) => TaskDetailActions(
   clock: ref.watch(clockProvider),
   idGenerator: ref.watch(idGeneratorProvider),
   analytics: ref.watch(planBAnalyticsProvider),
+  checkinRepository: ref.watch(checkinRepositoryProvider),
 );
