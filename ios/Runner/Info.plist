@@ -36,9 +36,16 @@
 				<string>club.planbapp.saba</string>
 			</array>
 		</dict>
-		<!-- TODO: Google sign-in needs a second entry here whose URL scheme is the
-		     reversed iOS client ID (com.googleusercontent.apps.<id>). Add it once the
-		     Google iOS client exists; the app reads that ID as GOOGLE_IOS_CLIENT_ID. -->
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>google-sign-in</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.363975975672-nkp5dfirmmglvkch9c08cjio307t88at</string>
+			</array>
+		</dict>
 	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
