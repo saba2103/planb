@@ -5,18 +5,25 @@ import 'package:planb/core/theme/tokens.dart';
 import 'package:planb/core/time/clock.dart';
 import 'package:planb/core/time/countdown.dart';
 import 'package:planb/core/time/day_policy.dart';
+import 'package:planb/features/settings/domain/countdown_format.dart';
 
-/// Isolated, [Ticker]-driven decimal countdown to local midnight wrapped in a
+/// Isolated, [Ticker]-driven countdown to local midnight wrapped in a
 /// [RepaintBoundary] so ticking frames repaint only this text.
 ///
-/// Always computes directly from [clock] via [formatHoursLeftToday], pauses
-/// automatically when the app leaves [AppLifecycleState.resumed], and notifies
-/// [onMidnightCrossed] the instant the local calendar date advances.
+/// Always computes directly from [clock] via [formatHoursLeftToday] (or
+/// [formatHoursMinutesLeftToday] when [format] is [CountdownFormat.hm]),
+/// pauses automatically when the app leaves [AppLifecycleState.resumed], and
+/// notifies [onMidnightCrossed] the instant the local calendar date advances.
+///
+/// In wind-down ([isWindDown] = `true`), the countdown value and tick rate
+/// remain unchanged while its colour softens to muted grey (`textSecondary`).
 class HomeCountdownClock extends StatefulWidget {
   const HomeCountdownClock({
     required this.clock,
     required this.policy,
     super.key,
+    this.format = CountdownFormat.decimal,
+    this.isWindDown = false,
     this.tickEnabled = true,
     this.onMidnightCrossed,
     this.textAlign = TextAlign.right,
@@ -28,6 +35,8 @@ class HomeCountdownClock extends StatefulWidget {
 
   final Clock clock;
   final DayPolicy policy;
+  final CountdownFormat format;
+  final bool isWindDown;
   final bool tickEnabled;
   final VoidCallback? onMidnightCrossed;
   final TextAlign textAlign;
@@ -43,7 +52,7 @@ class HomeCountdownClock extends StatefulWidget {
 class _HomeCountdownClockState extends State<HomeCountdownClock>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final Ticker _ticker;
-  late final ValueNotifier<String> _formattedHours;
+  late final ValueNotifier<String> _formattedValue;
   late DateTime _lastDate;
   bool _isResumed = true;
 
@@ -52,7 +61,7 @@ class _HomeCountdownClockState extends State<HomeCountdownClock>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _lastDate = widget.policy.today(widget.clock);
-    _formattedHours = ValueNotifier<String>(_computeFormatted());
+    _formattedValue = ValueNotifier<String>(_computeFormatted());
     _ticker = createTicker(_onTick);
     _syncTickerState();
   }
@@ -60,11 +69,14 @@ class _HomeCountdownClockState extends State<HomeCountdownClock>
   @override
   void didUpdateWidget(covariant HomeCountdownClock oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.clock != widget.clock || oldWidget.policy != widget.policy) {
+    if (oldWidget.clock != widget.clock ||
+        oldWidget.policy != widget.policy ||
+        oldWidget.format != widget.format) {
       _lastDate = widget.policy.today(widget.clock);
       _updateValue();
     }
-    if (oldWidget.tickEnabled != widget.tickEnabled) {
+    if (oldWidget.tickEnabled != widget.tickEnabled ||
+        oldWidget.format != widget.format) {
       _syncTickerState();
     }
   }
@@ -81,14 +93,24 @@ class _HomeCountdownClockState extends State<HomeCountdownClock>
   }
 
   String _computeFormatted() {
-    return formatHoursLeftToday(widget.clock.now(), policy: widget.policy);
+    final now = widget.clock.now();
+    return switch (widget.format) {
+      CountdownFormat.decimal => formatHoursLeftToday(
+        now,
+        policy: widget.policy,
+      ),
+      CountdownFormat.hm => formatHoursMinutesLeftToday(
+        now,
+        policy: widget.policy,
+      ),
+      CountdownFormat.off => '',
+    };
   }
 
   void _updateValue({bool notifyMidnight = false}) {
-    final now = widget.clock.now();
-    final nextText = formatHoursLeftToday(now, policy: widget.policy);
-    if (nextText != _formattedHours.value) {
-      _formattedHours.value = nextText;
+    final nextText = _computeFormatted();
+    if (nextText != _formattedValue.value) {
+      _formattedValue.value = nextText;
     }
     final currentDate = widget.policy.today(widget.clock);
     if (currentDate != _lastDate) {
@@ -104,7 +126,10 @@ class _HomeCountdownClockState extends State<HomeCountdownClock>
   }
 
   void _syncTickerState() {
-    final shouldRun = widget.tickEnabled && _isResumed;
+    final shouldRun =
+        widget.tickEnabled &&
+        _isResumed &&
+        widget.format != CountdownFormat.off;
     if (shouldRun && !_ticker.isActive) {
       _ticker.start();
     } else if (!shouldRun && _ticker.isActive) {
@@ -116,26 +141,35 @@ class _HomeCountdownClockState extends State<HomeCountdownClock>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
-    _formattedHours.dispose();
+    _formattedValue.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (widget.format == CountdownFormat.off) {
+      return const SizedBox.shrink();
+    }
+
     final colors = context.planBColors;
     final textScaler = MediaQuery.textScalerOf(context);
     final textDirection = Directionality.of(context);
+    final resolvedColor =
+        widget.textColor ??
+        (widget.isWindDown ? colors.textSecondary : colors.textDefault);
     final style = (widget.textStyle ?? PlanBTypography.h5).copyWith(
-      color: widget.textColor ?? colors.textDefault,
+      color: resolvedColor,
       fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
     );
 
-    // Measure the widest possible 5-decimal value ("25.00000" on DST fall-back
-    // days) so the RepaintBoundary receives tight constraints and acts as both
-    // a repaint boundary AND a relayout boundary: ticks never trigger layout
-    // or repaints on any sibling widget (e.g. donut or timeline).
+    // Measure the widest possible value so the RepaintBoundary receives tight
+    // constraints and acts as both a repaint boundary AND a relayout boundary:
+    // ticks never trigger layout or repaints on any sibling widget.
+    final probeText = widget.format == CountdownFormat.hm
+        ? '25h 59m'
+        : '88.88888';
     final probe = TextPainter(
-      text: TextSpan(text: '88.88888', style: style),
+      text: TextSpan(text: probeText, style: style),
       maxLines: 1,
       textDirection: textDirection,
       textScaler: textScaler,
@@ -150,11 +184,16 @@ class _HomeCountdownClockState extends State<HomeCountdownClock>
       child: RepaintBoundary(
         key: widget.boundaryKey,
         child: ValueListenableBuilder<String>(
-          valueListenable: _formattedHours,
+          valueListenable: _formattedValue,
           builder: (context, value, _) {
+            final semanticSuffix = widget.format == CountdownFormat.hm
+                ? (widget.isWindDown ? 'left, day is done' : 'left today')
+                : (widget.isWindDown
+                      ? 'hours left, day is done'
+                      : 'hours left today');
             return Semantics(
               liveRegion: false,
-              label: '$value hours left today',
+              label: '$value $semanticSuffix',
               child: Align(
                 alignment: widget.textAlign == TextAlign.left
                     ? Alignment.centerLeft

@@ -447,6 +447,9 @@ class PlanBSideNav extends StatelessWidget {
     this.todoOverdueCount = 0,
     this.dumpActiveCount = 0,
     this.countdownWidget,
+    this.showCountdown = true,
+    this.countdownHeaderLabel = 'Hours left today',
+    this.countdownFooterLabel = 'Ticks down every second',
   });
 
   final int currentIndex;
@@ -461,12 +464,15 @@ class PlanBSideNav extends StatelessWidget {
   final int todoOverdueCount;
   final int dumpActiveCount;
   final Widget? countdownWidget;
+  final bool showCountdown;
+  final String countdownHeaderLabel;
+  final String countdownFooterLabel;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.planBColors;
     final viewportHeight = MediaQuery.sizeOf(context).height;
-    final showCountdownCard = viewportHeight >= 660;
+    final showCountdownCard = showCountdown && viewportHeight >= 660;
 
     return Container(
       width: PlanBMetrics.layoutSideNavWidth,
@@ -575,7 +581,7 @@ class PlanBSideNav extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'Hours left today',
+                        countdownHeaderLabel,
                         style: PlanBTypography.captionsSmMedium.copyWith(
                           color: PlanBPrimitives.primaryNeutral300,
                         ),
@@ -590,7 +596,7 @@ class PlanBSideNav extends StatelessWidget {
                           ),
                       const SizedBox(height: PlanBPrimitives.spacing1),
                       Text(
-                        'Ticks down every second',
+                        countdownFooterLabel,
                         style: PlanBTypography.captionsSmRegular.copyWith(
                           color: PlanBPrimitives.primaryNeutral300,
                         ),

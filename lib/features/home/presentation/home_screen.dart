@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:planb/core/analytics/analytics_provider.dart';
+import 'package:planb/core/analytics/planb_analytics.dart';
+import 'package:planb/core/router/app_shortcuts_provider.dart';
 import 'package:planb/core/theme/label_colour.dart';
 import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
@@ -17,13 +20,18 @@ import 'package:planb/core/widgets/widgets.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
 import 'package:planb/features/home/domain/home_day_snapshot.dart';
 import 'package:planb/features/home/domain/home_donut_selection.dart';
+import 'package:planb/features/home/domain/home_revamp_snapshot.dart';
+import 'package:planb/features/home/presentation/home_countdown_payoff_card.dart';
 import 'package:planb/features/home/presentation/home_donut_chart.dart';
 import 'package:planb/features/home/presentation/home_duration_strip.dart';
 import 'package:planb/features/home/presentation/home_greetings_bar.dart';
 import 'package:planb/features/home/presentation/home_mini_timeline.dart';
-import 'package:planb/features/home/presentation/home_over_budget_banner.dart';
+import 'package:planb/features/home/presentation/home_priority_card_stack.dart';
 import 'package:planb/features/home/presentation/home_providers.dart';
 import 'package:planb/features/home/presentation/home_responsive_views.dart';
+import 'package:planb/features/settings/domain/countdown_format.dart';
+import 'package:planb/features/tasks/data/task_checkin_model.dart';
+import 'package:planb/features/tasks/domain/checkin_outcome.dart';
 import 'package:planb/features/tasks/domain/task_kind.dart';
 
 /// Home tab (`/home`): PlanB's daily 24-hour time console.
@@ -40,11 +48,320 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   final ScrollController _scrollController = ScrollController();
+  final Set<String> _trackedShownCards = <String>{};
 
   @override
   void dispose() {
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _scheduleShownAnalytics(HomeRevampSnapshot revamp) {
+    final dateIso = formatIsoDate(revamp.daySnapshot.date);
+    final pending = <void Function(PlanBAnalytics)>[];
+
+    if (revamp.shouldShowPayoff) {
+      final key = '$dateIso:countdown_payoff';
+      if (_trackedShownCards.add(key)) {
+        pending.add(
+          (analytics) => analytics.trackHomeCardShown(
+            cardType: 'countdown_payoff',
+            hasTopLabel: revamp.payoff.topLabel != null,
+            hasNextFixed: revamp.payoff.nextFixed != null,
+          ),
+        );
+      }
+    }
+
+    for (final card in revamp.visibleCards) {
+      final pendingTask = revamp.pendingCheckinTask;
+      final suffix = card == HomePriorityCard.checkin && pendingTask != null
+          ? ':${TaskCheckinModel.targetKeyForDayTask(pendingTask)}'
+          : '';
+      final key = '$dateIso:${card.analyticsKey}$suffix';
+      if (!_trackedShownCards.add(key)) continue;
+
+      switch (card) {
+        case HomePriorityCard.overBy:
+          pending.add(
+            (analytics) => analytics.trackHomeCardShown(
+              cardType: card.analyticsKey,
+              overByMin: revamp.daySnapshot.budget.overByMin,
+            ),
+          );
+        case HomePriorityCard.slack:
+          pending.add(
+            (analytics) => analytics.trackHomeCardShown(
+              cardType: card.analyticsKey,
+              availableMin: revamp.slackStatus.availableMin,
+              suggestionCount: revamp.slackSuggestions.length,
+            ),
+          );
+        case HomePriorityCard.checkin:
+          final task = revamp.pendingCheckinTask;
+          if (task != null) {
+            pending.add(
+              (analytics) => analytics.trackHomeCardShown(
+                cardType: card.analyticsKey,
+                taskDurationBucket: durationBucket(task.durationMin),
+              ),
+            );
+          }
+        case HomePriorityCard.freshStart:
+          pending.add(
+            (analytics) => analytics.trackHomeCardShown(
+              cardType: card.analyticsKey,
+              trigger: revamp.freshStart.trigger?.name,
+              waitingDumpCount: revamp.weeklyDumpFit.waitingCount,
+              fittingDumpCount: revamp.weeklyDumpFit.fittingCount,
+            ),
+          );
+        case HomePriorityCard.windDown:
+          pending.add(
+            (analytics) => analytics.trackHomeCardShown(
+              cardType: card.analyticsKey,
+              countdownFormat: revamp.countdownFormat.key,
+            ),
+          );
+      }
+    }
+
+    if (pending.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final analytics = ref.read(planBAnalyticsProvider);
+      for (final emit in pending) {
+        emit(analytics);
+      }
+    });
+  }
+
+  void _showUndoSnackBar({
+    required String message,
+    Future<void> Function()? onUndo,
+    String? undoAnalyticsCardType,
+    String? undoAnalyticsAction,
+  }) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          action: onUndo == null
+              ? null
+              : SnackBarAction(
+                  label: 'Undo',
+                  onPressed: () {
+                    if (undoAnalyticsCardType != null &&
+                        undoAnalyticsAction != null) {
+                      ref
+                          .read(planBAnalyticsProvider)
+                          .trackHomeCardTapped(
+                            cardType: undoAnalyticsCardType,
+                            action: undoAnalyticsAction,
+                          );
+                    }
+                    unawaited(onUndo());
+                  },
+                ),
+        ),
+      );
+  }
+
+  Future<void> _handleSlackSuggestion(SlackSuggestion suggestion) async {
+    final analytics = ref.read(planBAnalyticsProvider);
+    final actionName = switch (suggestion.kind) {
+      SlackSuggestionKind.shorten => 'shorten_flexible',
+      SlackSuggestionKind.moveToTomorrow => 'move_flexible_tomorrow',
+    };
+    analytics.trackHomeCardTapped(
+      cardType: HomePriorityCard.slack.analyticsKey,
+      action: actionName,
+      taskDurationBucket: durationBucket(suggestion.task.durationMin),
+    );
+
+    final controller = ref.read(homeRevampActionsControllerProvider.notifier);
+    HomeActionOutcome? outcome;
+    try {
+      outcome = switch (suggestion.kind) {
+        SlackSuggestionKind.shorten => await controller.shortenFlexibleTask(
+          task: suggestion.task,
+          targetDurationMin: suggestion.targetDurationMin!,
+        ),
+        SlackSuggestionKind.moveToTomorrow =>
+          await controller.moveFlexibleTaskToTomorrow(task: suggestion.task),
+      };
+    } on Object {
+      outcome = null;
+    }
+
+    if (!mounted) return;
+    if (outcome == null) {
+      _openEditTask(context, suggestion.task);
+      return;
+    }
+    _showUndoSnackBar(
+      message: outcome.message,
+      onUndo: outcome.undo,
+      undoAnalyticsCardType: HomePriorityCard.slack.analyticsKey,
+      undoAnalyticsAction: 'undo_slack_action',
+    );
+  }
+
+  Future<void> _handleRecordCheckin(
+    DayTask task,
+    CheckinOutcome outcome, {
+    int? actualDurationMin,
+  }) async {
+    ref
+        .read(planBAnalyticsProvider)
+        .trackHomeCardTapped(
+          cardType: HomePriorityCard.checkin.analyticsKey,
+          action: outcome.key,
+          outcome: outcome.key,
+          taskDurationBucket: durationBucket(task.durationMin),
+          actualDurationMin: actualDurationMin,
+        );
+
+    HomeActionOutcome? result;
+    try {
+      result = await ref
+          .read(homeRevampActionsControllerProvider.notifier)
+          .recordCheckin(
+            task: task,
+            outcome: outcome,
+            actualDurationMin: actualDurationMin,
+          );
+    } on Object {
+      result = null;
+    }
+
+    if (!mounted) return;
+    if (result == null) {
+      _showUndoSnackBar(message: "Couldn't save check-in. Try again.");
+      return;
+    }
+    _showUndoSnackBar(
+      message: result.message,
+      onUndo: result.undo,
+      undoAnalyticsCardType: HomePriorityCard.checkin.analyticsKey,
+      undoAnalyticsAction: 'undo_checkin',
+    );
+  }
+
+  void _handleDismissCheckin(DayTask task) {
+    ref
+        .read(planBAnalyticsProvider)
+        .trackHomeCardTapped(
+          cardType: HomePriorityCard.checkin.analyticsKey,
+          action: 'dismiss',
+          taskDurationBucket: durationBucket(task.durationMin),
+        );
+    ref.read(homeRevampActionsControllerProvider.notifier).dismissCheckin(task);
+  }
+
+  Future<void> _handleFreshStartPlanWeek(List<String> periodKeys) async {
+    ref
+        .read(planBAnalyticsProvider)
+        .trackHomeCardTapped(
+          cardType: HomePriorityCard.freshStart.analyticsKey,
+          action: 'plan_my_week',
+        );
+    await ref
+        .read(homeRevampActionsControllerProvider.notifier)
+        .markFreshStartSeen(periodKeys);
+    if (!mounted) return;
+    context.go('/dump');
+  }
+
+  Future<void> _handleFreshStartNotNow(List<String> periodKeys) async {
+    ref
+        .read(planBAnalyticsProvider)
+        .trackHomeCardTapped(
+          cardType: HomePriorityCard.freshStart.analyticsKey,
+          action: 'not_now',
+        );
+    await ref
+        .read(homeRevampActionsControllerProvider.notifier)
+        .markFreshStartSeen(periodKeys);
+  }
+
+  void _handleWindDownPlanTomorrow(DateTime today) {
+    ref
+        .read(planBAnalyticsProvider)
+        .trackHomeCardTapped(
+          cardType: HomePriorityCard.windDown.analyticsKey,
+          action: 'plan_tomorrow',
+        );
+    final tomorrow = addDays(today, 1);
+    final uri = Uri(
+      path: '/task/new',
+      queryParameters: <String, String>{'date': formatIsoDate(tomorrow)},
+    );
+    unawaited(context.push(uri.toString()));
+  }
+
+  void _handleWindDownDumpOnMind() {
+    ref
+        .read(planBAnalyticsProvider)
+        .trackHomeCardTapped(
+          cardType: HomePriorityCard.windDown.analyticsKey,
+          action: 'dump_on_mind',
+        );
+    ref.read(dumpFocusRequestProvider.notifier).requestFocus();
+    context.go('/dump');
+  }
+
+  void _handleNextFixedTap(DayTask task) {
+    ref
+        .read(planBAnalyticsProvider)
+        .trackHomeCardTapped(
+          cardType: 'countdown_payoff',
+          action: 'open_next_fixed',
+          taskDurationBucket: durationBucket(task.durationMin),
+        );
+    _openTaskDetail(context, task);
+  }
+
+  void _handleOverByTaskTap(DayTask task) {
+    ref
+        .read(planBAnalyticsProvider)
+        .trackHomeCardTapped(
+          cardType: HomePriorityCard.overBy.analyticsKey,
+          action: 'open_flexible_task',
+          taskDurationBucket: durationBucket(task.durationMin),
+        );
+    _openTaskDetail(context, task);
+  }
+
+  Widget _buildPriorityCards(HomeRevampSnapshot revamp, DateTime today) {
+    return HomePriorityCardStack(
+      revampSnapshot: revamp,
+      onOverByTaskTap: _handleOverByTaskTap,
+      onSlackSuggestionTap: (s) => unawaited(_handleSlackSuggestion(s)),
+      onCheckinAsPlanned: (task) =>
+          unawaited(_handleRecordCheckin(task, CheckinOutcome.asPlanned)),
+      onCheckinSkipped: (task) =>
+          unawaited(_handleRecordCheckin(task, CheckinOutcome.skipped)),
+      onCheckinRanOver: (task, actualMin) => unawaited(
+        _handleRecordCheckin(
+          task,
+          CheckinOutcome.ranOver,
+          actualDurationMin: actualMin,
+        ),
+      ),
+      onCheckinDismiss: _handleDismissCheckin,
+      onFreshStartPlanWeek: () => unawaited(
+        _handleFreshStartPlanWeek(revamp.freshStart.activePeriodKeys),
+      ),
+      onFreshStartNotNow: () => unawaited(
+        _handleFreshStartNotNow(revamp.freshStart.activePeriodKeys),
+      ),
+      onWindDownPlanTomorrow: () => _handleWindDownPlanTomorrow(today),
+      onWindDownDumpOnMind: _handleWindDownDumpOnMind,
+    );
   }
 
   @override
@@ -65,8 +382,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final clockSnap = ref.watch(homeClockProvider);
     final today = clockSnap.date;
     final nowMinute = clockSnap.minuteOfDay;
-    final snapshotAsync = ref.watch(homeDaySnapshotProvider);
+    final revampAsync = ref.watch(homeRevampSnapshotProvider);
+    final revampData = revampAsync.asData?.value;
+    final countdownFormat =
+        revampData?.countdownFormat ??
+        profile?.countdownFormat ??
+        CountdownFormat.decimal;
+    final isWindDown = revampData?.isWindDown ?? false;
     final selection = ref.watch(homeDonutSelectionControllerProvider);
+
+    if (revampData != null) {
+      _scheduleShownAnalytics(revampData);
+    }
 
     void onCenterTap() =>
         ref.read(homeDonutSelectionControllerProvider.notifier).onCenterTap();
@@ -100,13 +427,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           displayName: displayName,
                           clock: clock,
                           policy: policy,
+                          countdownFormat: countdownFormat,
+                          isWindDown: isWindDown,
                           tickEnabled: tickEnabled,
                           onMidnightCrossed: onMidnightCrossed,
                         ),
+                        if (revampData != null &&
+                            revampData.shouldShowPayoff) ...[
+                          const SizedBox(height: PlanBPrimitives.spacing4),
+                          HomeCountdownPayoffCard(
+                            payoff: revampData.payoff,
+                            onNextFixedTap: _handleNextFixedTap,
+                          ),
+                        ],
                         const SizedBox(height: PlanBPrimitives.spacing6),
-                        snapshotAsync.when(
-                          data: (snapshot) => _HomeBody(
-                            snapshot: snapshot,
+                        revampAsync.when(
+                          data: (revamp) => _HomeBody(
+                            snapshot: revamp.daySnapshot,
+                            priorityCardsWidget: revamp.visibleCards.isEmpty
+                                ? null
+                                : _buildPriorityCards(revamp, today),
                             nowMinuteOfDay: nowMinute,
                             selection: selection,
                             onCenterTap: onCenterTap,
@@ -125,7 +465,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 _openTaskDetail(context, task),
                             onOpenCreateForSlot: (slot) => _openCreateForSlot(
                               context,
-                              snapshot.date,
+                              revamp.daySnapshot.date,
                               slot,
                             ),
                           ),
@@ -189,12 +529,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           unawaited(context.push('/settings')),
                     ),
                     const SizedBox(height: PlanBPrimitives.spacing5),
-                    snapshotAsync.when(
+                    revampAsync.when(
                       loading: () => const _HomeLoadingSection(),
                       error: (_, _) => _HomeErrorSection(
                         onRetry: () => ref.invalidate(homeDayTasksProvider),
                       ),
-                      data: (snapshot) {
+                      data: (revamp) {
+                        final priorityCards = revamp.visibleCards.isEmpty
+                            ? null
+                            : _buildPriorityCards(revamp, today);
                         if (isDesktop) {
                           return _DesktopHomeDashboard(
                             displayName: displayName,
@@ -203,15 +546,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             policy: policy,
                             tickEnabled: tickEnabled,
                             nowMinute: nowMinute,
-                            snapshot: snapshot,
+                            snapshot: revamp.daySnapshot,
+                            revampSnapshot: revamp,
+                            priorityCardsWidget: priorityCards,
                             selection: selection,
                             onMidnightCrossed: onMidnightCrossed,
                             onCenterTap: onCenterTap,
                             onOpenTaskDetail: (task) =>
                                 _openTaskDetail(context, task),
+                            onNextFixedTap: _handleNextFixedTap,
                             onEmptyHourTap: (hour) => _openCreateForHour(
                               context,
-                              snapshot.date,
+                              revamp.daySnapshot.date,
                               hour,
                             ),
                             onOpenTodosTab: () => context.go('/todo'),
@@ -224,16 +570,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           policy: policy,
                           tickEnabled: tickEnabled,
                           nowMinute: nowMinute,
-                          snapshot: snapshot,
+                          snapshot: revamp.daySnapshot,
+                          revampSnapshot: revamp,
+                          priorityCardsWidget: priorityCards,
                           selection: selection,
                           onMidnightCrossed: onMidnightCrossed,
                           onCenterTap: onCenterTap,
                           onOpenTaskDetail: (task) =>
                               _openTaskDetail(context, task),
+                          onNextFixedTap: _handleNextFixedTap,
                           onCreateTask: () =>
                               unawaited(context.push('/task/new')),
-                          onEmptyHourTap: (hour) =>
-                              _openCreateForHour(context, snapshot.date, hour),
+                          onEmptyHourTap: (hour) => _openCreateForHour(
+                            context,
+                            revamp.daySnapshot.date,
+                            hour,
+                          ),
                         );
                       },
                     ),
@@ -247,6 +599,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
       ),
     );
+  }
+
+  static void _openEditTask(BuildContext context, DayTask task) {
+    final uri = Uri(
+      path: '/task/${Uri.encodeComponent(task.id)}/edit',
+      queryParameters: <String, String>{
+        'date': formatIsoDate(task.occurrenceDate ?? task.date),
+      },
+    );
+    unawaited(context.push(uri.toString()));
   }
 
   static void _openCreateForHour(
@@ -319,9 +681,11 @@ class _HomeBody extends StatelessWidget {
     required this.onDumpCountTap,
     required this.onOpenTaskDetail,
     required this.onOpenCreateForSlot,
+    this.priorityCardsWidget,
   });
 
   final HomeDaySnapshot snapshot;
+  final Widget? priorityCardsWidget;
   final int nowMinuteOfDay;
   final HomeDonutSelection selection;
   final VoidCallback onCenterTap;
@@ -342,9 +706,9 @@ class _HomeBody extends StatelessWidget {
           segments: snapshot.timelineSegments,
           nowMinuteOfDay: nowMinuteOfDay,
         ),
-        if (snapshot.isOverBudget) ...[
+        if (priorityCardsWidget != null) ...[
           const SizedBox(height: PlanBPrimitives.spacing5),
-          HomeOverBudgetBanner(snapshot: snapshot, onTaskTap: onOpenTaskDetail),
+          priorityCardsWidget!,
         ],
         const SizedBox(height: PlanBPrimitives.spacing6),
         HomeDonutChart(
@@ -720,12 +1084,15 @@ class _TabletHomeDashboard extends StatelessWidget {
     required this.tickEnabled,
     required this.nowMinute,
     required this.snapshot,
+    required this.revampSnapshot,
     required this.selection,
     required this.onMidnightCrossed,
     required this.onCenterTap,
     required this.onOpenTaskDetail,
+    required this.onNextFixedTap,
     required this.onCreateTask,
     required this.onEmptyHourTap,
+    this.priorityCardsWidget,
   });
 
   final String displayName;
@@ -735,10 +1102,13 @@ class _TabletHomeDashboard extends StatelessWidget {
   final bool tickEnabled;
   final int nowMinute;
   final HomeDaySnapshot snapshot;
+  final HomeRevampSnapshot revampSnapshot;
+  final Widget? priorityCardsWidget;
   final HomeDonutSelection selection;
   final VoidCallback onMidnightCrossed;
   final VoidCallback onCenterTap;
   final ValueChanged<DayTask> onOpenTaskDetail;
+  final ValueChanged<DayTask> onNextFixedTap;
   final VoidCallback onCreateTask;
   final ValueChanged<int> onEmptyHourTap;
 
@@ -755,7 +1125,10 @@ class _TabletHomeDashboard extends StatelessWidget {
           tickEnabled: tickEnabled,
           onMidnightCrossed: onMidnightCrossed,
           snapshot: snapshot,
+          revampSnapshot: revampSnapshot,
+          priorityCardsWidget: priorityCardsWidget,
           onOpenTaskDetail: onOpenTaskDetail,
+          onNextFixedTap: onNextFixedTap,
         ),
         const SizedBox(height: PlanBPrimitives.spacing5),
         LayoutBuilder(
@@ -821,12 +1194,15 @@ class _DesktopHomeDashboard extends StatelessWidget {
     required this.tickEnabled,
     required this.nowMinute,
     required this.snapshot,
+    required this.revampSnapshot,
     required this.selection,
     required this.onMidnightCrossed,
     required this.onCenterTap,
     required this.onOpenTaskDetail,
+    required this.onNextFixedTap,
     required this.onEmptyHourTap,
     required this.onOpenTodosTab,
+    this.priorityCardsWidget,
   });
 
   final String displayName;
@@ -836,10 +1212,13 @@ class _DesktopHomeDashboard extends StatelessWidget {
   final bool tickEnabled;
   final int nowMinute;
   final HomeDaySnapshot snapshot;
+  final HomeRevampSnapshot revampSnapshot;
+  final Widget? priorityCardsWidget;
   final HomeDonutSelection selection;
   final VoidCallback onMidnightCrossed;
   final VoidCallback onCenterTap;
   final ValueChanged<DayTask> onOpenTaskDetail;
+  final ValueChanged<DayTask> onNextFixedTap;
   final ValueChanged<int> onEmptyHourTap;
   final VoidCallback onOpenTodosTab;
 
@@ -861,7 +1240,10 @@ class _DesktopHomeDashboard extends StatelessWidget {
                 tickEnabled: tickEnabled,
                 onMidnightCrossed: onMidnightCrossed,
                 snapshot: snapshot,
+                revampSnapshot: revampSnapshot,
+                priorityCardsWidget: priorityCardsWidget,
                 onOpenTaskDetail: onOpenTaskDetail,
+                onNextFixedTap: onNextFixedTap,
               ),
               const SizedBox(height: PlanBPrimitives.spacing5),
               HomeResponsiveDayGridCard(
