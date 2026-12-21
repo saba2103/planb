@@ -94,7 +94,7 @@ final class ChartsFilterControllerProvider
 }
 
 String _$chartsFilterControllerHash() =>
-    r'a3c90c4c099dc2dc65718622fece3bd8e4790bb3';
+    r'0c2f6551a6a731376a4c7e4f27d0705a77686e36';
 
 /// Manages active Charts range (`Day` / `Week` / `Month`), sub-view
 /// (`Overview` / `By label` / `Patterns`), and anchor date navigation.

@@ -33,6 +33,7 @@ import 'package:planb/features/settings/domain/countdown_format.dart';
 import 'package:planb/features/tasks/data/task_checkin_model.dart';
 import 'package:planb/features/tasks/domain/checkin_outcome.dart';
 import 'package:planb/features/tasks/domain/task_kind.dart';
+import 'package:planb/features/tasks/presentation/task_form_controller.dart';
 
 /// Home tab (`/home`): PlanB's daily 24-hour time console.
 ///
@@ -170,43 +171,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       );
   }
 
-  Future<void> _handleSlackSuggestion(SlackSuggestion suggestion) async {
-    final analytics = ref.read(planBAnalyticsProvider);
+  void _handleSlackSuggestion(SlackSuggestion suggestion) {
     final actionName = switch (suggestion.kind) {
       SlackSuggestionKind.shorten => 'shorten_flexible',
       SlackSuggestionKind.moveToTomorrow => 'move_flexible_tomorrow',
     };
-    analytics.trackHomeCardTapped(
-      cardType: HomePriorityCard.slack.analyticsKey,
-      action: actionName,
-      taskDurationBucket: durationBucket(suggestion.task.durationMin),
-    );
-
-    final controller = ref.read(homeRevampActionsControllerProvider.notifier);
-    HomeActionOutcome? outcome;
-    try {
-      outcome = switch (suggestion.kind) {
-        SlackSuggestionKind.shorten => await controller.shortenFlexibleTask(
-          task: suggestion.task,
-          targetDurationMin: suggestion.targetDurationMin!,
+    ref
+        .read(planBAnalyticsProvider)
+        .trackHomeCardTapped(
+          cardType: HomePriorityCard.slack.analyticsKey,
+          action: actionName,
+          taskDurationBucket: durationBucket(suggestion.task.durationMin),
+        );
+    final task = suggestion.task;
+    _openEditTask(
+      context,
+      task,
+      prefill: switch (suggestion.kind) {
+        SlackSuggestionKind.shorten => TaskEditPrefill(
+          durationMin: suggestion.targetDurationMin,
         ),
-        SlackSuggestionKind.moveToTomorrow =>
-          await controller.moveFlexibleTaskToTomorrow(task: suggestion.task),
-      };
-    } on Object {
-      outcome = null;
-    }
-
-    if (!mounted) return;
-    if (outcome == null) {
-      _openEditTask(context, suggestion.task);
-      return;
-    }
-    _showUndoSnackBar(
-      message: outcome.message,
-      onUndo: outcome.undo,
-      undoAnalyticsCardType: HomePriorityCard.slack.analyticsKey,
-      undoAnalyticsAction: 'undo_slack_action',
+        SlackSuggestionKind.moveToTomorrow => TaskEditPrefill(
+          date: addDays(task.occurrenceDate ?? task.date, 1),
+        ),
+      },
     );
   }
 
@@ -340,7 +328,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return HomePriorityCardStack(
       revampSnapshot: revamp,
       onOverByTaskTap: _handleOverByTaskTap,
-      onSlackSuggestionTap: (s) => unawaited(_handleSlackSuggestion(s)),
+      onSlackSuggestionTap: _handleSlackSuggestion,
       onCheckinAsPlanned: (task) =>
           unawaited(_handleRecordCheckin(task, CheckinOutcome.asPlanned)),
       onCheckinSkipped: (task) =>
@@ -601,11 +589,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  static void _openEditTask(BuildContext context, DayTask task) {
+  static void _openEditTask(
+    BuildContext context,
+    DayTask task, {
+    TaskEditPrefill? prefill,
+  }) {
     final uri = Uri(
       path: '/task/${Uri.encodeComponent(task.id)}/edit',
       queryParameters: <String, String>{
         'date': formatIsoDate(task.occurrenceDate ?? task.date),
+        ...?prefill?.toQueryParameters(),
       },
     );
     unawaited(context.push(uri.toString()));
