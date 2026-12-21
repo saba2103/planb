@@ -93,7 +93,7 @@ void main() {
     test('sorts by when inside a date group, keeping manual order', () {
       final snapshot = TodoListSnapshot.build(
         todos: [
-          _todo('none1', sortOrder: 0),
+          _todo('none1'),
           _todo('eve', sortOrder: 1, when: TodoWhenSlot.evening),
           _todo('any', sortOrder: 2, when: TodoWhenSlot.any),
           _todo('morn2', sortOrder: 5, when: TodoWhenSlot.morning),
