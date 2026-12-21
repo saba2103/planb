@@ -1,0 +1,43 @@
+{
+ "summary": "Built R2 (D04) on the existing Create/Edit Task sheet and Task Detail. Fixed tasks without a time show 'Boosts follow-through' next to Time (still optional, no dialog). A debounced 'usually takes' hint (DurationHintCalculator over local check-ins) shows 'Your Gym tasks usually run 1h 20m · Based on your last N · from “ran over” check-ins' with 'Use 1h 20m', only with at least 3 check-ins and a 10+ minute difference. Flexible tasks with a leisure label (Chill, Hobbies by name) default to Anytime with the Figma helper copy, and the user can still add a time. Remind me has the new helper copy with unchanged behaviour. The 'Fits your day · Xh still available after this' line is live and now also shows for untimed Fixed tasks. Task Detail shows an optional 'How did it go?' block (As planned / Skipped / Ran over… with duration picker, plus Clear answer) only for past Flexible tasks when checkin_enabled is on. It writes through CheckinRepository keyed by series + occurrence date, so it never edits the series. Completion rules are unchanged (no check-in = completed). 602/602 tests pass, analyze is clean. Platforms verified by builds only (unattended): flutter build web --wasm, flutter build ios --simulator --no-codesign, flutter build apk --debug all succeeded; not launched interactively.",
+ "deviations": [
+  "Remind me keeps the existing picker sheet instead of the inline Off/At start/5m… chips shown in the Fixed nudge frame (prompt says behaviour unchanged; only helper text updated).",
+  "'Boosts follow-through' replaces the old 'Fixed tasks work best with a time' line under the Time row; the highlighted Start time box is kept.",
+  "Untimed Flexible tasks keep the Anytime/leisure info line instead of the Fits your day line (matches the Leisure frame); untimed Fixed now shows Fits your day (matches the Fixed nudge frame).",
+  "Check-in 'As planned' uses a check icon instead of the ✓ glyph; the selected answer is shown as a filled chip, and a 'Clear answer' link removes it.",
+  "Task Detail check-in also shows for untimed Flexible tasks once their day has ended (hasTaskEnded rule); Home's card only covers timed tasks.",
+  "Label 'Chill' in tests uses the grey palette key (no purple key exists)."
+ ],
+ "product_questions": [
+  {
+   "question": "Labels have no leisure flag; leisure is detected by the names Chill and Hobbies. Add an is_leisure flag on labels (and a toggle in label settings)?",
+   "blocking": false
+  },
+  {
+   "question": "A start time pre-filled from a tapped Calendar hour or a free slot is treated as a default and cleared when the task becomes a leisure Flexible task. Should a tapped hour count as an explicit time instead?",
+   "blocking": false
+  },
+  {
+   "question": "Should the usually-takes hint text say 'from “ran over” check-ins' only when some samples ran over (current), or always?",
+   "blocking": false
+  }
+ ],
+ "review_items": [
+  "Create Task, Fixed, no time: red 'Boosts follow-through' next to Time; you can still save.",
+  "Type a title that has 3+ past check-ins (e.g. seeded Gym): the hint appears after a short pause; 'Use 1h 20m' sets the duration and the hint disappears.",
+  "Flexible + Chill label: time shows Anytime, 'Leisure = Anytime', and 'Free time doesn’t need a timestamp. You can still add one.'; picking a time keeps it.",
+  "Remind me helper copy for Fixed vs Flexible.",
+  "Task Detail on a past Flexible task: How did it go? block; tap each answer, Ran over… picker, Clear answer. Not shown for Fixed, future tasks, or with check-ins off.",
+  "Goldens in test/goldens/p12b/ (light and dark)."
+ ],
+ "platforms_run": [
+  "web",
+  "ios",
+  "android"
+ ],
+ "left_for_later": [
+  "Settings toggle for checkin_enabled (P14c).",
+  "Inline reminder chips from the Figma frame if wanted.",
+  "Manual device and browser smoke tests (unattended run: verified via builds and tests only)."
+ ]
+}
