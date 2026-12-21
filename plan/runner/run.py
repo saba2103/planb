@@ -9,6 +9,7 @@ Usage (from the repo root):
   python3 plan/runner/run.py answer Q02 "..."         answer a product question agy raised
   python3 plan/runner/run.py retry P04                put a failed or interrupted prompt back in the queue
   python3 plan/runner/run.py run --dry-run            show what would run next and what would stop it
+  python3 plan/runner/run.py builder claude           build with Claude Code instead of agy (or back: builder agy)
   python3 plan/runner/run.py add plan/prompts/queue-revamp.json   queue new prompts (skips ids already there)
 
 The runner owns plan/runner/build.json. agy never edits it: agy writes a report to
@@ -188,30 +189,74 @@ Output (last lines):
 """
 
 
-def run_agy(b, p, text, conversation=None):
-    s = b["settings"]
-    cmd = ["agy", "-p", text, "--output-format", "stream-json"]
-    if s.get("agy_mode"):
-        cmd += ["--mode", s["agy_mode"]]
-    if s.get("model"):
-        cmd += ["--model", s["model"]]
-    if s.get("effort"):
-        cmd += ["--effort", s["effort"]]
-    if s.get("skip_permissions"):
-        cmd += ["--dangerously-skip-permissions"]
+def claude_cmd(s, text, conversation=None):
+    """Claude Code on the login stored in ~/.claude, with Figma as its only connected tool."""
+    cmd = [shutil.which("claude") or str(Path.home() / ".local/bin/claude"), "-p", text,
+           "--output-format", "stream-json", "--verbose",
+           "--permission-mode", s.get("claude_mode", "auto"),
+           "--setting-sources", "project", "--settings", str(RUNNER / "claude-settings.json"),
+           "--strict-mcp-config", "--mcp-config", str(RUNNER / "claude-mcp.json")]
+    if s.get("claude_model"):
+        cmd += ["--model", s["claude_model"]]
+    if s.get("claude_effort"):
+        cmd += ["--effort", s["claude_effort"]]
     if conversation:
-        cmd += ["--conversation", conversation]
+        cmd += ["--resume", conversation]
+    # Another Claude session may have started the runner: never pass its login or settings on.
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "ANTHROPIC"))}
+    env.update(CLAUDE_CODE_DISABLE_AUTO_MEMORY="1", BASH_DEFAULT_TIMEOUT_MS="600000", BASH_MAX_TIMEOUT_MS="900000")
+    # Builds never push: point origin's push address nowhere for this process and its children.
+    env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="remote.origin.pushurl", GIT_CONFIG_VALUE_0="/dev/null/builds-never-push")
+    return cmd, env
+
+
+def claude_events(ev):
+    """Translate one Claude Code stream-json line into the agy-style events the runner reads."""
+    kind, cid = ev.get("type"), ev.get("session_id")
+    out = []
+    if kind == "assistant":
+        for c in (ev.get("message") or {}).get("content") or []:
+            if isinstance(c, dict) and c.get("type") == "tool_use":
+                out.append({"event": "step_update", "step_update": {"conversation_id": cid, "state": "DONE", "step_type": "tool", "tool_name": c.get("name")}})
+    elif kind == "result":
+        good = ev.get("subtype") == "success" and not ev.get("is_error")
+        u = ev.get("usage") or {}
+        total = sum(u.get(k) or 0 for k in ("input_tokens", "output_tokens", "cache_creation_input_tokens"))
+        out.append({"event": "result", "result": {"conversation_id": cid, "status": "SUCCESS" if good else str(ev.get("subtype") or "error"),
+                    "error": None if good else ev.get("result") or ev.get("errors"), "usage": {"total_tokens": total},
+                    "denials": [f"{d.get('tool_name')}: {json.dumps(d.get('tool_input'))[:200]}" for d in ev.get("permission_denials") or []]}})
+    return out or [{"event": kind or "other", "conversation_id": cid}]
+
+
+def run_agent(b, p, text, conversation=None):
+    s = b["settings"]
+    builder = s.get("builder", "agy")
+    env = None
+    if builder == "claude":
+        cmd, env = claude_cmd(s, text, conversation)
+    else:
+        cmd = ["agy", "-p", text, "--output-format", "stream-json"]
+        if s.get("agy_mode"):
+            cmd += ["--mode", s["agy_mode"]]
+        if s.get("model"):
+            cmd += ["--model", s["model"]]
+        if s.get("effort"):
+            cmd += ["--effort", s["effort"]]
+        if s.get("skip_permissions"):
+            cmd += ["--dangerously-skip-permissions"]
+        if conversation:
+            cmd += ["--conversation", conversation]
     LOGS.mkdir(exist_ok=True)
     log = open(LOGS / f"{p['id']}.log", "a")
-    log.write(f"\n===== {now()} agy {'(resume ' + conversation + ')' if conversation else ''}\n")
-    proc = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
+    log.write(f"\n===== {now()} {builder} {'(resume ' + conversation + ')' if conversation else ''}\n")
+    proc = subprocess.Popen(cmd, cwd=ROOT, stdin=subprocess.DEVNULL if env else None, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1, env=env)
     result, steps, denied, last_beat = None, 0, [], 0
     import threading
 
     def read_err():
         for line in proc.stderr:
             log.write("[stderr] " + line)
-            if re.search(r"denied|not allowed|permission", line, re.I):
+            if builder == "agy" and re.search(r"denied|not allowed|permission", line, re.I):
                 denied.append(line.strip()[:300])
 
     t = threading.Thread(target=read_err, daemon=True)
@@ -230,7 +275,7 @@ def run_agy(b, p, text, conversation=None):
             log.write(f"\n[runner] no output for {limit // 60} min; killed hung test processes: {killed or 'none found'}\n")
             log.flush()
             if not killed:
-                notify("agy looks stuck", f"{p['id']}: no output for {limit // 60} min and no hung test to stop.", "high", b)
+                notify(f"{builder} looks stuck", f"{p['id']}: no output for {limit // 60} min and no hung test to stop.", "high", b)
             last_out["t"] = time.time()
 
     threading.Thread(target=watchdog, daemon=True).start()
@@ -243,18 +288,20 @@ def run_agy(b, p, text, conversation=None):
             ev = json.loads(line)
         except ValueError:
             continue
-        kind = ev.get("event")
-        body = ev.get(kind) if isinstance(ev.get(kind), dict) else ev
-        cid = body.get("conversation_id") or ev.get("conversation_id")
-        if cid and not p.get("conversation"):
-            p["conversation"] = cid
-            save(b)
-        if kind == "step_update" and body.get("state") == "DONE":
-            steps += 1
-            if body.get("step_type") == "tool":
-                b["runner"]["current_step"] = f"step {steps}: {body.get('tool_name')}"
-        if kind == "result":
-            result = body
+        for ev in claude_events(ev) if builder == "claude" else [ev]:
+            kind = ev.get("event")
+            body = ev.get(kind) if isinstance(ev.get(kind), dict) else ev
+            cid = body.get("conversation_id") or ev.get("conversation_id")
+            if cid and not p.get("conversation"):
+                p["conversation"] = cid
+                save(b)
+            if kind == "step_update" and body.get("state") == "DONE":
+                steps += 1
+                if body.get("step_type") == "tool":
+                    b["runner"]["current_step"] = f"step {steps}: {body.get('tool_name')}"
+            if kind == "result":
+                result = body
+                denied += body.get("denials") or []
         if time.time() - last_beat > 20:
             b["runner"]["heartbeat"] = now()
             save(b)
@@ -292,6 +339,15 @@ def kill_hung_tests(root_pid):
 
 # ---------- verification ----------
 def verify(p):
+    """verify_code plus the report: an agent that stopped early can leave passing but unfinished work."""
+    ok, m, tail = verify_code(p)
+    if ok and not (REPORTS / f"{p['id']}.json").exists():
+        return False, m, (f"The checks pass, but plan/runner/reports/{p['id']}.json is missing, so the task looks unfinished. "
+                          f"Go through every acceptance criterion in {p['file']}, finish what is missing, then write the report.")
+    return ok, m, tail
+
+
+def verify_code(p):
     """Returns (ok, metrics, tail)."""
     m = {"tests_total": None, "tests_failed": None, "analyze_warnings": None, "coverage_core": None}
     if not (ROOT / "pubspec.yaml").exists():
@@ -370,7 +426,8 @@ def run_prompt(b, p):
     if resume:
         text = "You were interrupted. Continue where you stopped; don't redo finished steps.\n" + text
     t0 = time.time()
-    code, res, steps, denied = run_agy(b, p, text, p.get("conversation") if resume else None)
+    run["builder"] = s.get("builder", "agy")
+    code, res, steps, denied = run_agent(b, p, text, p.get("conversation") if resume else None)
     run["conversation"] = p.get("conversation")
     if STOP["flag"]:
         p["status"] = "interrupted"
@@ -393,9 +450,9 @@ def run_prompt(b, p):
         return run_prompt(b, p)
     if code != 0 or res.get("status") not in (None, "SUCCESS"):
         p["status"] = "failed"
-        p["note"] = f"agy ended with {res.get('status') or code}: {str(res.get('error'))[:200]}"
+        p["note"] = f"{run['builder']} ended with {res.get('status') or code}: {str(res.get('error'))[:200]}"
         run["result"] = "agy-error"
-        event(b, f"{p['id']} agy error: {p['note']}")
+        event(b, f"{p['id']} {run['builder']} error: {p['note']}")
         return False
 
     ok, metrics, tail = (True, {}, "")
@@ -404,7 +461,7 @@ def run_prompt(b, p):
         while not ok and run["fix_rounds"] < s.get("max_fix_rounds", 2) and not STOP["flag"]:
             run["fix_rounds"] += 1
             event(b, f"{p['id']} verification failed, fix round {run['fix_rounds']}")
-            run_agy(b, p, FIX.format(id=p["id"], tail=tail), p.get("conversation"))
+            run_agent(b, p, FIX.format(id=p["id"], tail=tail), p.get("conversation"))
             ok, metrics, tail = verify(p)
 
     if git("status", "--porcelain"):
@@ -608,6 +665,12 @@ def cmd_answer(args):
     sys.exit(f"Unknown question {args.id}")
 
 
+def cmd_builder(args):
+    b = load()
+    b["settings"]["builder"] = args.name
+    event(b, f"Builder set to {args.name}")
+
+
 def cmd_retry(args):
     b = load()
     p = prompt_by_id(b, args.id)
@@ -652,6 +715,7 @@ def main():
     d = sub.add_parser("decide"); d.add_argument("id"); d.add_argument("answer")
     q = sub.add_parser("answer"); q.add_argument("id"); q.add_argument("answer")
     n = sub.add_parser("add", help="queue prompts from a JSON file"); n.add_argument("file")
+    c = sub.add_parser("builder", help="choose who builds"); c.add_argument("name", choices=["agy", "claude"])
     t = sub.add_parser("retry"); t.add_argument("id"); t.add_argument("--fresh", action="store_true", help="start a new agy conversation")
     args = ap.parse_args()
     if args.cmd in (None, "run"):
@@ -659,7 +723,7 @@ def main():
             args.dry_run, args.only, args.max = False, None, None
         cmd_run(args)
     else:
-        {"status": cmd_status, "approve": cmd_approve, "decide": cmd_decide, "answer": cmd_answer, "retry": cmd_retry, "add": cmd_add}[args.cmd](args)
+        {"status": cmd_status, "approve": cmd_approve, "decide": cmd_decide, "answer": cmd_answer, "retry": cmd_retry, "add": cmd_add, "builder": cmd_builder}[args.cmd](args)
 
 
 if __name__ == "__main__":
