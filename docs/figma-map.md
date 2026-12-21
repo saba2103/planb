@@ -123,7 +123,7 @@ Behaviour reference (not code): clickable prototype https://claude.ai/artifact/V
 
 Known design flags: the Navbar "Charts" variant renders as a full blue bar (build the centre tab as a filled blue square button as in the screens). Dark-mode `text/secondary` maps to white in Figma variables, which loses hierarchy: use a dimmer secondary in dark mode.
 
-## Science-backed revamp (PENDING Saba's review, do not build unless docs/decisions.md marks it approved)
+## Science-backed revamp (approved by Saba, 21 Dec 2026: build all, see docs/decisions.md D02-D09)
 
 Section [2195:75161](https://www.figma.com/design/5QrQkbj2GES106rhZHk2P9/Plan-B?node-id=2195-75161). Each frame has a "Research note" card beneath it explaining why.
 
