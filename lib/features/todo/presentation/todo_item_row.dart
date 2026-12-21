@@ -4,6 +4,8 @@ import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
 import 'package:planb/core/widgets/planb_options_menu.dart';
 import 'package:planb/features/todo/data/todo_model.dart';
+import 'package:planb/features/todo/domain/todo_when_slot.dart';
+import 'package:planb/features/todo/presentation/todo_when_chips.dart';
 
 enum _TodoRowMenuAction { edit, delete }
 
@@ -12,7 +14,8 @@ enum _TodoRowMenuAction { edit, delete }
 /// Supports:
 /// - Checkbox tap to toggle `done_at` (with overdue red border when unticked
 ///   and before today).
-/// - Inline text edit triggered from the `⋮` menu (`Edit`).
+/// - Inline title and when edit triggered from the `⋮` menu (`Edit`).
+/// - Small when tag next to the title when the todo has a when slot.
 /// - Soft delete triggered from the `⋮` menu (`Delete`).
 /// - Long-press drag (`LongPressDraggable<TodoModel>`) onto another date group.
 class TodoItemRow extends StatefulWidget {
@@ -35,7 +38,7 @@ class TodoItemRow extends StatefulWidget {
   final bool isEditing;
   final VoidCallback onToggleDone;
   final VoidCallback onStartEdit;
-  final ValueChanged<String> onCommitEdit;
+  final void Function(String title, TodoWhenSlot? whenSlot) onCommitEdit;
   final VoidCallback onCancelEdit;
   final VoidCallback onDelete;
   final VoidCallback? onDragStarted;
@@ -48,6 +51,7 @@ class TodoItemRow extends StatefulWidget {
 class _TodoItemRowState extends State<TodoItemRow> {
   TextEditingController? _editController;
   FocusNode? _editFocusNode;
+  TodoWhenSlot? _editWhen;
 
   @override
   void initState() {
@@ -80,6 +84,7 @@ class _TodoItemRowState extends State<TodoItemRow> {
       offset: widget.todo.title.length,
     );
     _editFocusNode = FocusNode();
+    _editWhen = widget.todo.whenSlot;
   }
 
   void _disposeEditControllers() {
@@ -101,7 +106,7 @@ class _TodoItemRowState extends State<TodoItemRow> {
       widget.onCancelEdit();
       return;
     }
-    widget.onCommitEdit(text);
+    widget.onCommitEdit(text, _editWhen);
   }
 
   @override
@@ -173,17 +178,29 @@ class _TodoItemRowState extends State<TodoItemRow> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    todo.title,
-                    style: PlanBTypography.bodyRegular.copyWith(
-                      color: todo.isDone
-                          ? colors.textSecondary
-                          : colors.textDefault,
-                      decoration: todo.isDone
-                          ? TextDecoration.lineThrough
-                          : TextDecoration.none,
-                      decorationColor: colors.textSecondary,
-                    ),
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: PlanBPrimitives.spacing2,
+                    runSpacing: PlanBPrimitives.spacing1,
+                    children: [
+                      Text(
+                        todo.title,
+                        style: PlanBTypography.bodyRegular.copyWith(
+                          color: todo.isDone
+                              ? colors.textSecondary
+                              : colors.textDefault,
+                          decoration: todo.isDone
+                              ? TextDecoration.lineThrough
+                              : TextDecoration.none,
+                          decorationColor: colors.textSecondary,
+                        ),
+                      ),
+                      if (todo.whenSlot != null)
+                        TodoWhenTag(
+                          key: Key('todo_when_tag_${todo.id}'),
+                          slot: todo.whenSlot!,
+                        ),
+                    ],
                   ),
                   if (widget.isOverdue && !todo.isDone) ...[
                     const SizedBox(height: PlanBPrimitives.spacing1),
@@ -246,70 +263,88 @@ class _TodoItemRowState extends State<TodoItemRow> {
           ),
           border: Border.all(color: colors.sectionTodo),
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Expanded(
-              child: TextField(
-                key: Key('todo_edit_field_${widget.todo.id}'),
-                controller: _editController,
-                focusNode: _editFocusNode,
-                autofocus: true,
-                textInputAction: TextInputAction.done,
-                style: PlanBTypography.bodyRegular.copyWith(
-                  color: colors.textDefault,
-                ),
-                decoration: InputDecoration(
-                  isDense: true,
-                  border: InputBorder.none,
-                  hintText: 'Todo title',
-                  hintStyle: PlanBTypography.bodyRegular.copyWith(
-                    color: colors.textSecondary,
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: Key('todo_edit_field_${widget.todo.id}'),
+                    controller: _editController,
+                    focusNode: _editFocusNode,
+                    autofocus: true,
+                    textInputAction: TextInputAction.done,
+                    style: PlanBTypography.bodyRegular.copyWith(
+                      color: colors.textDefault,
+                    ),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      border: InputBorder.none,
+                      hintText: 'Todo title',
+                      hintStyle: PlanBTypography.bodyRegular.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        vertical: PlanBPrimitives.spacing3,
+                      ),
+                    ),
+                    onSubmitted: (_) => _submitEdit(),
                   ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    vertical: PlanBPrimitives.spacing3,
+                ),
+                Semantics(
+                  button: true,
+                  label: 'Save todo edit',
+                  child: InkWell(
+                    key: Key('todo_edit_save_${widget.todo.id}'),
+                    onTap: _submitEdit,
+                    borderRadius: BorderRadius.circular(
+                      PlanBMetrics.buttonBorderRadius,
+                    ),
+                    child: SizedBox(
+                      width: PlanBMetrics.layoutMinTapTarget,
+                      height: PlanBMetrics.layoutMinTapTarget,
+                      child: Icon(
+                        Icons.check_rounded,
+                        size: PlanBPrimitives.size9,
+                        color: colors.sectionTodo,
+                      ),
+                    ),
                   ),
                 ),
-                onSubmitted: (_) => _submitEdit(),
-              ),
+                Semantics(
+                  button: true,
+                  label: 'Cancel todo edit',
+                  child: InkWell(
+                    key: Key('todo_edit_cancel_${widget.todo.id}'),
+                    onTap: widget.onCancelEdit,
+                    borderRadius: BorderRadius.circular(
+                      PlanBMetrics.buttonBorderRadius,
+                    ),
+                    child: SizedBox(
+                      width: PlanBMetrics.layoutMinTapTarget,
+                      height: PlanBMetrics.layoutMinTapTarget,
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: PlanBPrimitives.size9,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            Semantics(
-              button: true,
-              label: 'Save todo edit',
-              child: InkWell(
-                key: Key('todo_edit_save_${widget.todo.id}'),
-                onTap: _submitEdit,
-                borderRadius: BorderRadius.circular(
-                  PlanBMetrics.buttonBorderRadius,
-                ),
-                child: SizedBox(
-                  width: PlanBMetrics.layoutMinTapTarget,
-                  height: PlanBMetrics.layoutMinTapTarget,
-                  child: Icon(
-                    Icons.check_rounded,
-                    size: PlanBPrimitives.size9,
-                    color: colors.sectionTodo,
-                  ),
-                ),
+            Padding(
+              padding: const EdgeInsets.only(
+                right: PlanBPrimitives.spacing3,
+                bottom: PlanBPrimitives.spacing1,
               ),
-            ),
-            Semantics(
-              button: true,
-              label: 'Cancel todo edit',
-              child: InkWell(
-                key: Key('todo_edit_cancel_${widget.todo.id}'),
-                onTap: widget.onCancelEdit,
-                borderRadius: BorderRadius.circular(
-                  PlanBMetrics.buttonBorderRadius,
-                ),
-                child: SizedBox(
-                  width: PlanBMetrics.layoutMinTapTarget,
-                  height: PlanBMetrics.layoutMinTapTarget,
-                  child: Icon(
-                    Icons.close_rounded,
-                    size: PlanBPrimitives.size9,
-                    color: colors.textSecondary,
-                  ),
-                ),
+              child: TodoWhenChips(
+                key: Key('todo_edit_when_${widget.todo.id}'),
+                showPrompt: false,
+                selected: _editWhen,
+                onChanged: (next) => setState(() => _editWhen = next),
               ),
             ),
           ],

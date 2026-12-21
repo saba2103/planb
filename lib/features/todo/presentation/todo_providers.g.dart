@@ -153,7 +153,7 @@ final class TodoActionsControllerProvider
 }
 
 String _$todoActionsControllerHash() =>
-    r'dabf5e7797fe1fbae8e2cc2342e8aa2dbc01e1f1';
+    r'd777f48f41829b001e94a5b432f91379e6e5e190';
 
 /// Coordinates local-first Todo mutations, privacy-safe analytics, and mobile
 /// haptic feedback.
