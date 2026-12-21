@@ -19,8 +19,8 @@ LabelModel _label(String id, String name, String colourKey) => LabelModel(
   updatedAt: _ts,
 );
 
-final _sleepLabel = _label('l-sleep', 'Sleep', 'green');
-final _fitLabel = _label('l-fit', 'Fitness', 'orange');
+final LabelModel _sleepLabel = _label('l-sleep', 'Sleep', 'green');
+final LabelModel _fitLabel = _label('l-fit', 'Fitness', 'orange');
 
 DayTask _sleep(DateTime date) => DayTask(
   id: 'ser_sleep_${formatIsoDate(date)}',

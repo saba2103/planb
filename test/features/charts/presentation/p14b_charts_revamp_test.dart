@@ -32,8 +32,8 @@ LabelModel _label(String id, String name, String colourKey) => LabelModel(
   updatedAt: _ts,
 );
 
-final _sleepLabel = _label('l-sleep', 'Sleep', 'green');
-final _fitLabel = _label('l-fit', 'Fitness', 'orange');
+final LabelModel _sleepLabel = _label('l-sleep', 'Sleep', 'green');
+final LabelModel _fitLabel = _label('l-fit', 'Fitness', 'orange');
 
 DateTime _d(int day) => DateTime.utc(2026, 12, day);
 
@@ -353,17 +353,9 @@ void main() {
       'updates the series from today on; past occurrences keep 1h',
       () async {
         final clock = FixedClock(DateTime.utc(2026, 12, 15, 14));
-        final ids = const UuidV4Generator();
-        final seriesRepo = TaskSeriesRepository(
-          database: db,
-          clock: clock,
-          idGenerator: ids,
-        );
-        final taskRepo = TaskRepository(
-          database: db,
-          clock: clock,
-          idGenerator: ids,
-        );
+        const ids = UuidV4Generator();
+        final seriesRepo = TaskSeriesRepository(database: db, clock: clock);
+        final taskRepo = TaskRepository(database: db, clock: clock);
         final gym = await seriesRepo.createTaskSeries(
           userId: '11111111-1111-4111-8111-111111111111',
           title: 'Gym',
