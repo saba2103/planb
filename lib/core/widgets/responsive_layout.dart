@@ -38,6 +38,7 @@ String planBRouteTitleForPath(String path) {
   if (clean == '/charts') return 'Charts \u00B7 PlanB';
   if (clean == '/todo') return 'Todo \u00B7 PlanB';
   if (clean == '/dump') return 'Task Dump \u00B7 PlanB';
+  if (clean == '/dump/review') return 'Review & place \u00B7 PlanB';
   if (clean == '/task/new') return 'New Task \u00B7 PlanB';
   if (clean.startsWith('/task/') && clean.endsWith('/edit')) {
     return 'Edit Task \u00B7 PlanB';

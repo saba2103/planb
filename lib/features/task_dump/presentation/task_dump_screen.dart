@@ -15,12 +15,18 @@ import 'package:planb/core/widgets/widgets.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
 import 'package:planb/features/home/presentation/home_providers.dart';
 import 'package:planb/features/home/presentation/home_responsive_views.dart';
+import 'package:planb/features/settings/presentation/settings_providers.dart';
 import 'package:planb/features/task_dump/data/dump_task_model.dart';
+import 'package:planb/features/task_dump/domain/dump_by_when.dart';
 import 'package:planb/features/task_dump/domain/dump_list_snapshot.dart';
+import 'package:planb/features/task_dump/domain/dump_review.dart';
 import 'package:planb/features/task_dump/domain/dump_task_source.dart';
+import 'package:planb/features/task_dump/domain/evening_dump.dart';
 import 'package:planb/features/task_dump/presentation/cleared_dump_section.dart';
 import 'package:planb/features/task_dump/presentation/dump_input_bar.dart';
 import 'package:planb/features/task_dump/presentation/dump_item_row.dart';
+import 'package:planb/features/task_dump/presentation/dump_revamp_providers.dart';
+import 'package:planb/features/task_dump/presentation/dump_revamp_widgets.dart';
 import 'package:planb/features/task_dump/presentation/task_dump_providers.dart';
 import 'package:planb/features/task_dump/presentation/voice_dump_sheet.dart';
 import 'package:planb/features/tasks/presentation/create_edit_task_sheet.dart';
@@ -38,6 +44,7 @@ class TaskDumpScreen extends ConsumerStatefulWidget {
     this.initialInputFocused = false,
     this.initialClearedExpanded = false,
     this.initialHighlightedVoiceDumpId,
+    this.fromEveningNotification = false,
   });
 
   final double initialScrollOffset;
@@ -45,6 +52,9 @@ class TaskDumpScreen extends ConsumerStatefulWidget {
   final bool initialInputFocused;
   final bool initialClearedExpanded;
   final String? initialHighlightedVoiceDumpId;
+
+  /// Opened from the evening dump notification (`/dump?evening=1`).
+  final bool fromEveningNotification;
 
   @override
   ConsumerState<TaskDumpScreen> createState() => _TaskDumpScreenState();
@@ -65,6 +75,7 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
   String? _highlightedVoiceDumpId;
   bool _isHeaderCollapsed = false;
   int _handledFocusSeq = 0;
+  DumpCaptureHints _hints = DumpCaptureHints.empty;
 
   static const double _collapseThreshold = 156;
   static const double _maxContentWidth = 640;
@@ -84,7 +95,7 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
     _inputController = TextEditingController(
       text: widget.initialInputText ?? '',
     );
-    _inputFocusNode = FocusNode();
+    _inputFocusNode = FocusNode()..addListener(_handleInputFocusChange);
     final pendingFocusSeq = ref.read(dumpFocusRequestProvider);
     if (widget.initialInputFocused || pendingFocusSeq > _handledFocusSeq) {
       _handledFocusSeq = pendingFocusSeq;
@@ -102,8 +113,74 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
       ..removeListener(_handleScroll)
       ..dispose();
     _inputController.dispose();
-    _inputFocusNode.dispose();
+    _inputFocusNode
+      ..removeListener(_handleInputFocusChange)
+      ..dispose();
     super.dispose();
+  }
+
+  void _handleInputFocusChange() {
+    if (mounted) setState(() {});
+  }
+
+  bool get _showCapturePicker =>
+      _inputFocusNode.hasFocus ||
+      _inputController.text.trim().isNotEmpty ||
+      !_hints.isEmpty;
+
+  DateTime? _dueDateFor(DumpCaptureHints hints) => hints.dueDate(
+    ref.read(homeClockProvider).date,
+    ref.read(currentNudgeSettingsProvider).weekStart,
+  );
+
+  void _openReview() {
+    final router = GoRouter.maybeOf(context);
+    if (router == null) return;
+    unawaited(router.push('/dump/review'));
+  }
+
+  void _hideReviewUntilTomorrow() {
+    unawaited(
+      ref
+          .read(dumpPromptPrefsProvider.notifier)
+          .hideReviewUntilTomorrow(ref.read(homeClockProvider).date),
+    );
+  }
+
+  void _dismissEvening(EveningDumpPrompt? prompt) {
+    unawaited(
+      ref
+          .read(dumpPromptPrefsProvider.notifier)
+          .dismissEvening(
+            prompt?.eveningDate ?? ref.read(homeClockProvider).date,
+          ),
+    );
+  }
+
+  /// Evening dump card and review card, newest-first, when they apply.
+  List<Widget> _buildTopCards() {
+    final eveningVisible = ref.watch(
+      eveningDumpCardVisibleProvider(
+        fromNotification: widget.fromEveningNotification,
+      ),
+    );
+    final prompt = ref.watch(upcomingEveningDumpPromptProvider);
+    final reviewVisible = ref.watch(dumpReviewCardVisibleProvider);
+    final summary = ref.watch(dumpReviewSummaryProvider(DumpReviewScope.today));
+    return [
+      if (eveningVisible)
+        EveningDumpPromptCard(
+          prompt: prompt,
+          onSpeak: () => unawaited(_handleOpenVoiceDump()),
+          onNotTonight: () => _dismissEvening(prompt),
+        ),
+      if (reviewVisible && summary != null)
+        DumpReviewCard(
+          summary: summary,
+          onReview: _openReview,
+          onLater: _hideReviewUntilTomorrow,
+        ),
+    ];
   }
 
   void _handleScroll() {
@@ -127,11 +204,16 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
     try {
       final created = await ref
           .read(taskDumpActionsControllerProvider.notifier)
-          .addDumpTask(title: text);
+          .addDumpTask(
+            title: text,
+            whenSlot: _hints.whenSlot,
+            dueDate: _dueDateFor(_hints),
+          );
       if (!mounted || created == null) return;
       _inputController.clear();
       setState(() {
         _highlightedVoiceDumpId = null;
+        _hints = DumpCaptureHints.empty;
       });
     } on Object {
       if (!mounted) return;
@@ -142,18 +224,23 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
   Future<void> _handleOpenVoiceDump() async {
     final outcome = await showPlanBAdaptiveSheet<VoiceDumpSheetOutcome>(
       context: context,
-      builder: (_) => const VoiceDumpSheet(),
+      builder: (_) => VoiceDumpSheet(today: ref.read(homeClockProvider).date),
     );
     if (!mounted || outcome == null) return;
 
     switch (outcome) {
       case VoiceDumpTypeInsteadOutcome():
         _focusInput();
-      case VoiceDumpSavedOutcome(:final title):
+      case VoiceDumpSavedOutcome(:final title, :final hints):
         try {
           final created = await ref
               .read(taskDumpActionsControllerProvider.notifier)
-              .addDumpTask(title: title, source: DumpTaskSource.voice);
+              .addDumpTask(
+                title: title,
+                source: DumpTaskSource.voice,
+                whenSlot: hints.whenSlot,
+                dueDate: _dueDateFor(hints),
+              );
           if (!mounted || created == null) return;
           setState(() {
             _highlightedVoiceDumpId = created.id;
@@ -392,6 +479,7 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
     final snapshotAsync = ref.watch(dumpListSnapshotProvider);
     final voiceAvailable = ref.watch(voiceAvailableProvider);
     final canSubmit = _inputController.text.trim().isNotEmpty;
+    final topCards = _buildTopCards();
 
     if (windowClass != PlanBWindowClass.phone) {
       return _buildWideDump(
@@ -402,6 +490,7 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
         timeZone: timeZone,
         voiceAvailable: voiceAvailable,
         snapshotAsync: snapshotAsync,
+        topCards: topCards,
       );
     }
 
@@ -428,6 +517,26 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
               controller: _scrollController,
               slivers: [
                 const SliverToBoxAdapter(child: _TaskDumpHeroBanner()),
+                if (topCards.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: _maxContentWidth,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            PlanBPrimitives.spacing5,
+                            PlanBPrimitives.spacing6,
+                            PlanBPrimitives.spacing5,
+                            0,
+                          ),
+                          child: _spaced(topCards),
+                        ),
+                      ),
+                    ),
+                  ),
                 ..._buildBodySlivers(
                   context: context,
                   snapshotAsync: snapshotAsync,
@@ -437,6 +546,12 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
               ],
             ),
           ),
+          if (_showCapturePicker)
+            DumpWhenByWhenPicker(
+              hints: _hints,
+              today: today,
+              onChanged: (next) => setState(() => _hints = next),
+            ),
           DumpInputBar(
             controller: _inputController,
             focusNode: _inputFocusNode,
@@ -459,6 +574,7 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
     required String timeZone,
     required bool voiceAvailable,
     required AsyncValue<DumpListSnapshot> snapshotAsync,
+    required List<Widget> topCards,
   }) {
     final theme = context.planB;
     final colors = theme.colors;
@@ -510,6 +626,10 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
             ],
           ),
           const SizedBox(height: PlanBPrimitives.spacing3),
+          if (topCards.isNotEmpty) ...[
+            _spaced(topCards),
+            const SizedBox(height: PlanBPrimitives.spacing3),
+          ],
           Container(
             padding: const EdgeInsets.symmetric(
               horizontal: PlanBPrimitives.spacing3,
@@ -571,6 +691,15 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
               ],
             ),
           ),
+          if (_showCapturePicker) ...[
+            const SizedBox(height: PlanBPrimitives.spacing2),
+            DumpWhenByWhenPicker(
+              hints: _hints,
+              today: today,
+              decorated: false,
+              onChanged: (next) => setState(() => _hints = next),
+            ),
+          ],
           const SizedBox(height: PlanBPrimitives.spacing4),
           snapshotAsync.when(
             loading: () => const Padding(
@@ -615,6 +744,7 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
                         const SizedBox(height: PlanBPrimitives.spacing2),
                       _WideDumpItemTile(
                         item: data.activeItems[i],
+                        today: today,
                         subtitle: formatDumpAddedSubtitle(
                           data.activeItems[i],
                           nowUtc: nowUtc,
@@ -898,6 +1028,9 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
                             item: item,
                             addedSubtitle: subtitle,
                             isHighlighted: _highlightedVoiceDumpId == item.id,
+                            today: ref.watch(
+                              homeClockProvider.select((s) => s.date),
+                            ),
                             isEditing: _editingDumpId == item.id,
                             onAddToCalendar: () =>
                                 unawaited(_handleAddToCalendar(item)),
@@ -1123,9 +1256,22 @@ String _resolveInitials(String? profileName, String? authName, String? email) {
       : single[0].toUpperCase();
 }
 
+/// Stacks [children] with the standard card gap.
+Widget _spaced(List<Widget> children) => Column(
+  crossAxisAlignment: CrossAxisAlignment.stretch,
+  mainAxisSize: MainAxisSize.min,
+  children: [
+    for (var i = 0; i < children.length; i++) ...[
+      if (i > 0) const SizedBox(height: PlanBPrimitives.spacing3),
+      children[i],
+    ],
+  ],
+);
+
 class _WideDumpItemTile extends StatelessWidget {
   const _WideDumpItemTile({
     required this.item,
+    required this.today,
     required this.subtitle,
     required this.isSelected,
     required this.onSchedule,
@@ -1133,6 +1279,7 @@ class _WideDumpItemTile extends StatelessWidget {
   });
 
   final DumpTaskModel item;
+  final DateTime today;
   final String subtitle;
   final bool isSelected;
   final VoidCallback onSchedule;
@@ -1188,6 +1335,10 @@ class _WideDumpItemTile extends StatelessWidget {
                         color: colors.textSecondary,
                       ),
                     ),
+                    if (item.dueDate != null) ...[
+                      const SizedBox(height: PlanBPrimitives.spacing1),
+                      DumpByWhenTag(item: item, today: today),
+                    ],
                   ],
                 ),
               ),

@@ -5,6 +5,7 @@ import 'package:planb/core/theme/tokens.dart';
 import 'package:planb/core/widgets/planb_options_menu.dart';
 import 'package:planb/features/task_dump/data/dump_task_model.dart';
 import 'package:planb/features/task_dump/domain/dump_task_source.dart';
+import 'package:planb/features/task_dump/presentation/dump_revamp_widgets.dart';
 
 enum _DumpRowAction { addToCalendar, edit, delete }
 
@@ -28,10 +29,14 @@ class DumpItemRow extends StatefulWidget {
     required this.onCancelEdit,
     required this.onDelete,
     this.isHighlighted = false,
+    this.today,
     super.key,
   });
 
   final DumpTaskModel item;
+
+  /// When set, rows with a by-when date show a [DumpByWhenTag].
+  final DateTime? today;
   final String addedSubtitle;
   final bool isEditing;
   final bool isHighlighted;
@@ -194,6 +199,10 @@ class _DumpItemRowState extends State<DumpItemRow> {
                   color: colors.textSecondary,
                 ),
               ),
+              if (widget.today != null && widget.item.dueDate != null) ...[
+                const SizedBox(height: PlanBPrimitives.spacing1),
+                DumpByWhenTag(item: widget.item, today: widget.today!),
+              ],
             ],
           ),
         ),
