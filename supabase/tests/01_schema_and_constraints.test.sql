@@ -1,6 +1,6 @@
 begin;
 
-select plan(42);
+select plan(71);
 
 -- 1. Core tables exist and have RLS enabled.
 select has_table('public', 'profiles', 'profiles table exists');
@@ -9,6 +9,7 @@ select has_table('public', 'task_series', 'task_series table exists');
 select has_table('public', 'tasks', 'tasks table exists');
 select has_table('public', 'todos', 'todos table exists');
 select has_table('public', 'dump_tasks', 'dump_tasks table exists');
+select has_table('public', 'task_checkins', 'task_checkins table exists');
 
 select is(
   (
@@ -16,11 +17,11 @@ select is(
     from pg_class c
     join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'public'
-      and c.relname in ('profiles', 'labels', 'task_series', 'tasks', 'todos', 'dump_tasks')
+      and c.relname in ('profiles', 'labels', 'task_series', 'tasks', 'todos', 'dump_tasks', 'task_checkins')
       and c.relrowsecurity = true
   ),
-  6,
-  'all six PlanB tables have RLS enabled'
+  7,
+  'all seven PlanB tables have RLS enabled'
 );
 
 -- 2. No table stores calculated values (completed, available time) or hex colours.
@@ -29,7 +30,7 @@ select is(
     select count(*)::int
     from information_schema.columns
     where table_schema = 'public'
-      and table_name in ('profiles', 'labels', 'task_series', 'tasks', 'todos', 'dump_tasks')
+      and table_name in ('profiles', 'labels', 'task_series', 'tasks', 'todos', 'dump_tasks', 'task_checkins')
       and column_name in (
         'completed',
         'is_completed',
@@ -52,18 +53,21 @@ select has_index('public', 'tasks', 'tasks_user_date_idx', 'tasks has (user_id, 
 select has_index('public', 'todos', 'todos_user_date_idx', 'todos has (user_id, date) index');
 select has_index('public', 'task_series', 'task_series_user_id_idx', 'task_series has (user_id) index');
 select has_index('public', 'labels', 'labels_user_id_idx', 'labels has (user_id) index');
+select has_index('public', 'task_checkins', 'task_checkins_user_date_idx', 'task_checkins has (user_id, occurrence_date) index');
+select has_index('public', 'task_checkins', 'task_checkins_task_active_uidx', 'task_checkins has active task_id unique index');
+select has_index('public', 'task_checkins', 'task_checkins_series_occurrence_active_uidx', 'task_checkins has active (series_id, occurrence_date) unique index');
 
--- 4. PowerSync publication covers all six tables.
+-- 4. PowerSync publication covers all seven tables.
 select is(
   (
     select count(*)::int
     from pg_publication_tables
     where pubname = 'powersync'
       and schemaname = 'public'
-      and tablename in ('profiles', 'labels', 'task_series', 'tasks', 'todos', 'dump_tasks')
+      and tablename in ('profiles', 'labels', 'task_series', 'tasks', 'todos', 'dump_tasks', 'task_checkins')
   ),
-  6,
-  'powersync publication includes all six PlanB tables'
+  7,
+  'powersync publication includes all seven PlanB tables'
 );
 
 -- 5. Sign-up trigger creates profile with expected defaults.
@@ -129,6 +133,42 @@ select is(
   'profile defaults notify_evening_time to 20:00'
 );
 
+select is(
+  (select countdown_format from public.profiles where id = 'aaaaaaaa-0001-4000-8000-000000000001'),
+  'decimal',
+  'profile defaults countdown_format to decimal'
+);
+
+select is(
+  (select evening_dump_enabled from public.profiles where id = 'aaaaaaaa-0001-4000-8000-000000000001'),
+  true,
+  'profile defaults evening_dump_enabled to true'
+);
+
+select is(
+  (select new_week_prompt_enabled from public.profiles where id = 'aaaaaaaa-0001-4000-8000-000000000001'),
+  true,
+  'profile defaults new_week_prompt_enabled to true'
+);
+
+select is(
+  (select checkin_enabled from public.profiles where id = 'aaaaaaaa-0001-4000-8000-000000000001'),
+  true,
+  'profile defaults checkin_enabled to true'
+);
+
+select is(
+  (select slack_note_enabled from public.profiles where id = 'aaaaaaaa-0001-4000-8000-000000000001'),
+  true,
+  'profile defaults slack_note_enabled to true'
+);
+
+select is(
+  (select week_start from public.profiles where id = 'aaaaaaaa-0001-4000-8000-000000000001'),
+  'monday',
+  'profile defaults week_start to monday'
+);
+
 -- 6. updated_at trigger advances updated_at on update.
 update public.profiles
 set updated_at = '2020-01-01T00:00:00Z'
@@ -162,6 +202,28 @@ select throws_ok(
   '23514',
   null,
   'profiles rejects negative notify_task_default_min'
+);
+
+select throws_ok(
+  $$
+    update public.profiles
+    set countdown_format = 'seconds'
+    where id = 'aaaaaaaa-0001-4000-8000-000000000001'
+  $$,
+  '23514',
+  null,
+  'profiles rejects invalid countdown_format value'
+);
+
+select throws_ok(
+  $$
+    update public.profiles
+    set week_start = 'saturday'
+    where id = 'aaaaaaaa-0001-4000-8000-000000000001'
+  $$,
+  '23514',
+  null,
+  'profiles rejects invalid week_start value'
 );
 
 -- 8. labels constraints & partial unique index.
@@ -438,6 +500,24 @@ select throws_ok(
   'todos rejects blank title'
 );
 
+select lives_ok(
+  $$
+    insert into public.todos (user_id, title, date, when_slot)
+    values ('aaaaaaaa-0001-4000-8000-000000000001', 'Morning checklist', current_date, 'morning')
+  $$,
+  'todos accepts valid when_slot'
+);
+
+select throws_ok(
+  $$
+    insert into public.todos (user_id, title, date, when_slot)
+    values ('aaaaaaaa-0001-4000-8000-000000000001', 'Bad when slot', current_date, 'later')
+  $$,
+  '23514',
+  null,
+  'todos rejects invalid when_slot (e.g. later)'
+);
+
 -- 12. dump_tasks constraints.
 select throws_ok(
   $$
@@ -496,6 +576,224 @@ select lives_ok(
     )
   $$,
   'dump_tasks accepts cleared voice task linked to a single task'
+);
+
+select lives_ok(
+  $$
+    insert into public.dump_tasks (
+      user_id, title, source, when_slot, due_date
+    ) values (
+      'aaaaaaaa-0001-4000-8000-000000000001',
+      'Dump with when and by when',
+      'typed',
+      'later',
+      current_date + 3
+    )
+  $$,
+  'dump_tasks accepts valid when_slot and due_date'
+);
+
+select throws_ok(
+  $$
+    insert into public.dump_tasks (user_id, title, source, when_slot)
+    values ('aaaaaaaa-0001-4000-8000-000000000001', 'Bad dump slot', 'typed', 'any')
+  $$,
+  '23514',
+  null,
+  'dump_tasks rejects invalid when_slot (e.g. any)'
+);
+
+-- 13. task_checkins constraints, partial unique indexes, and updated_at trigger.
+select throws_ok(
+  $$
+    insert into public.task_checkins (user_id, outcome)
+    values ('aaaaaaaa-0001-4000-8000-000000000001', 'as_planned')
+  $$,
+  '23514',
+  null,
+  'task_checkins rejects row with neither task_id nor (series_id, occurrence_date)'
+);
+
+select throws_ok(
+  $$
+    insert into public.task_checkins (user_id, series_id, outcome)
+    values (
+      'aaaaaaaa-0001-4000-8000-000000000001',
+      'cccccccc-0001-4000-8000-000000000001',
+      'as_planned'
+    )
+  $$,
+  '23514',
+  null,
+  'task_checkins rejects series_id without occurrence_date'
+);
+
+select throws_ok(
+  $$
+    insert into public.task_checkins (user_id, task_id, series_id, occurrence_date, outcome)
+    values (
+      'aaaaaaaa-0001-4000-8000-000000000001',
+      'dddddddd-0001-4000-8000-000000000001',
+      'cccccccc-0001-4000-8000-000000000001',
+      current_date,
+      'as_planned'
+    )
+  $$,
+  '23514',
+  null,
+  'task_checkins rejects setting both task_id and series_id'
+);
+
+select throws_ok(
+  $$
+    insert into public.task_checkins (user_id, task_id, occurrence_date, outcome)
+    values (
+      'aaaaaaaa-0001-4000-8000-000000000001',
+      'dddddddd-0001-4000-8000-000000000001',
+      current_date,
+      'done'
+    )
+  $$,
+  '23514',
+  null,
+  'task_checkins rejects invalid outcome (e.g. done)'
+);
+
+select throws_ok(
+  $$
+    insert into public.task_checkins (user_id, task_id, occurrence_date, outcome)
+    values (
+      'aaaaaaaa-0001-4000-8000-000000000001',
+      'dddddddd-0001-4000-8000-000000000001',
+      current_date,
+      'ran_over'
+    )
+  $$,
+  '23514',
+  null,
+  'task_checkins rejects ran_over without actual_duration_min'
+);
+
+select throws_ok(
+  $$
+    insert into public.task_checkins (user_id, task_id, occurrence_date, outcome, actual_duration_min)
+    values (
+      'aaaaaaaa-0001-4000-8000-000000000001',
+      'dddddddd-0001-4000-8000-000000000001',
+      current_date,
+      'ran_over',
+      0
+    )
+  $$,
+  '23514',
+  null,
+  'task_checkins rejects actual_duration_min <= 0'
+);
+
+select lives_ok(
+  $$
+    insert into public.task_checkins (id, user_id, task_id, occurrence_date, outcome)
+    values (
+      'eeeeeeee-0001-4000-8000-000000000001',
+      'aaaaaaaa-0001-4000-8000-000000000001',
+      'dddddddd-0001-4000-8000-000000000001',
+      current_date,
+      'as_planned'
+    )
+  $$,
+  'task_checkins accepts valid single-task check-in'
+);
+
+select throws_ok(
+  $$
+    insert into public.task_checkins (user_id, task_id, occurrence_date, outcome)
+    values (
+      'aaaaaaaa-0001-4000-8000-000000000001',
+      'dddddddd-0001-4000-8000-000000000001',
+      current_date,
+      'skipped'
+    )
+  $$,
+  '23505',
+  null,
+  'task_checkins rejects duplicate active check-in for the same task_id'
+);
+
+update public.task_checkins
+set deleted_at = now()
+where id = 'eeeeeeee-0001-4000-8000-000000000001';
+
+select lives_ok(
+  $$
+    insert into public.task_checkins (id, user_id, task_id, occurrence_date, outcome)
+    values (
+      'eeeeeeee-0001-4000-8000-000000000002',
+      'aaaaaaaa-0001-4000-8000-000000000001',
+      'dddddddd-0001-4000-8000-000000000001',
+      current_date,
+      'skipped'
+    )
+  $$,
+  'task_checkins allows new active check-in for same task_id after soft delete'
+);
+
+select lives_ok(
+  $$
+    insert into public.task_checkins (id, user_id, series_id, occurrence_date, outcome, actual_duration_min)
+    values (
+      'eeeeeeee-0001-4000-8000-000000000003',
+      'aaaaaaaa-0001-4000-8000-000000000001',
+      'cccccccc-0001-4000-8000-000000000001',
+      current_date - 1,
+      'ran_over',
+      75
+    )
+  $$,
+  'task_checkins accepts valid series occurrence ran_over check-in'
+);
+
+select throws_ok(
+  $$
+    insert into public.task_checkins (user_id, series_id, occurrence_date, outcome)
+    values (
+      'aaaaaaaa-0001-4000-8000-000000000001',
+      'cccccccc-0001-4000-8000-000000000001',
+      current_date - 1,
+      'as_planned'
+    )
+  $$,
+  '23505',
+  null,
+  'task_checkins rejects duplicate active check-in for the same (series_id, occurrence_date)'
+);
+
+update public.task_checkins
+set deleted_at = now()
+where id = 'eeeeeeee-0001-4000-8000-000000000003';
+
+select lives_ok(
+  $$
+    insert into public.task_checkins (id, user_id, series_id, occurrence_date, outcome)
+    values (
+      'eeeeeeee-0001-4000-8000-000000000004',
+      'aaaaaaaa-0001-4000-8000-000000000001',
+      'cccccccc-0001-4000-8000-000000000001',
+      current_date - 1,
+      'skipped'
+    )
+  $$,
+  'task_checkins allows new active check-in for same (series_id, occurrence_date) after soft delete'
+);
+
+update public.task_checkins
+set updated_at = '2020-01-01T00:00:00Z'
+where id = 'eeeeeeee-0001-4000-8000-000000000004';
+
+select ok(
+  (select updated_at > '2025-01-01T00:00:00Z'::timestamptz
+   from public.task_checkins
+   where id = 'eeeeeeee-0001-4000-8000-000000000004'),
+  'task_checkins_set_updated_at trigger keeps updated_at current on update'
 );
 
 select * from finish();
