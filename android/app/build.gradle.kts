@@ -25,7 +25,7 @@ val hasReleaseKeystore = !envKeystorePath.isNullOrBlank() &&
     File(envKeystorePath).exists()
 
 android {
-    namespace = "app.planb.planb"
+    namespace = "club.planbapp.saba"
     compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
@@ -36,8 +36,7 @@ android {
     }
 
     defaultConfig {
-        // PRODUCT-QUESTION: Confirm final applicationId / iOS bundle ID (currently app.planb.planb from --org app.planb --project-name planb; e.g. should it be app.planb.planner or app.planb?).
-        applicationId = "app.planb.planb"
+        applicationId = "club.planbapp.saba"
         // PostHog Flutter v6+ requires Android API 23+.
         minSdk = maxOf(flutter.minSdkVersion, 23)
         targetSdk = flutter.targetSdkVersion

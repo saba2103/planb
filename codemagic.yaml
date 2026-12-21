@@ -22,8 +22,8 @@ definitions:
     xcode: latest
     java: 17
     vars:
-      PACKAGE_NAME: app.planb.planb
-      BUNDLE_ID: app.planb.planb
+      PACKAGE_NAME: club.planbapp.saba
+      BUNDLE_ID: club.planbapp.saba
 
   scripts_common:
     - &extract_version
@@ -128,7 +128,7 @@ workflows:
       <<: *environment_common
       ios_signing:
         distribution_type: app_store
-        bundle_identifier: app.planb.planb
+        bundle_identifier: club.planbapp.saba
       groups:
         - planb_staging_env
         - planb_sentry
@@ -257,7 +257,7 @@ workflows:
       <<: *environment_common
       ios_signing:
         distribution_type: app_store
-        bundle_identifier: app.planb.planb
+        bundle_identifier: club.planbapp.saba
       groups:
         - planb_prod_env
         - planb_sentry

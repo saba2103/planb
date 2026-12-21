@@ -11,7 +11,7 @@ Before cutting the first tagged release, provision the external accounts and con
 ### A. Supabase & PowerSync (Staging + Production)
 1. Create two Supabase projects: **planb-staging** and **planb-prod** (free tier).
 2. Enable **Google** and **Apple** OAuth providers in both Supabase Auth dashboards; add redirect URLs:
-   - Mobile deep link: `app.planb.planb://login-callback`
+   - Mobile deep link: `club.planbapp.saba://login-callback`
    - Web staging URL & Web production URL (from Cloudflare Pages)
 3. Create two PowerSync Cloud instances pointing at each Supabase project's Postgres database (`powersync` publication) and deploy [`powersync/sync-rules.yaml`](../powersync/sync-rules.yaml) to each.
 4. Set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in the Supabase Edge Function environment for `delete-account` (automatic on Supabase hosted projects).
