@@ -16,6 +16,7 @@ This file wins over every other doc in `docs/` when they disagree. It is kept in
 - A task has a date and a duration. **Start time is optional.** For Fixed tasks the form suggests a time (pre-filled or highlighted) but you can save without one.
 - Kind: **Fixed** or **Flexible**. Timed Fixed tasks can't overlap other timed Fixed tasks. Flexible can overlap anything.
 - Tasks are **never marked done**. A task counts as **completed once its end time passes**. An untimed task is completed at the end of its day.
+  - **Exception (Saba, 21 Dec 2026):** a past task with a "Skipped" check-in does not count as completed. No check-in, "As planned" and "Ran over" all still count as completed. Tasks are still never marked done.
 - Untimed tasks still count in the day's Fixed/Flexible/Available totals. Home shows them in an "Anytime today" group. Calendar shows an "Anytime" strip.
 - A task crossing midnight counts **entirely on the day it ends** (trial). Stored on the end day with a negative `start_minute`. The evening before shows it as a faded "counts tomorrow" block.
 - Planned over 24h is allowed: Available shows 0 and an "Over by 1h 30m" warning (our default).
