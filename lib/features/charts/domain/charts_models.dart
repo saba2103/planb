@@ -4,6 +4,7 @@ import 'package:planb/core/time/date_math.dart';
 import 'package:planb/core/time/day_budget.dart';
 import 'package:planb/core/time/free_slots.dart';
 import 'package:planb/features/charts/domain/charts_revamp.dart';
+import 'package:planb/features/settings/domain/week_start.dart';
 
 /// Time-range selector for the Charts tab.
 enum ChartsRangeKind { day, week, month }
@@ -25,19 +26,24 @@ class ChartsDateRange {
   /// Computes the canonical [ChartsDateRange] containing [anchorDate] for
   /// [kind]:
   /// - [ChartsRangeKind.day]: `[anchorDate, anchorDate]`
-  /// - [ChartsRangeKind.week]: ISO Monday..Sunday containing [anchorDate]
+  /// - [ChartsRangeKind.week]: the 7-day week containing [anchorDate] that
+  ///   starts on [weekStart] (Monday by default)
   /// - [ChartsRangeKind.month]: 1st..last day of [anchorDate]'s month
-  factory ChartsDateRange.forAnchor(ChartsRangeKind kind, DateTime anchorDate) {
+  factory ChartsDateRange.forAnchor(
+    ChartsRangeKind kind,
+    DateTime anchorDate, {
+    WeekStart weekStart = WeekStart.monday,
+  }) {
     final anchor = dateOnly(anchorDate);
     switch (kind) {
       case ChartsRangeKind.day:
         return ChartsDateRange(kind: kind, start: anchor, end: anchor);
       case ChartsRangeKind.week:
-        final monday = addDays(anchor, -(anchor.weekday - DateTime.monday));
+        final first = weekStart.startOfWeek(anchor);
         return ChartsDateRange(
           kind: kind,
-          start: monday,
-          end: addDays(monday, 6),
+          start: first,
+          end: addDays(first, 6),
         );
       case ChartsRangeKind.month:
         final first = DateTime.utc(anchor.year, anchor.month);
@@ -72,7 +78,11 @@ class ChartsDateRange {
       case ChartsRangeKind.day:
         return ChartsDateRange.forAnchor(kind, addDays(start, -1));
       case ChartsRangeKind.week:
-        return ChartsDateRange.forAnchor(kind, addDays(start, -7));
+        return ChartsDateRange(
+          kind: kind,
+          start: addDays(start, -7),
+          end: addDays(end, -7),
+        );
       case ChartsRangeKind.month:
         return ChartsDateRange.forAnchor(
           kind,
@@ -87,7 +97,11 @@ class ChartsDateRange {
       case ChartsRangeKind.day:
         return ChartsDateRange.forAnchor(kind, addDays(start, 1));
       case ChartsRangeKind.week:
-        return ChartsDateRange.forAnchor(kind, addDays(start, 7));
+        return ChartsDateRange(
+          kind: kind,
+          start: addDays(start, 7),
+          end: addDays(end, 7),
+        );
       case ChartsRangeKind.month:
         return ChartsDateRange.forAnchor(
           kind,

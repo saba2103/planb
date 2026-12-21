@@ -18,6 +18,7 @@ import 'package:planb/features/settings/presentation/delete_account_screen.dart'
 import 'package:planb/features/settings/presentation/labels_settings_screen.dart';
 import 'package:planb/features/settings/presentation/routine_settings_screen.dart';
 import 'package:planb/features/settings/presentation/settings_screen.dart';
+import 'package:planb/features/settings/presentation/why_planb_screen.dart';
 import 'package:planb/features/task_dump/domain/dump_review.dart';
 import 'package:planb/features/task_dump/presentation/dump_review_screen.dart';
 import 'package:planb/features/task_dump/presentation/task_dump_screen.dart';
@@ -263,6 +264,15 @@ GoRouter createAppRouter({
             builder: (context, state) => PlanBRouteTitle(
               title: planBRouteTitleForPath(state.uri.path),
               child: const AppearanceSettingsScreen(),
+            ),
+          ),
+          GoRoute(
+            path: 'why-planb',
+            name: 'settings-why-planb',
+            parentNavigatorKey: rootNavigatorKey,
+            builder: (context, state) => PlanBRouteTitle(
+              title: planBRouteTitleForPath(state.uri.path),
+              child: const WhyPlanBScreen(),
             ),
           ),
           GoRoute(

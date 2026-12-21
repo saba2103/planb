@@ -23,7 +23,13 @@ import 'package:planb/features/settings/presentation/widgets/settings_section_ca
 import 'package:planb/features/todo/presentation/todo_providers.dart';
 
 /// Active right-hand detail panel in Tablet & Desktop Settings master-detail.
-enum SettingsDetailSection { labels, routine, appearance, notifications }
+enum SettingsDetailSection {
+  labels,
+  routine,
+  appearance,
+  notifications,
+  nudges,
+}
 
 /// Wraps Settings on Tablet & Desktop (`>= 600 px`) with [PlanBNavRail] or
 /// [PlanBSideNav] (with `Settings` highlighted) so navigation chrome stays

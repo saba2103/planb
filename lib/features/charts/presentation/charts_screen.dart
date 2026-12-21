@@ -321,7 +321,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                             filter.rangeKind == ChartsRangeKind.week &&
                             filter.range.contains(today) &&
                             (filter.reviewRequested ||
-                                today.weekday == DateTime.monday),
+                                filter.weekStart.isStartDay(today)),
                         onCreateTask: openCreateTask,
                         onOpenDay: (date) => controller.goToDate(
                           date,

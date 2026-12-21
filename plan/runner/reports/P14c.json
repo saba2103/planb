@@ -1,0 +1,26 @@
+{"summary": "Built R7 Settings (D09). The phone screen now follows the frame's order: Profile, Planning, Notifications, Countdown & nudges, Appearance, About, Account. Countdown & nudges has a Countdown format control (Decimal · default / Hours & min / Off, with the helper copy) and toggles for Evening brain dump, New-week planning, How did it go? and Slack note. They write to the P11 profiles fields through SettingsActionsController, so Home (countdown, slack note, check-in, fresh start), Task Dump (evening card), notification scheduling and the desktop side-nav countdown update straight away. Week starts on is now a stored setting: a Monday/Sunday sheet writes profiles.week_start. It feeds FreshStart (already wired), the New-week planning subtitle and Charts: ChartsDateRange.forAnchor takes a weekStart, ChartsFilterState carries it, and the weekly review shows on the chosen first day. About has a 'Why PlanB works' card that opens /settings/why-planb, a plain-words page with five ideas (planning fallacy, implementation intentions, fresh start, offloading, progress), each with its source. Existing items (share usage data, theme, terms, privacy, version, sign out, delete account) are unchanged. On tablet and desktop, the App group has a new 'Countdown & nudges' row that shows the same section in the detail pane. 'ego depletion' was added to the banned-claims test. Verified with dart format, zero analyze issues and 742/742 tests passing (10 new P14c widget and unit tests, 12 new goldens; P09b and P10a settings goldens regenerated).",
+ "deviations": [
+  "Notifications keeps the existing P08b card (permission status, Default for Fixed tasks picker, Morning/Evening time pickers) instead of the frame's simpler three-toggle card, so no existing behaviour is lost.",
+  "About keeps the 'Share usage data' toggle (P10b analytics consent), which is not in the R7 frame.",
+  "Countdown format options show fixed sample values from Figma (16.78631 / 16h 47m / —), not the live countdown.",
+  "On tablet and desktop, Countdown & nudges is a master row in the App group that opens a detail pane. There is no R7 tablet or desktop frame.",
+  "Week start feeds the Charts week range, weekly review and FreshStart. The Calendar week view and the Patterns and Month heatmap columns still run Monday to Sunday."
+ ],
+ "product_questions": [
+  {"question": "The 'Why PlanB works' copy and sources (Buehler et al. 1994; Gollwitzer & Sheeran 2006; Dai, Milkman & Riis 2014; Risko & Gilbert 2016; Harkin et al. 2016) are ours. The research grades are not in this repo. Please confirm the wording and that each is graded A-C.", "blocking": false},
+  {"question": "Should Week starts on also change the Calendar week view and the Patterns and Month heatmap columns, or only Charts weeks, the weekly review and FreshStart?", "blocking": false},
+  {"question": "Should the Notifications section be cut down to the frame's three toggles, dropping the Default for Fixed tasks picker and the time pickers from Settings?", "blocking": false}
+ ],
+ "review_items": [
+  "Settings on a phone: section order and the Countdown & nudges cards against the R7 frame",
+  "Turn Slack note or How did it go? off, then go back to Home: those cards should disappear",
+  "Switch the countdown format to Hours & min, then Off, and watch the Home countdown and the desktop side-nav countdown",
+  "Set Week starts on to Sunday, then open Charts > Week: the range should run Sunday to Saturday, and the New-week planning subtitle should read 'Sundays…'",
+  "About > Why PlanB works page copy and sources",
+  "Tablet and desktop: Settings > Countdown & nudges detail pane"
+ ],
+ "platforms_run": ["web (flutter build web --wasm)", "ios (flutter build ios --simulator)", "android (flutter build apk --debug)"],
+ "left_for_later": [
+  "Live smoke runs on an Android emulator, an iOS simulator and Chrome (only builds and widget tests were run here)",
+  "Calendar week view and heatmap columns following Week starts on, if product wants that"
+ ]}
