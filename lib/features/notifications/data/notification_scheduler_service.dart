@@ -118,6 +118,9 @@ class NotificationSchedulerService {
       settings: settings,
       tasks: tasks,
       todos: todos,
+      // Web has no local notifications for the evening dump; the app shows
+      // the prompt in-app instead (P13b).
+      includeEveningDump: !adapter.isWeb,
     );
 
     for (final notification in planned) {

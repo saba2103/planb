@@ -7,6 +7,7 @@ import 'package:planb/core/time/duration_formatting.dart';
 import 'package:planb/features/notifications/domain/notification_payload.dart';
 import 'package:planb/features/notifications/domain/notification_settings.dart';
 import 'package:planb/features/notifications/domain/planned_notification.dart';
+import 'package:planb/features/task_dump/domain/evening_dump.dart';
 import 'package:planb/features/todo/data/todo_model.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -51,6 +52,7 @@ class NotificationSchedulePlanner {
     required NotificationSettings settings,
     required Iterable<DayTask> tasks,
     required Iterable<TodoModel> todos,
+    bool includeEveningDump = true,
   }) {
     final policy = DayPolicy(timeZone: settings.timeZone);
     final location = policy.resolveLocation();
@@ -190,6 +192,38 @@ class NotificationSchedulePlanner {
       }
     }
 
+    // 4. Evening voice dump prompt, 30 min before each evening's Sleep task.
+    if (settings.eveningDumpEnabled && includeEveningDump) {
+      for (final prompt in eveningDumpPrompts(taskList)) {
+        final fire = prompt.fireAt;
+        final fireZoned = tz.TZDateTime(
+          location,
+          fire.year,
+          fire.month,
+          fire.day,
+          fire.hour,
+          fire.minute,
+        );
+        if (!fireZoned.isAfter(nowZoned) ||
+            !fireZoned.isBefore(windowEndZoned)) {
+          continue;
+        }
+        final evening = prompt.eveningDate;
+        candidates.add(
+          _NotificationCandidate(
+            kind: NotificationKind.eveningDump,
+            fireAtUtc: fireZoned.toUtc(),
+            timeZone: location.name,
+            title: 'Task Dump',
+            body: kEveningDumpPromptTitle,
+            payload: NotificationPayload.eveningDump(date: evening),
+            stableKey: 'eveningDump:${formatIsoDate(evening)}',
+            date: evening,
+          ),
+        );
+      }
+    }
+
     // Sort chronologically so capping at 60 always keeps the 60 soonest.
     candidates.sort(_compareCandidates);
 
@@ -207,6 +241,9 @@ class NotificationSchedulePlanner {
           usedIds.add(id);
         case NotificationKind.evening:
           id = PlanBNotificationIds.eveningIdForDate(candidate.date);
+          usedIds.add(id);
+        case NotificationKind.eveningDump:
+          id = PlanBNotificationIds.eveningDumpIdForDate(candidate.date);
           usedIds.add(id);
         case NotificationKind.task:
           id = PlanBNotificationIds.allocateTaskId(
