@@ -504,7 +504,7 @@ final class NotificationCoordinatorProvider
 }
 
 String _$notificationCoordinatorHash() =>
-    r'f54adbabc382fc905e035068745776dce13d43c0';
+    r'99366b662272c0fc0e788d37b3bade8e16ceff6f';
 
 /// Reactive coordinator that:
 /// 1. Reschedules on app start, app resume, and whenever `tasks`,

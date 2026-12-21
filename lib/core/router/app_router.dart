@@ -18,6 +18,8 @@ import 'package:planb/features/settings/presentation/delete_account_screen.dart'
 import 'package:planb/features/settings/presentation/labels_settings_screen.dart';
 import 'package:planb/features/settings/presentation/routine_settings_screen.dart';
 import 'package:planb/features/settings/presentation/settings_screen.dart';
+import 'package:planb/features/task_dump/domain/dump_review.dart';
+import 'package:planb/features/task_dump/presentation/dump_review_screen.dart';
 import 'package:planb/features/task_dump/presentation/task_dump_screen.dart';
 import 'package:planb/features/tasks/domain/task_repeat_option.dart';
 import 'package:planb/features/tasks/presentation/create_edit_task_sheet.dart';
@@ -135,7 +137,25 @@ GoRouter createAppRouter({
               GoRoute(
                 path: '/dump',
                 name: 'dump',
-                builder: (context, state) => const TaskDumpScreen(),
+                builder: (context, state) => TaskDumpScreen(
+                  fromEveningNotification:
+                      state.uri.queryParameters['evening'] == '1',
+                ),
+                routes: <RouteBase>[
+                  GoRoute(
+                    path: 'review',
+                    name: 'dump-review',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => PlanBRouteTitle(
+                      title: planBRouteTitleForPath(state.uri.path),
+                      child: DumpReviewScreen(
+                        scope: DumpReviewScope.fromQuery(
+                          state.uri.queryParameters['scope'],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

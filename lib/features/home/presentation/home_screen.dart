@@ -273,7 +273,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .read(homeRevampActionsControllerProvider.notifier)
         .markFreshStartSeen(periodKeys);
     if (!mounted) return;
-    context.go('/dump');
+    unawaited(context.push('/dump/review?scope=week'));
   }
 
   Future<void> _handleFreshStartNotNow(List<String> periodKeys) async {

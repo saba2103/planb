@@ -299,6 +299,7 @@ void main() {
           settings: const NotificationSettings(
             morningEnabled: false,
             eveningEnabled: false,
+            eveningDumpEnabled: false,
           ),
           tasks: tasks,
           todos: const <TodoModel>[],
@@ -353,6 +354,7 @@ void main() {
         settings: const NotificationSettings(
           notifyTaskDefaultMin: null,
           eveningEnabled: false,
+          eveningDumpEnabled: false,
         ),
         tasks: tasks,
         todos: const <TodoModel>[],
@@ -378,6 +380,7 @@ void main() {
         settings: const NotificationSettings(
           notifyTaskDefaultMin: null,
           eveningEnabled: false,
+          eveningDumpEnabled: false,
         ),
         tasks: tasks,
         todos: const <TodoModel>[],

@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:meta/meta.dart';
 import 'package:planb/core/time/date_math.dart';
 
-/// PlanB's three local reminder types.
-enum NotificationKind { morning, task, evening }
+/// PlanB's local reminder types.
+enum NotificationKind { morning, task, evening, eveningDump }
 
 /// Privacy-safe notification tap payload used for deep-linking.
 ///
@@ -34,6 +34,11 @@ class NotificationPayload {
     return NotificationPayload(kind: NotificationKind.evening, date: date);
   }
 
+  /// Evening voice dump prompt, 30 min before the Sleep task (P13b).
+  factory NotificationPayload.eveningDump({required DateTime date}) {
+    return NotificationPayload(kind: NotificationKind.eveningDump, date: date);
+  }
+
   final NotificationKind kind;
   final DateTime date;
   final String? taskId;
@@ -60,6 +65,7 @@ class NotificationPayload {
         'task' => NotificationKind.task,
         'morning' => NotificationKind.morning,
         'evening' => NotificationKind.evening,
+        'eveningDump' => NotificationKind.eveningDump,
         _ => null,
       };
       if (kind == null) return null;
@@ -80,12 +86,15 @@ class NotificationPayload {
   /// - task reminder -> Task Detail (`/task/:id?date=YYYY-MM-DD`)
   /// - morning plan -> Home (`/home`)
   /// - evening todo nudge -> Todo (`/todo`)
+  /// - evening dump prompt -> Task Dump with the evening card (`/dump?evening=1`)
   String toRouteLocation() {
     switch (kind) {
       case NotificationKind.morning:
         return '/home';
       case NotificationKind.evening:
         return '/todo';
+      case NotificationKind.eveningDump:
+        return '/dump?evening=1';
       case NotificationKind.task:
         final id = taskId;
         if (id == null || id.isEmpty) return '/home';
