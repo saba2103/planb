@@ -327,3 +327,13 @@ Template:
 - Deviations from Figma or docs: the routine step now says "These become repeating tasks." instead of "repeating Fixed tasks", since Lunch is Flexible.
 - Follow-up, same day: `ios/Runner/PrivacyInfo.xcprivacy` now declares crash and performance data as linked too (tracking stays false).
 - Left for later: the routine step has no Fixed/Flexible control.
+
+## Time zone fix · India (and 100+ other zones) read as UTC · 2026-12-23
+- Bug (reported by Saba on staging web): the app ran on UTC. Chrome reports India as `Asia/Calcutta`, an older name that the default `timezone` data set leaves out, so `DayPolicy.normalizeTimeZone` silently returned `UTC` and onboarding stored it. "Today", the countdown, wind-down, Calendar, Charts, overdue todos and reminders all follow that zone, so they ran 5h 30m behind. Over 100 names that Chrome uses had the same problem (for example `Europe/Stockholm`, `Europe/Amsterdam`, `Asia/Katmandu`).
+- Built:
+  - `DayPolicy` loads the full `latest_all` time zone data.
+  - `profileTimeZoneRepair` (watched in `app.dart`) replaces a stored `UTC`, or a name we can't resolve, with the device's zone, once per signed-in user per app run. `ProfileRepository.replaceUnsetTimeZone` writes only if the row still holds the old value. Any other valid zone is kept. Tasks are wall-clock values and are not touched. No migration.
+- Files: `lib/core/time/day_policy.dart`, `lib/app.dart`, `lib/features/settings/data/profile_repository.dart`, `lib/features/settings/presentation/profile_time_zone_repair{,.g}.dart`, `test/core/time/device_zone_names_test.dart`, `test/features/settings/presentation/profile_time_zone_repair_test.dart`.
+- Verification: `dart format` clean, `flutter analyze` 0 issues, `flutter test` 803/803. Real Chrome with `TZ=Asia/Kolkata` (JavaScript build): reports `Asia/Calcutta`, now resolves to +5:30 and the right date. Not run on Android or iOS, or signed in.
+- PRODUCT-QUESTIONs: should the zone follow the device when the user travels? For now it stays on the zone detected first (non-blocking).
+- Left for later: repeats created during onboarding while on UTC may start one day early; not changed.

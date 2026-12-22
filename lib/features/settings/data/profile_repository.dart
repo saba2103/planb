@@ -334,6 +334,30 @@ class ProfileRepository {
     return existing.copyWith(displayName: trimmed, updatedAt: now);
   }
 
+  /// Replaces a [storedTimeZone] that was never really set (the `UTC` default,
+  /// or a name PlanB can't resolve) with the device's [timeZone].
+  ///
+  /// Writes only if the row still holds [storedTimeZone], so a zone that
+  /// arrives through sync in the meantime wins. Tasks are wall-clock values and
+  /// are not touched.
+  Future<void> replaceUnsetTimeZone({
+    required String userId,
+    required String storedTimeZone,
+    required String timeZone,
+  }) async {
+    final db = _requireDb;
+    await db.execute(
+      'UPDATE profiles SET time_zone = ?, updated_at = ? '
+      'WHERE id = ? AND time_zone = ? AND deleted_at IS NULL',
+      <Object?>[
+        timeZone,
+        clock.nowUtc().toIso8601String(),
+        userId,
+        storedTimeZone,
+      ],
+    );
+  }
+
   /// Updates only `profiles.theme` (`light`, `dark`, or `system`) in local
   /// SQLite so the preference syncs across devices via PowerSync.
   Future<ProfileModel> updateThemePreference({
