@@ -61,6 +61,12 @@ This file wins over every other doc in `docs/` when they disagree. It is kept in
 ## App identity
 - **D01:** the bundle ID / application ID is **`club.planbapp.saba`** on Android and iOS (Saba, 21 Dec 2026). The display name stays "PlanB". The login redirect is `club.planbapp.saba://login-callback/`.
 
+## Answers from the revamp builds (Saba, 22 Dec 2026)
+- **Q45 Night shifts:** a routine item that crosses midnight counts on the day it ends (a Mon–Fri 10 PM shift is stored Tue–Sat). Keep as built.
+- **Q38, Q28 Task Dump durations:** dump tasks get an optional duration. Fit uses it first, then the history-based guess.
+- **Q37 Sleep task:** the sleep task is found by a stable flag set in onboarding, so renaming it doesn't break the evening dump or wind-down.
+- **Q53, Q48, Q22 Week start:** "Week starts on" applies to the Calendar, all charts, the weekly review and Fresh Start.
+
 ## Science-backed revamp (approved)
 **Approved by Saba, 21 Dec 2026: build all revamp screens**, R1 Home to R7 Settings, in Figma section `2195:75161`. `docs/figma-map.md` lists the frames.
 
