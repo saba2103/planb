@@ -81,7 +81,12 @@ AuthRouteState authRouteState(Ref ref) {
   }
 
   final profileAsync = ref.watch(currentProfileProvider);
-  if (profileAsync.isLoading && !profileAsync.hasValue) {
+  // `isLoading` alone, not `!hasValue`: while the profile stream restarts on
+  // the newly opened database it still carries the `null` it read before the
+  // database was open. Treating that as "onboarding not done" bounced a
+  // returning user /home -> /onboarding -> /home on cold start, mounting the
+  // tab shell twice (duplicate GlobalKey, blank Home).
+  if (profileAsync.isLoading) {
     return const AuthRouteState.loading();
   }
 
