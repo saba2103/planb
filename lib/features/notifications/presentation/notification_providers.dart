@@ -73,6 +73,11 @@ NotificationSchedulerService notificationSchedulerService(Ref ref) {
       if (db == null || db.closed) return const <DayTask>[];
       return await ref.read(taskRepositoryProvider).getRange(from, to);
     },
+    loadSleepFlagInUse: () async {
+      final db = ref.read(activePowerSyncDatabaseProvider);
+      if (db == null || db.closed) return false;
+      return await ref.read(taskRepositoryProvider).sleepFlagInUse();
+    },
     loadTodos: () async {
       final db = ref.read(activePowerSyncDatabaseProvider);
       if (db == null || db.closed) return const <TodoModel>[];

@@ -42,6 +42,33 @@ class TaskRepository {
     return db;
   }
 
+  static const String _sleepFlagInUseSql =
+      'SELECT (EXISTS (SELECT 1 FROM task_series WHERE is_sleep = 1) '
+      'OR EXISTS (SELECT 1 FROM tasks WHERE is_sleep = 1)) AS in_use';
+
+  static bool _readInUse(Map<String, Object?>? row) {
+    final raw = row?['in_use'];
+    return raw == 1 || raw == true;
+  }
+
+  /// Whether any of the user's rows has ever carried the sleep flag (Q37),
+  /// soft-deleted rows included. When `true`, only flagged tasks are the
+  /// sleep task; deleting it leaves no sleep task (see `sleepTasks`).
+  Future<bool> sleepFlagInUse() async {
+    final db = _db;
+    if (db == null || db.closed) return false;
+    return _readInUse(await db.getOptional(_sleepFlagInUseSql));
+  }
+
+  /// Reactive [sleepFlagInUse].
+  Stream<bool> watchSleepFlagInUse() {
+    final db = _db;
+    if (db == null || db.closed) return Stream<bool>.value(false);
+    return db
+        .watch(_sleepFlagInUseSql)
+        .map((rows) => _readInUse(rows.isEmpty ? null : rows.first));
+  }
+
   Stream<List<TaskModel>> watchTasksForDate(DateTime date) {
     final db = _db;
     if (db == null || db.closed) {
@@ -674,13 +701,14 @@ class TaskRepository {
 
     await db.writeTransaction((tx) async {
       await _applySeriesMutationPlanInTx(tx.execute, deletePlan, nowIso);
+      // Turning the sleep repeat into a one-off keeps the sleep flag (Q37).
       await tx.execute(
         '''
         INSERT INTO tasks (
           id, user_id, title, label_id, kind, date, start_minute, duration_min,
-          remind_offset_min, series_id, occurrence_date, is_cancelled,
+          remind_offset_min, series_id, occurrence_date, is_cancelled, is_sleep,
           created_at, updated_at, deleted_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 0, ?, ?, NULL)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 0, ?, ?, ?, NULL)
         ''',
         <Object?>[
           newTaskId,
@@ -692,6 +720,7 @@ class TaskRepository {
           startMinute,
           durationMin,
           remindOffsetMin,
+          if (series.isSleep) 1 else null,
           nowIso,
           nowIso,
         ],
@@ -708,6 +737,7 @@ class TaskRepository {
       startMinute: startMinute,
       durationMin: durationMin,
       remindOffsetMin: remindOffsetMin,
+      isSleep: series.isSleep,
       createdAt: now,
       updatedAt: now,
     );
@@ -751,9 +781,9 @@ class TaskRepository {
         '''
         INSERT INTO task_series (
           id, user_id, title, label_id, kind, start_minute, duration_min,
-          rrule, starts_on, ends_on, remind_offset_min,
+          rrule, starts_on, ends_on, remind_offset_min, is_sleep,
           created_at, updated_at, deleted_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
         ''',
         <Object?>[
           series.id,
@@ -770,6 +800,7 @@ class TaskRepository {
           else
             DateOnlyConverter.formatDateOnly(series.endsOn!),
           series.remindOffsetMin,
+          if (series.isSleep) 1 else null,
           series.createdAt.toUtc().toIso8601String(),
           series.updatedAt.toUtc().toIso8601String(),
         ],
@@ -818,8 +849,8 @@ class TaskRepository {
         INSERT INTO tasks (
           id, user_id, title, label_id, kind, date, start_minute,
           duration_min, remind_offset_min, series_id, occurrence_date,
-          is_cancelled, created_at, updated_at, deleted_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+          is_cancelled, is_sleep, created_at, updated_at, deleted_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
         ''',
         <Object?>[
           task.id,
@@ -837,6 +868,7 @@ class TaskRepository {
           else
             DateOnlyConverter.formatDateOnly(task.occurrenceDate!),
           if (task.isCancelled) 1 else 0,
+          if (task.isSleep) 1 else null,
           task.createdAt.toUtc().toIso8601String(),
           task.updatedAt.toUtc().toIso8601String(),
         ],

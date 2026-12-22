@@ -16,7 +16,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$TaskModel {
 
- String get id;@JsonKey(name: 'user_id') String get userId; String get title; TaskKind get kind;@DateOnlyConverter() DateTime get date;@JsonKey(name: 'duration_min') int get durationMin;@JsonKey(name: 'created_at')@UtcDateTimeConverter() DateTime get createdAt;@JsonKey(name: 'updated_at')@UtcDateTimeConverter() DateTime get updatedAt;@JsonKey(name: 'label_id') String? get labelId;@JsonKey(name: 'start_minute') int? get startMinute;@JsonKey(name: 'remind_offset_min') int? get remindOffsetMin;@JsonKey(name: 'series_id') String? get seriesId;@JsonKey(name: 'occurrence_date')@NullableDateOnlyConverter() DateTime? get occurrenceDate;@JsonKey(name: 'is_cancelled')@SqlBoolConverter() bool get isCancelled;@JsonKey(name: 'deleted_at')@NullableUtcDateTimeConverter() DateTime? get deletedAt;
+ String get id;@JsonKey(name: 'user_id') String get userId; String get title; TaskKind get kind;@DateOnlyConverter() DateTime get date;@JsonKey(name: 'duration_min') int get durationMin;@JsonKey(name: 'created_at')@UtcDateTimeConverter() DateTime get createdAt;@JsonKey(name: 'updated_at')@UtcDateTimeConverter() DateTime get updatedAt;@JsonKey(name: 'label_id') String? get labelId;@JsonKey(name: 'start_minute') int? get startMinute;@JsonKey(name: 'remind_offset_min') int? get remindOffsetMin;@JsonKey(name: 'series_id') String? get seriesId;@JsonKey(name: 'occurrence_date')@NullableDateOnlyConverter() DateTime? get occurrenceDate;@JsonKey(name: 'is_cancelled')@SqlBoolConverter() bool get isCancelled;/// Marks the sleep task (P15, Q37), e.g. after turning the onboarding
+/// sleep repeat off. `null` in the database reads as `false`.
+@JsonKey(name: 'is_sleep')@SqlBoolConverter() bool get isSleep;@JsonKey(name: 'deleted_at')@NullableUtcDateTimeConverter() DateTime? get deletedAt;
 /// Create a copy of TaskModel
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +32,20 @@ $TaskModelCopyWith<TaskModel> get copyWith => _$TaskModelCopyWithImpl<TaskModel>
 @override
 bool operator ==(Object other) {
   final _this = this as TaskModel;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TaskModel&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.userId, _this.userId) || other.userId == _this.userId)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.date, _this.date) || other.date == _this.date)&&(identical(other.durationMin, _this.durationMin) || other.durationMin == _this.durationMin)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.labelId, _this.labelId) || other.labelId == _this.labelId)&&(identical(other.startMinute, _this.startMinute) || other.startMinute == _this.startMinute)&&(identical(other.remindOffsetMin, _this.remindOffsetMin) || other.remindOffsetMin == _this.remindOffsetMin)&&(identical(other.seriesId, _this.seriesId) || other.seriesId == _this.seriesId)&&(identical(other.occurrenceDate, _this.occurrenceDate) || other.occurrenceDate == _this.occurrenceDate)&&(identical(other.isCancelled, _this.isCancelled) || other.isCancelled == _this.isCancelled)&&(identical(other.deletedAt, _this.deletedAt) || other.deletedAt == _this.deletedAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TaskModel&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.userId, _this.userId) || other.userId == _this.userId)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.date, _this.date) || other.date == _this.date)&&(identical(other.durationMin, _this.durationMin) || other.durationMin == _this.durationMin)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.labelId, _this.labelId) || other.labelId == _this.labelId)&&(identical(other.startMinute, _this.startMinute) || other.startMinute == _this.startMinute)&&(identical(other.remindOffsetMin, _this.remindOffsetMin) || other.remindOffsetMin == _this.remindOffsetMin)&&(identical(other.seriesId, _this.seriesId) || other.seriesId == _this.seriesId)&&(identical(other.occurrenceDate, _this.occurrenceDate) || other.occurrenceDate == _this.occurrenceDate)&&(identical(other.isCancelled, _this.isCancelled) || other.isCancelled == _this.isCancelled)&&(identical(other.isSleep, _this.isSleep) || other.isSleep == _this.isSleep)&&(identical(other.deletedAt, _this.deletedAt) || other.deletedAt == _this.deletedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as TaskModel;
-  return Object.hash(runtimeType,_this.id,_this.userId,_this.title,_this.kind,_this.date,_this.durationMin,_this.createdAt,_this.updatedAt,_this.labelId,_this.startMinute,_this.remindOffsetMin,_this.seriesId,_this.occurrenceDate,_this.isCancelled,_this.deletedAt);
+  return Object.hash(runtimeType,_this.id,_this.userId,_this.title,_this.kind,_this.date,_this.durationMin,_this.createdAt,_this.updatedAt,_this.labelId,_this.startMinute,_this.remindOffsetMin,_this.seriesId,_this.occurrenceDate,_this.isCancelled,_this.isSleep,_this.deletedAt);
 }
 
 @override
 String toString() {
   final _this = this as TaskModel;
-  return 'TaskModel(id: ${_this.id}, userId: ${_this.userId}, title: ${_this.title}, kind: ${_this.kind}, date: ${_this.date}, durationMin: ${_this.durationMin}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, labelId: ${_this.labelId}, startMinute: ${_this.startMinute}, remindOffsetMin: ${_this.remindOffsetMin}, seriesId: ${_this.seriesId}, occurrenceDate: ${_this.occurrenceDate}, isCancelled: ${_this.isCancelled}, deletedAt: ${_this.deletedAt})';
+  return 'TaskModel(id: ${_this.id}, userId: ${_this.userId}, title: ${_this.title}, kind: ${_this.kind}, date: ${_this.date}, durationMin: ${_this.durationMin}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, labelId: ${_this.labelId}, startMinute: ${_this.startMinute}, remindOffsetMin: ${_this.remindOffsetMin}, seriesId: ${_this.seriesId}, occurrenceDate: ${_this.occurrenceDate}, isCancelled: ${_this.isCancelled}, isSleep: ${_this.isSleep}, deletedAt: ${_this.deletedAt})';
 }
 
 
@@ -54,7 +56,7 @@ abstract mixin class $TaskModelCopyWith<$Res>  {
   factory $TaskModelCopyWith(TaskModel value, $Res Function(TaskModel) _then) = _$TaskModelCopyWithImpl;
 @useResult
 $Res call({
- String id,@JsonKey(name: 'user_id') String userId, String title, TaskKind kind,@DateOnlyConverter() DateTime date,@JsonKey(name: 'duration_min') int durationMin,@JsonKey(name: 'created_at')@UtcDateTimeConverter() DateTime createdAt,@JsonKey(name: 'updated_at')@UtcDateTimeConverter() DateTime updatedAt,@JsonKey(name: 'label_id') String? labelId,@JsonKey(name: 'start_minute') int? startMinute,@JsonKey(name: 'remind_offset_min') int? remindOffsetMin,@JsonKey(name: 'series_id') String? seriesId,@JsonKey(name: 'occurrence_date')@NullableDateOnlyConverter() DateTime? occurrenceDate,@JsonKey(name: 'is_cancelled')@SqlBoolConverter() bool isCancelled,@JsonKey(name: 'deleted_at')@NullableUtcDateTimeConverter() DateTime? deletedAt
+ String id,@JsonKey(name: 'user_id') String userId, String title, TaskKind kind,@DateOnlyConverter() DateTime date,@JsonKey(name: 'duration_min') int durationMin,@JsonKey(name: 'created_at')@UtcDateTimeConverter() DateTime createdAt,@JsonKey(name: 'updated_at')@UtcDateTimeConverter() DateTime updatedAt,@JsonKey(name: 'label_id') String? labelId,@JsonKey(name: 'start_minute') int? startMinute,@JsonKey(name: 'remind_offset_min') int? remindOffsetMin,@JsonKey(name: 'series_id') String? seriesId,@JsonKey(name: 'occurrence_date')@NullableDateOnlyConverter() DateTime? occurrenceDate,@JsonKey(name: 'is_cancelled')@SqlBoolConverter() bool isCancelled,@JsonKey(name: 'is_sleep')@SqlBoolConverter() bool isSleep,@JsonKey(name: 'deleted_at')@NullableUtcDateTimeConverter() DateTime? deletedAt
 });
 
 
@@ -71,7 +73,7 @@ class _$TaskModelCopyWithImpl<$Res>
 
 /// Create a copy of TaskModel
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? userId = null,Object? title = null,Object? kind = null,Object? date = null,Object? durationMin = null,Object? createdAt = null,Object? updatedAt = null,Object? labelId = freezed,Object? startMinute = freezed,Object? remindOffsetMin = freezed,Object? seriesId = freezed,Object? occurrenceDate = freezed,Object? isCancelled = null,Object? deletedAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? userId = null,Object? title = null,Object? kind = null,Object? date = null,Object? durationMin = null,Object? createdAt = null,Object? updatedAt = null,Object? labelId = freezed,Object? startMinute = freezed,Object? remindOffsetMin = freezed,Object? seriesId = freezed,Object? occurrenceDate = freezed,Object? isCancelled = null,Object? isSleep = null,Object? deletedAt = freezed,}) {
   return _then(TaskModel(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,userId: null == userId ? _self.userId : userId // ignore: cast_nullable_to_non_nullable
@@ -87,6 +89,7 @@ as int?,remindOffsetMin: freezed == remindOffsetMin ? _self.remindOffsetMin : re
 as int?,seriesId: freezed == seriesId ? _self.seriesId : seriesId // ignore: cast_nullable_to_non_nullable
 as String?,occurrenceDate: freezed == occurrenceDate ? _self.occurrenceDate : occurrenceDate // ignore: cast_nullable_to_non_nullable
 as DateTime?,isCancelled: null == isCancelled ? _self.isCancelled : isCancelled // ignore: cast_nullable_to_non_nullable
+as bool,isSleep: null == isSleep ? _self.isSleep : isSleep // ignore: cast_nullable_to_non_nullable
 as bool,deletedAt: freezed == deletedAt ? _self.deletedAt : deletedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,
   ));
@@ -173,10 +176,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'user_id')  String userId,  String title,  TaskKind kind, @DateOnlyConverter()  DateTime date, @JsonKey(name: 'duration_min')  int durationMin, @JsonKey(name: 'created_at')@UtcDateTimeConverter()  DateTime createdAt, @JsonKey(name: 'updated_at')@UtcDateTimeConverter()  DateTime updatedAt, @JsonKey(name: 'label_id')  String? labelId, @JsonKey(name: 'start_minute')  int? startMinute, @JsonKey(name: 'remind_offset_min')  int? remindOffsetMin, @JsonKey(name: 'series_id')  String? seriesId, @JsonKey(name: 'occurrence_date')@NullableDateOnlyConverter()  DateTime? occurrenceDate, @JsonKey(name: 'is_cancelled')@SqlBoolConverter()  bool isCancelled, @JsonKey(name: 'deleted_at')@NullableUtcDateTimeConverter()  DateTime? deletedAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'user_id')  String userId,  String title,  TaskKind kind, @DateOnlyConverter()  DateTime date, @JsonKey(name: 'duration_min')  int durationMin, @JsonKey(name: 'created_at')@UtcDateTimeConverter()  DateTime createdAt, @JsonKey(name: 'updated_at')@UtcDateTimeConverter()  DateTime updatedAt, @JsonKey(name: 'label_id')  String? labelId, @JsonKey(name: 'start_minute')  int? startMinute, @JsonKey(name: 'remind_offset_min')  int? remindOffsetMin, @JsonKey(name: 'series_id')  String? seriesId, @JsonKey(name: 'occurrence_date')@NullableDateOnlyConverter()  DateTime? occurrenceDate, @JsonKey(name: 'is_cancelled')@SqlBoolConverter()  bool isCancelled, @JsonKey(name: 'is_sleep')@SqlBoolConverter()  bool isSleep, @JsonKey(name: 'deleted_at')@NullableUtcDateTimeConverter()  DateTime? deletedAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _TaskModel() when $default != null:
-return $default(_that.id,_that.userId,_that.title,_that.kind,_that.date,_that.durationMin,_that.createdAt,_that.updatedAt,_that.labelId,_that.startMinute,_that.remindOffsetMin,_that.seriesId,_that.occurrenceDate,_that.isCancelled,_that.deletedAt);case _:
+return $default(_that.id,_that.userId,_that.title,_that.kind,_that.date,_that.durationMin,_that.createdAt,_that.updatedAt,_that.labelId,_that.startMinute,_that.remindOffsetMin,_that.seriesId,_that.occurrenceDate,_that.isCancelled,_that.isSleep,_that.deletedAt);case _:
   return orElse();
 
 }
@@ -194,10 +197,10 @@ return $default(_that.id,_that.userId,_that.title,_that.kind,_that.date,_that.du
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'user_id')  String userId,  String title,  TaskKind kind, @DateOnlyConverter()  DateTime date, @JsonKey(name: 'duration_min')  int durationMin, @JsonKey(name: 'created_at')@UtcDateTimeConverter()  DateTime createdAt, @JsonKey(name: 'updated_at')@UtcDateTimeConverter()  DateTime updatedAt, @JsonKey(name: 'label_id')  String? labelId, @JsonKey(name: 'start_minute')  int? startMinute, @JsonKey(name: 'remind_offset_min')  int? remindOffsetMin, @JsonKey(name: 'series_id')  String? seriesId, @JsonKey(name: 'occurrence_date')@NullableDateOnlyConverter()  DateTime? occurrenceDate, @JsonKey(name: 'is_cancelled')@SqlBoolConverter()  bool isCancelled, @JsonKey(name: 'deleted_at')@NullableUtcDateTimeConverter()  DateTime? deletedAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'user_id')  String userId,  String title,  TaskKind kind, @DateOnlyConverter()  DateTime date, @JsonKey(name: 'duration_min')  int durationMin, @JsonKey(name: 'created_at')@UtcDateTimeConverter()  DateTime createdAt, @JsonKey(name: 'updated_at')@UtcDateTimeConverter()  DateTime updatedAt, @JsonKey(name: 'label_id')  String? labelId, @JsonKey(name: 'start_minute')  int? startMinute, @JsonKey(name: 'remind_offset_min')  int? remindOffsetMin, @JsonKey(name: 'series_id')  String? seriesId, @JsonKey(name: 'occurrence_date')@NullableDateOnlyConverter()  DateTime? occurrenceDate, @JsonKey(name: 'is_cancelled')@SqlBoolConverter()  bool isCancelled, @JsonKey(name: 'is_sleep')@SqlBoolConverter()  bool isSleep, @JsonKey(name: 'deleted_at')@NullableUtcDateTimeConverter()  DateTime? deletedAt)  $default,) {final _that = this;
 switch (_that) {
 case _TaskModel():
-return $default(_that.id,_that.userId,_that.title,_that.kind,_that.date,_that.durationMin,_that.createdAt,_that.updatedAt,_that.labelId,_that.startMinute,_that.remindOffsetMin,_that.seriesId,_that.occurrenceDate,_that.isCancelled,_that.deletedAt);case _:
+return $default(_that.id,_that.userId,_that.title,_that.kind,_that.date,_that.durationMin,_that.createdAt,_that.updatedAt,_that.labelId,_that.startMinute,_that.remindOffsetMin,_that.seriesId,_that.occurrenceDate,_that.isCancelled,_that.isSleep,_that.deletedAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -214,10 +217,10 @@ return $default(_that.id,_that.userId,_that.title,_that.kind,_that.date,_that.du
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(name: 'user_id')  String userId,  String title,  TaskKind kind, @DateOnlyConverter()  DateTime date, @JsonKey(name: 'duration_min')  int durationMin, @JsonKey(name: 'created_at')@UtcDateTimeConverter()  DateTime createdAt, @JsonKey(name: 'updated_at')@UtcDateTimeConverter()  DateTime updatedAt, @JsonKey(name: 'label_id')  String? labelId, @JsonKey(name: 'start_minute')  int? startMinute, @JsonKey(name: 'remind_offset_min')  int? remindOffsetMin, @JsonKey(name: 'series_id')  String? seriesId, @JsonKey(name: 'occurrence_date')@NullableDateOnlyConverter()  DateTime? occurrenceDate, @JsonKey(name: 'is_cancelled')@SqlBoolConverter()  bool isCancelled, @JsonKey(name: 'deleted_at')@NullableUtcDateTimeConverter()  DateTime? deletedAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(name: 'user_id')  String userId,  String title,  TaskKind kind, @DateOnlyConverter()  DateTime date, @JsonKey(name: 'duration_min')  int durationMin, @JsonKey(name: 'created_at')@UtcDateTimeConverter()  DateTime createdAt, @JsonKey(name: 'updated_at')@UtcDateTimeConverter()  DateTime updatedAt, @JsonKey(name: 'label_id')  String? labelId, @JsonKey(name: 'start_minute')  int? startMinute, @JsonKey(name: 'remind_offset_min')  int? remindOffsetMin, @JsonKey(name: 'series_id')  String? seriesId, @JsonKey(name: 'occurrence_date')@NullableDateOnlyConverter()  DateTime? occurrenceDate, @JsonKey(name: 'is_cancelled')@SqlBoolConverter()  bool isCancelled, @JsonKey(name: 'is_sleep')@SqlBoolConverter()  bool isSleep, @JsonKey(name: 'deleted_at')@NullableUtcDateTimeConverter()  DateTime? deletedAt)?  $default,) {final _that = this;
 switch (_that) {
 case _TaskModel() when $default != null:
-return $default(_that.id,_that.userId,_that.title,_that.kind,_that.date,_that.durationMin,_that.createdAt,_that.updatedAt,_that.labelId,_that.startMinute,_that.remindOffsetMin,_that.seriesId,_that.occurrenceDate,_that.isCancelled,_that.deletedAt);case _:
+return $default(_that.id,_that.userId,_that.title,_that.kind,_that.date,_that.durationMin,_that.createdAt,_that.updatedAt,_that.labelId,_that.startMinute,_that.remindOffsetMin,_that.seriesId,_that.occurrenceDate,_that.isCancelled,_that.isSleep,_that.deletedAt);case _:
   return null;
 
 }
@@ -229,7 +232,7 @@ return $default(_that.id,_that.userId,_that.title,_that.kind,_that.date,_that.du
 @JsonSerializable()
 
 class _TaskModel extends TaskModel {
-  const _TaskModel({required this.id, @JsonKey(name: 'user_id') required this.userId, required this.title, required this.kind, @DateOnlyConverter() required this.date, @JsonKey(name: 'duration_min') required this.durationMin, @JsonKey(name: 'created_at')@UtcDateTimeConverter() required this.createdAt, @JsonKey(name: 'updated_at')@UtcDateTimeConverter() required this.updatedAt, @JsonKey(name: 'label_id') this.labelId, @JsonKey(name: 'start_minute') this.startMinute, @JsonKey(name: 'remind_offset_min') this.remindOffsetMin, @JsonKey(name: 'series_id') this.seriesId, @JsonKey(name: 'occurrence_date')@NullableDateOnlyConverter() this.occurrenceDate, @JsonKey(name: 'is_cancelled')@SqlBoolConverter() this.isCancelled = false, @JsonKey(name: 'deleted_at')@NullableUtcDateTimeConverter() this.deletedAt}): super._();
+  const _TaskModel({required this.id, @JsonKey(name: 'user_id') required this.userId, required this.title, required this.kind, @DateOnlyConverter() required this.date, @JsonKey(name: 'duration_min') required this.durationMin, @JsonKey(name: 'created_at')@UtcDateTimeConverter() required this.createdAt, @JsonKey(name: 'updated_at')@UtcDateTimeConverter() required this.updatedAt, @JsonKey(name: 'label_id') this.labelId, @JsonKey(name: 'start_minute') this.startMinute, @JsonKey(name: 'remind_offset_min') this.remindOffsetMin, @JsonKey(name: 'series_id') this.seriesId, @JsonKey(name: 'occurrence_date')@NullableDateOnlyConverter() this.occurrenceDate, @JsonKey(name: 'is_cancelled')@SqlBoolConverter() this.isCancelled = false, @JsonKey(name: 'is_sleep')@SqlBoolConverter() this.isSleep = false, @JsonKey(name: 'deleted_at')@NullableUtcDateTimeConverter() this.deletedAt}): super._();
   factory _TaskModel.fromJson(Map<String, dynamic> json) => _$TaskModelFromJson(json);
 
 @override final  String id;
@@ -246,6 +249,9 @@ class _TaskModel extends TaskModel {
 @override@JsonKey(name: 'series_id') final  String? seriesId;
 @override@JsonKey(name: 'occurrence_date')@NullableDateOnlyConverter() final  DateTime? occurrenceDate;
 @override@JsonKey(name: 'is_cancelled')@SqlBoolConverter() final  bool isCancelled;
+/// Marks the sleep task (P15, Q37), e.g. after turning the onboarding
+/// sleep repeat off. `null` in the database reads as `false`.
+@override@JsonKey(name: 'is_sleep')@SqlBoolConverter() final  bool isSleep;
 @override@JsonKey(name: 'deleted_at')@NullableUtcDateTimeConverter() final  DateTime? deletedAt;
 
 /// Create a copy of TaskModel
@@ -261,18 +267,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TaskModel&&(identical(other.id, id) || other.id == id)&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.title, title) || other.title == title)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.date, date) || other.date == date)&&(identical(other.durationMin, durationMin) || other.durationMin == durationMin)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.labelId, labelId) || other.labelId == labelId)&&(identical(other.startMinute, startMinute) || other.startMinute == startMinute)&&(identical(other.remindOffsetMin, remindOffsetMin) || other.remindOffsetMin == remindOffsetMin)&&(identical(other.seriesId, seriesId) || other.seriesId == seriesId)&&(identical(other.occurrenceDate, occurrenceDate) || other.occurrenceDate == occurrenceDate)&&(identical(other.isCancelled, isCancelled) || other.isCancelled == isCancelled)&&(identical(other.deletedAt, deletedAt) || other.deletedAt == deletedAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TaskModel&&(identical(other.id, id) || other.id == id)&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.title, title) || other.title == title)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.date, date) || other.date == date)&&(identical(other.durationMin, durationMin) || other.durationMin == durationMin)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.labelId, labelId) || other.labelId == labelId)&&(identical(other.startMinute, startMinute) || other.startMinute == startMinute)&&(identical(other.remindOffsetMin, remindOffsetMin) || other.remindOffsetMin == remindOffsetMin)&&(identical(other.seriesId, seriesId) || other.seriesId == seriesId)&&(identical(other.occurrenceDate, occurrenceDate) || other.occurrenceDate == occurrenceDate)&&(identical(other.isCancelled, isCancelled) || other.isCancelled == isCancelled)&&(identical(other.isSleep, isSleep) || other.isSleep == isSleep)&&(identical(other.deletedAt, deletedAt) || other.deletedAt == deletedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,userId,title,kind,date,durationMin,createdAt,updatedAt,labelId,startMinute,remindOffsetMin,seriesId,occurrenceDate,isCancelled,deletedAt);
+    return Object.hash(runtimeType,id,userId,title,kind,date,durationMin,createdAt,updatedAt,labelId,startMinute,remindOffsetMin,seriesId,occurrenceDate,isCancelled,isSleep,deletedAt);
 }
 
 @override
 String toString() {
-    return 'TaskModel(id: $id, userId: $userId, title: $title, kind: $kind, date: $date, durationMin: $durationMin, createdAt: $createdAt, updatedAt: $updatedAt, labelId: $labelId, startMinute: $startMinute, remindOffsetMin: $remindOffsetMin, seriesId: $seriesId, occurrenceDate: $occurrenceDate, isCancelled: $isCancelled, deletedAt: $deletedAt)';
+    return 'TaskModel(id: $id, userId: $userId, title: $title, kind: $kind, date: $date, durationMin: $durationMin, createdAt: $createdAt, updatedAt: $updatedAt, labelId: $labelId, startMinute: $startMinute, remindOffsetMin: $remindOffsetMin, seriesId: $seriesId, occurrenceDate: $occurrenceDate, isCancelled: $isCancelled, isSleep: $isSleep, deletedAt: $deletedAt)';
 }
 
 
@@ -283,7 +289,7 @@ abstract mixin class _$TaskModelCopyWith<$Res> implements $TaskModelCopyWith<$Re
   factory _$TaskModelCopyWith(_TaskModel value, $Res Function(_TaskModel) _then) = __$TaskModelCopyWithImpl;
 @override @useResult
 $Res call({
- String id,@JsonKey(name: 'user_id') String userId, String title, TaskKind kind,@DateOnlyConverter() DateTime date,@JsonKey(name: 'duration_min') int durationMin,@JsonKey(name: 'created_at')@UtcDateTimeConverter() DateTime createdAt,@JsonKey(name: 'updated_at')@UtcDateTimeConverter() DateTime updatedAt,@JsonKey(name: 'label_id') String? labelId,@JsonKey(name: 'start_minute') int? startMinute,@JsonKey(name: 'remind_offset_min') int? remindOffsetMin,@JsonKey(name: 'series_id') String? seriesId,@JsonKey(name: 'occurrence_date')@NullableDateOnlyConverter() DateTime? occurrenceDate,@JsonKey(name: 'is_cancelled')@SqlBoolConverter() bool isCancelled,@JsonKey(name: 'deleted_at')@NullableUtcDateTimeConverter() DateTime? deletedAt
+ String id,@JsonKey(name: 'user_id') String userId, String title, TaskKind kind,@DateOnlyConverter() DateTime date,@JsonKey(name: 'duration_min') int durationMin,@JsonKey(name: 'created_at')@UtcDateTimeConverter() DateTime createdAt,@JsonKey(name: 'updated_at')@UtcDateTimeConverter() DateTime updatedAt,@JsonKey(name: 'label_id') String? labelId,@JsonKey(name: 'start_minute') int? startMinute,@JsonKey(name: 'remind_offset_min') int? remindOffsetMin,@JsonKey(name: 'series_id') String? seriesId,@JsonKey(name: 'occurrence_date')@NullableDateOnlyConverter() DateTime? occurrenceDate,@JsonKey(name: 'is_cancelled')@SqlBoolConverter() bool isCancelled,@JsonKey(name: 'is_sleep')@SqlBoolConverter() bool isSleep,@JsonKey(name: 'deleted_at')@NullableUtcDateTimeConverter() DateTime? deletedAt
 });
 
 
@@ -300,7 +306,7 @@ class __$TaskModelCopyWithImpl<$Res>
 
 /// Create a copy of TaskModel
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? userId = null,Object? title = null,Object? kind = null,Object? date = null,Object? durationMin = null,Object? createdAt = null,Object? updatedAt = null,Object? labelId = freezed,Object? startMinute = freezed,Object? remindOffsetMin = freezed,Object? seriesId = freezed,Object? occurrenceDate = freezed,Object? isCancelled = null,Object? deletedAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? userId = null,Object? title = null,Object? kind = null,Object? date = null,Object? durationMin = null,Object? createdAt = null,Object? updatedAt = null,Object? labelId = freezed,Object? startMinute = freezed,Object? remindOffsetMin = freezed,Object? seriesId = freezed,Object? occurrenceDate = freezed,Object? isCancelled = null,Object? isSleep = null,Object? deletedAt = freezed,}) {
   return _then(_TaskModel(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,userId: null == userId ? _self.userId : userId // ignore: cast_nullable_to_non_nullable
@@ -316,6 +322,7 @@ as int?,remindOffsetMin: freezed == remindOffsetMin ? _self.remindOffsetMin : re
 as int?,seriesId: freezed == seriesId ? _self.seriesId : seriesId // ignore: cast_nullable_to_non_nullable
 as String?,occurrenceDate: freezed == occurrenceDate ? _self.occurrenceDate : occurrenceDate // ignore: cast_nullable_to_non_nullable
 as DateTime?,isCancelled: null == isCancelled ? _self.isCancelled : isCancelled // ignore: cast_nullable_to_non_nullable
+as bool,isSleep: null == isSleep ? _self.isSleep : isSleep // ignore: cast_nullable_to_non_nullable
 as bool,deletedAt: freezed == deletedAt ? _self.deletedAt : deletedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,
   ));

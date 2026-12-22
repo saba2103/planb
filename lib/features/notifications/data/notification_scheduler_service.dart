@@ -25,6 +25,7 @@ class NotificationSchedulerService {
     required this.loadSettings,
     required this.loadTasks,
     required this.loadTodos,
+    this.loadSleepFlagInUse,
     this.clock = const SystemClock(),
     this.planner = const NotificationSchedulePlanner(),
   });
@@ -33,6 +34,10 @@ class NotificationSchedulerService {
   final Future<NotificationSettings> Function() loadSettings;
   final Future<List<DayTask>> Function(DateTime from, DateTime to) loadTasks;
   final Future<List<TodoModel>> Function() loadTodos;
+
+  /// Whether the user's sleep task is found by its flag (Q37). Defaults to
+  /// `false` (title/label fallback) when not provided.
+  final Future<bool> Function()? loadSleepFlagInUse;
   final Clock clock;
   final NotificationSchedulePlanner planner;
 
@@ -112,6 +117,7 @@ class NotificationSchedulerService {
 
     final tasks = await loadTasks(range.from, range.to);
     final todos = await loadTodos();
+    final sleepFlagInUse = await loadSleepFlagInUse?.call() ?? false;
 
     final planned = planner.plan(
       clock: clock,
@@ -121,6 +127,7 @@ class NotificationSchedulerService {
       // Web has no local notifications for the evening dump; the app shows
       // the prompt in-app instead (P13b).
       includeEveningDump: !adapter.isWeb,
+      sleepFlagInUse: sleepFlagInUse,
     );
 
     for (final notification in planned) {

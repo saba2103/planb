@@ -274,7 +274,8 @@ class OnboardingRepository {
       }
 
       // 3. Sleep repeating Fixed task (daily, crosses midnight -> negative
-      // start_minute so all hours count on the wake day).
+      // start_minute so all hours count on the wake day). `is_sleep` marks it
+      // as the sleep task so a later rename keeps the evening dump (Q37).
       if (draft.sleep.isValid) {
         final sleepId = idGenerator.nextId();
         final sleepLabelId = labelIdByKey[OnboardingDraft.sleepLabelKey];
@@ -283,9 +284,9 @@ class OnboardingRepository {
           '''
           INSERT INTO task_series (
             id, user_id, title, label_id, kind, start_minute, duration_min,
-            rrule, starts_on, ends_on, remind_offset_min,
+            rrule, starts_on, ends_on, remind_offset_min, is_sleep,
             created_at, updated_at, deleted_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, NULL)
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 1, ?, ?, NULL)
           ''',
           <Object?>[
             sleepId,

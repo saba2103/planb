@@ -27,6 +27,9 @@ _TaskSeriesModel _$TaskSeriesModelFromJson(Map<String, dynamic> json) =>
         json['ends_on'] as String?,
       ),
       remindOffsetMin: (json['remind_offset_min'] as num?)?.toInt(),
+      isSleep: json['is_sleep'] == null
+          ? false
+          : const SqlBoolConverter().fromJson(json['is_sleep']),
       deletedAt: const NullableUtcDateTimeConverter().fromJson(
         json['deleted_at'] as String?,
       ),
@@ -48,6 +51,7 @@ Map<String, dynamic> _$TaskSeriesModelToJson(
   'start_minute': instance.startMinute,
   'ends_on': const NullableDateOnlyConverter().toJson(instance.endsOn),
   'remind_offset_min': instance.remindOffsetMin,
+  'is_sleep': const SqlBoolConverter().toJson(instance.isSleep),
   'deleted_at': const NullableUtcDateTimeConverter().toJson(instance.deletedAt),
 };
 

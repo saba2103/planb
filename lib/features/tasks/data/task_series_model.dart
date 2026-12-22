@@ -30,6 +30,10 @@ abstract class TaskSeriesModel with _$TaskSeriesModel {
     @JsonKey(name: 'start_minute') int? startMinute,
     @JsonKey(name: 'ends_on') @NullableDateOnlyConverter() DateTime? endsOn,
     @JsonKey(name: 'remind_offset_min') int? remindOffsetMin,
+
+    /// Marks the sleep task onboarding created (P15, Q37). Survives renames,
+    /// retimes and splits; `null` in the database reads as `false`.
+    @JsonKey(name: 'is_sleep') @SqlBoolConverter() @Default(false) bool isSleep,
     @JsonKey(name: 'deleted_at')
     @NullableUtcDateTimeConverter()
     DateTime? deletedAt,
