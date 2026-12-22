@@ -4,10 +4,11 @@ import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
 import 'package:planb/core/widgets/planb_options_menu.dart';
 import 'package:planb/features/task_dump/data/dump_task_model.dart';
+import 'package:planb/features/task_dump/domain/dump_by_when.dart';
 import 'package:planb/features/task_dump/domain/dump_task_source.dart';
 import 'package:planb/features/task_dump/presentation/dump_revamp_widgets.dart';
 
-enum _DumpRowAction { addToCalendar, edit, delete }
+enum _DumpRowAction { addToCalendar, edit, setDuration, clearDuration, delete }
 
 /// A single active Task Dump row matching Figma `Dump Item` (`2157:49366` /
 /// `2157:49384` / `2182:73846`).
@@ -16,7 +17,8 @@ enum _DumpRowAction { addToCalendar, edit, delete }
 /// - Leading 48px calendar-add tap target (one-tap "Add to Calendar"; shows an
 ///   orange mic glyph when highlighted right after a Voice Dump capture).
 /// - Title + `"Added on 12 Mar"` (or `"Added just now · by voice"`) metadata.
-/// - Trailing `⋮` options menu (`Add to Calendar`, `Edit`, `Delete`).
+/// - Trailing `⋮` options menu (`Add to Calendar`, `Edit`, `Set duration` /
+///   `Change duration`, `Clear duration` when set, `Delete`).
 /// - Inline edit mode with Enter/Save and Escape/Cancel.
 class DumpItemRow extends StatefulWidget {
   const DumpItemRow({
@@ -28,6 +30,8 @@ class DumpItemRow extends StatefulWidget {
     required this.onCommitEdit,
     required this.onCancelEdit,
     required this.onDelete,
+    this.onSetDuration,
+    this.onClearDuration,
     this.isHighlighted = false,
     this.today,
     super.key,
@@ -45,6 +49,12 @@ class DumpItemRow extends StatefulWidget {
   final ValueChanged<String> onCommitEdit;
   final VoidCallback onCancelEdit;
   final VoidCallback onDelete;
+
+  /// Opens the duration picker (Q38). Hidden from the menu when `null`.
+  final VoidCallback? onSetDuration;
+
+  /// Clears the optional duration. Shown only when one is set.
+  final VoidCallback? onClearDuration;
 
   @override
   State<DumpItemRow> createState() => _DumpItemRowState();
@@ -194,7 +204,7 @@ class _DumpItemRowState extends State<DumpItemRow> {
               ),
               const SizedBox(height: PlanBPrimitives.spacing1),
               Text(
-                widget.addedSubtitle,
+                dumpRowSubtitle(widget.addedSubtitle, widget.item),
                 style: PlanBTypography.paragraphSmRegular.copyWith(
                   color: colors.textSecondary,
                 ),
@@ -209,18 +219,33 @@ class _DumpItemRowState extends State<DumpItemRow> {
         PlanBOptionsMenu<_DumpRowAction>(
           key: Key('dump_menu_${widget.item.id}'),
           semanticLabel: 'More options for ${widget.item.title}',
-          items: const [
-            PlanBOptionsMenuItem<_DumpRowAction>(
+          items: [
+            const PlanBOptionsMenuItem<_DumpRowAction>(
               value: _DumpRowAction.addToCalendar,
               label: 'Add to Calendar',
               icon: Icons.edit_calendar_outlined,
             ),
-            PlanBOptionsMenuItem<_DumpRowAction>(
+            const PlanBOptionsMenuItem<_DumpRowAction>(
               value: _DumpRowAction.edit,
               label: 'Edit',
               icon: Icons.edit_outlined,
             ),
-            PlanBOptionsMenuItem<_DumpRowAction>(
+            if (widget.onSetDuration != null)
+              PlanBOptionsMenuItem<_DumpRowAction>(
+                value: _DumpRowAction.setDuration,
+                label: widget.item.durationMin == null
+                    ? 'Set duration'
+                    : 'Change duration',
+                icon: Icons.timer_outlined,
+              ),
+            if (widget.onClearDuration != null &&
+                widget.item.durationMin != null)
+              const PlanBOptionsMenuItem<_DumpRowAction>(
+                value: _DumpRowAction.clearDuration,
+                label: 'Clear duration',
+                icon: Icons.timer_off_outlined,
+              ),
+            const PlanBOptionsMenuItem<_DumpRowAction>(
               value: _DumpRowAction.delete,
               label: 'Delete',
               icon: Icons.delete_outline_rounded,
@@ -233,6 +258,10 @@ class _DumpItemRowState extends State<DumpItemRow> {
                 widget.onAddToCalendar();
               case _DumpRowAction.edit:
                 widget.onStartEdit();
+              case _DumpRowAction.setDuration:
+                widget.onSetDuration?.call();
+              case _DumpRowAction.clearDuration:
+                widget.onClearDuration?.call();
               case _DumpRowAction.delete:
                 widget.onDelete();
             }

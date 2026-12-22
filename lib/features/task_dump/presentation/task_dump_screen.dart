@@ -208,6 +208,7 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
             title: text,
             whenSlot: _hints.whenSlot,
             dueDate: _dueDateFor(_hints),
+            durationMin: _hints.durationMin,
           );
       if (!mounted || created == null) return;
       _inputController.clear();
@@ -240,6 +241,7 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
                 source: DumpTaskSource.voice,
                 whenSlot: hints.whenSlot,
                 dueDate: _dueDateFor(hints),
+                durationMin: hints.durationMin,
               );
           if (!mounted || created == null) return;
           setState(() {
@@ -269,16 +271,11 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
   }
 
   Future<void> _handleAddToCalendar(DumpTaskModel item) async {
-    final uri = Uri(
-      path: '/task/new',
-      queryParameters: <String, String>{
-        'title': item.title,
-        'fromDump': item.id,
-      },
-    );
     final router = GoRouter.maybeOf(context);
     if (router == null) return;
-    final scheduledDate = await router.push<DateTime?>(uri.toString());
+    final scheduledDate = await router.push<DateTime?>(
+      dumpToTaskLocation(item),
+    );
     if (!mounted || scheduledDate == null) return;
 
     if (_highlightedVoiceDumpId == item.id) {
@@ -314,6 +311,27 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
         );
       }
     });
+  }
+
+  /// Sets or changes a dump task's optional duration (Q38).
+  Future<void> _handleSetDuration(DumpTaskModel item) async {
+    final picked = await showDumpDurationPicker(
+      context,
+      initialMin: item.durationMin,
+    );
+    if (!mounted || picked == null) return;
+    await _saveDuration(item, picked);
+  }
+
+  Future<void> _saveDuration(DumpTaskModel item, int? minutes) async {
+    try {
+      await ref
+          .read(taskDumpActionsControllerProvider.notifier)
+          .setDumpTaskDuration(item, minutes);
+    } on Object {
+      if (!mounted) return;
+      _showCalmSnackBar("Couldn't update dump task. Try again.");
+    }
   }
 
   Future<void> _handleCommitEdit(DumpTaskModel item, String nextTitle) async {
@@ -767,6 +785,10 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
                         },
                         onDelete: () =>
                             unawaited(_handleDelete(data.activeItems[i])),
+                        onSetDuration: () =>
+                            unawaited(_handleSetDuration(data.activeItems[i])),
+                        onClearDuration: () =>
+                            unawaited(_saveDuration(data.activeItems[i], null)),
                       ),
                     ],
                   if (data.hasCleared) ...[
@@ -1047,6 +1069,10 @@ class _TaskDumpScreenState extends ConsumerState<TaskDumpScreen> {
                               });
                             },
                             onDelete: () => unawaited(_handleDelete(item)),
+                            onSetDuration: () =>
+                                unawaited(_handleSetDuration(item)),
+                            onClearDuration: () =>
+                                unawaited(_saveDuration(item, null)),
                           ),
                         ),
                       ),
@@ -1276,6 +1302,8 @@ class _WideDumpItemTile extends StatelessWidget {
     required this.isSelected,
     required this.onSchedule,
     required this.onDelete,
+    required this.onSetDuration,
+    required this.onClearDuration,
   });
 
   final DumpTaskModel item;
@@ -1284,6 +1312,8 @@ class _WideDumpItemTile extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onSchedule;
   final VoidCallback onDelete;
+  final VoidCallback onSetDuration;
+  final VoidCallback onClearDuration;
 
   @override
   Widget build(BuildContext context) {
@@ -1330,7 +1360,7 @@ class _WideDumpItemTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
-                      subtitle,
+                      dumpRowSubtitle(subtitle, item),
                       style: PlanBTypography.captionsSmRegular.copyWith(
                         color: colors.textSecondary,
                       ),
@@ -1390,8 +1420,22 @@ class _WideDumpItemTile extends StatelessWidget {
               ),
               const SizedBox(width: PlanBPrimitives.spacing1),
               PlanBOptionsMenu<String>(
-                items: const [
+                key: Key('dump_wide_menu_${item.id}'),
+                items: [
                   PlanBOptionsMenuItem<String>(
+                    value: 'duration',
+                    label: item.durationMin == null
+                        ? 'Set duration'
+                        : 'Change duration',
+                    icon: Icons.timer_outlined,
+                  ),
+                  if (item.durationMin != null)
+                    const PlanBOptionsMenuItem<String>(
+                      value: 'clearDuration',
+                      label: 'Clear duration',
+                      icon: Icons.timer_off_outlined,
+                    ),
+                  const PlanBOptionsMenuItem<String>(
                     value: 'delete',
                     label: 'Delete',
                     icon: Icons.delete_outline_rounded,
@@ -1399,7 +1443,14 @@ class _WideDumpItemTile extends StatelessWidget {
                   ),
                 ],
                 onSelected: (value) {
-                  if (value == 'delete') onDelete();
+                  switch (value) {
+                    case 'duration':
+                      onSetDuration();
+                    case 'clearDuration':
+                      onClearDuration();
+                    case 'delete':
+                      onDelete();
+                  }
                 },
               ),
             ],

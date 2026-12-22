@@ -91,11 +91,11 @@ class _MonthHeatmapCardState extends State<MonthHeatmapCard> {
         children: [
           Row(
             children: [
-              for (var weekday = 1; weekday <= 7; weekday++)
+              for (var col = 0; col < 7; col++)
                 Expanded(
                   child: Center(
                     child: Text(
-                      weekdayInitial(weekday),
+                      weekdayInitial((data.firstWeekday - 1 + col) % 7 + 1),
                       style: PlanBTypography.captionsSmMedium.copyWith(
                         color: colors.textSecondary,
                       ),

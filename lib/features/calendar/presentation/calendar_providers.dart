@@ -1,8 +1,10 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:planb/core/time/date_math.dart';
 import 'package:planb/core/time/day_task.dart';
 import 'package:planb/features/calendar/domain/calendar_day_snapshot.dart';
 import 'package:planb/features/calendar/domain/calendar_week_snapshot.dart';
 import 'package:planb/features/home/presentation/home_providers.dart';
+import 'package:planb/features/settings/presentation/settings_providers.dart';
 import 'package:planb/features/tasks/data/task_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -35,34 +37,47 @@ AsyncValue<CalendarDaySnapshot> calendarDaySnapshot(Ref ref, String isoDate) {
   );
 }
 
-/// Watches resolved [DayTask] occurrences for the 7-day Mon–Sun week starting
-/// at [mondayIso] (plus the following Monday for Sunday's `countsTomorrow`).
+/// Watches resolved [DayTask] occurrences for the 7-day week starting at
+/// [firstDayIso] (plus one more day for the last day's `countsTomorrow`).
 @riverpod
-Stream<List<DayTask>> calendarWeekTasks(Ref ref, String mondayIso) {
-  final parsed = parseIsoDateOrNull(mondayIso);
-  final monday = mondayOfWeek(parsed ?? ref.watch(homeClockProvider).date);
+Stream<List<DayTask>> calendarWeekTasks(Ref ref, String firstDayIso) {
+  final parsed = parseIsoDateOrNull(firstDayIso);
+  final weekStart = ref.watch(
+    currentNudgeSettingsProvider.select((s) => s.weekStart),
+  );
+  final firstDay = calendarWeekStart(
+    parsed ?? ref.watch(homeClockProvider).date,
+    weekStart,
+  );
   return ref
       .watch(taskRepositoryProvider)
-      .watchRange(monday, addDays(monday, 7));
+      .watchRange(firstDay, addDays(firstDay, 7));
 }
 
-/// Reactive 7-day [CalendarWeekSnapshot] keyed by the Monday ISO date
-/// (`YYYY-MM-DD`).
+/// Reactive 7-day [CalendarWeekSnapshot] keyed by the week's first-day ISO
+/// date (`YYYY-MM-DD`), starting on the user's "Week starts on" day.
 @riverpod
 AsyncValue<CalendarWeekSnapshot> calendarWeekSnapshot(
   Ref ref,
-  String mondayIso,
+  String firstDayIso,
 ) {
-  final parsed = parseIsoDateOrNull(mondayIso);
-  final monday = mondayOfWeek(parsed ?? ref.watch(homeClockProvider).date);
+  final parsed = parseIsoDateOrNull(firstDayIso);
+  final weekStart = ref.watch(
+    currentNudgeSettingsProvider.select((s) => s.weekStart),
+  );
+  final firstDay = calendarWeekStart(
+    parsed ?? ref.watch(homeClockProvider).date,
+    weekStart,
+  );
   final policy = ref.watch(homeDayPolicyProvider);
-  final tasksAsync = ref.watch(calendarWeekTasksProvider(mondayIso));
+  final tasksAsync = ref.watch(calendarWeekTasksProvider(firstDayIso));
 
   return tasksAsync.whenData(
     (tasks) => CalendarWeekSnapshot.build(
-      anchorDate: monday,
+      anchorDate: firstDay,
       tasks: tasks,
       policy: policy,
+      weekStart: weekStart,
     ),
   );
 }

@@ -93,11 +93,10 @@ class DumpFitResult {
 abstract final class DumpFit {
   /// Evaluates waiting [dumpTasks] against a single [freeBlock].
   ///
-  /// PRODUCT-QUESTION: `dump_tasks` has no stored `duration_min` column;
-  /// callers pass an optional [durationResolver] (e.g. from
-  /// [durationResolverFromHistory] or user estimates), and dump tasks without a
-  /// known duration are treated as untimed (listed in `untimedTasks`, not
-  /// counted in `fittingCount`).
+  /// Duration order (Q38, Q28): the dump task's stored `duration_min` first,
+  /// then the optional [durationResolver] (e.g. the history-based guess from
+  /// [durationResolverFromHistory]). Dump tasks with neither are unknown
+  /// (listed in `untimedTasks`, not counted in `fittingCount`).
   static DumpFitResult forFreeBlock({
     required FreeSlot freeBlock,
     required Iterable<DumpTaskModel> dumpTasks,
@@ -131,7 +130,10 @@ abstract final class DumpFit {
     for (final dumpTask in dumpTasks) {
       if (dumpTask.isDeleted || dumpTask.isCleared) continue;
 
-      final resolvedMin = durationResolver?.call(dumpTask);
+      final resolvedMin = resolveDumpDuration(
+        dumpTask,
+        durationResolver: durationResolver,
+      );
       if (resolvedMin == null || resolvedMin <= 0) {
         untimed.add(dumpTask);
         continue;
@@ -257,6 +259,17 @@ abstract final class DumpFit {
         return latestByTitle[key]?.durationMin;
       });
     };
+  }
+
+  /// The duration to plan [dumpTask] with: its stored duration, else the
+  /// [durationResolver] guess, else `null` (unknown).
+  static int? resolveDumpDuration(
+    DumpTaskModel dumpTask, {
+    int? Function(DumpTaskModel dumpTask)? durationResolver,
+  }) {
+    final stored = dumpTask.durationMin;
+    if (stored != null && stored > 0) return stored;
+    return durationResolver?.call(dumpTask);
   }
 
   static List<FreeSlot> _clipSlotsAfter(List<FreeSlot> slots, int minStart) {

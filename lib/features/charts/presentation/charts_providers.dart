@@ -227,6 +227,9 @@ AsyncValue<ChartsViewSnapshot> chartsViewSnapshot(Ref ref) {
       policy: policy,
       clearedDumpTimestamps: clearedDumpTimestamps,
       checkins: checkins,
+      weekStart: ref.watch(
+        chartsFilterControllerProvider.select((s) => s.weekStart),
+      ),
     ),
   );
 }

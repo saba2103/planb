@@ -9,16 +9,28 @@ const int kEveningDumpLeadMin = 30;
 /// Notification and card copy. Makes no sleep promise (Figma R4 note).
 const String kEveningDumpPromptTitle = 'Anything on your mind for tomorrow?';
 
-/// A Sleep task is a Fixed task whose label or title is "Sleep".
-///
-/// PRODUCT-QUESTION: detection matches the exact name "Sleep"
-/// (case-insensitive, trimmed) on the label or title only. "Sleep 💤", "Bed"
-/// or a renamed onboarding task won't match. Should onboarding's sleep task
-/// carry a flag instead?
+/// Legacy match for users onboarded before the sleep flag (P15): a Fixed
+/// task whose label or title is "Sleep" (case-insensitive, trimmed).
 bool isSleepTask(DayTask task) {
   if (task.kind != TaskKind.fixed) return false;
   bool isSleep(String? name) => name?.trim().toLowerCase() == 'sleep';
   return isSleep(task.title) || isSleep(task.label?.name);
+}
+
+/// The sleep tasks in [tasks] (Q37).
+///
+/// - Tasks carrying the onboarding sleep flag ([DayTask.isSleep]) win, so a
+///   renamed or retimed sleep task still counts.
+/// - [flagInUse] is `true` once any of the user's rows (deleted ones too) has
+///   ever carried the flag. Then nothing else counts: if the user deleted
+///   their sleep task, there is no sleep task.
+/// - Otherwise (onboarded before the flag existed) the old title or label
+///   "Sleep" match is the fallback.
+List<DayTask> sleepTasks(Iterable<DayTask> tasks, {bool flagInUse = false}) {
+  final list = tasks.toList(growable: false);
+  final flagged = list.where((t) => t.isSleep).toList(growable: false);
+  if (flagged.isNotEmpty || flagInUse) return flagged;
+  return list.where(isSleepTask).toList(growable: false);
 }
 
 /// One evening's prompt: fires [kEveningDumpLeadMin] before [sleepStart].
@@ -59,10 +71,13 @@ class EveningDumpPrompt {
 /// One prompt per evening, before the earliest timed Sleep task starting that
 /// evening, sorted by fire time. Midnight-crossing Sleep tasks (negative
 /// `start_minute`) resolve to their real start the evening before.
-List<EveningDumpPrompt> eveningDumpPrompts(Iterable<DayTask> tasks) {
+List<EveningDumpPrompt> eveningDumpPrompts(
+  Iterable<DayTask> tasks, {
+  bool flagInUse = false,
+}) {
   final byEvening = <DateTime, EveningDumpPrompt>{};
-  for (final task in tasks) {
-    if (!task.isTimed || !isSleepTask(task)) continue;
+  for (final task in sleepTasks(tasks, flagInUse: flagInUse)) {
+    if (!task.isTimed) continue;
     final start = task.startDateTime!;
     final prompt = EveningDumpPrompt(
       fireAt: start.subtract(const Duration(minutes: kEveningDumpLeadMin)),
@@ -81,9 +96,10 @@ List<EveningDumpPrompt> eveningDumpPrompts(Iterable<DayTask> tasks) {
 /// web, where there is no local notification.
 EveningDumpPrompt? activeEveningDumpPrompt(
   Iterable<DayTask> tasks,
-  DateTime nowWall,
-) {
-  for (final prompt in eveningDumpPrompts(tasks)) {
+  DateTime nowWall, {
+  bool flagInUse = false,
+}) {
+  for (final prompt in eveningDumpPrompts(tasks, flagInUse: flagInUse)) {
     if (prompt.isActiveAt(nowWall)) return prompt;
   }
   return null;
@@ -92,9 +108,10 @@ EveningDumpPrompt? activeEveningDumpPrompt(
 /// The next prompt that hasn't passed its Sleep start yet, or `null`.
 EveningDumpPrompt? nextEveningDumpPrompt(
   Iterable<DayTask> tasks,
-  DateTime nowWall,
-) {
-  for (final prompt in eveningDumpPrompts(tasks)) {
+  DateTime nowWall, {
+  bool flagInUse = false,
+}) {
+  for (final prompt in eveningDumpPrompts(tasks, flagInUse: flagInUse)) {
     if (nowWall.isBefore(prompt.sleepStart)) return prompt;
   }
   return null;

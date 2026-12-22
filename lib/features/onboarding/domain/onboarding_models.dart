@@ -749,6 +749,7 @@ OnboardingSummary computeOnboardingSummary(
         durationMin: draft.sleep.durationMin,
         rrule: recurrenceEngine.buildRrule(RecurrenceSpec.daily()),
         startsOn: anchorStart,
+        isSleep: true,
         createdAt: dummyTs,
         updatedAt: dummyTs,
       ),

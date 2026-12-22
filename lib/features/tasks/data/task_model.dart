@@ -39,6 +39,10 @@ abstract class TaskModel with _$TaskModel {
     @SqlBoolConverter()
     @Default(false)
     bool isCancelled,
+
+    /// Marks the sleep task (P15, Q37), e.g. after turning the onboarding
+    /// sleep repeat off. `null` in the database reads as `false`.
+    @JsonKey(name: 'is_sleep') @SqlBoolConverter() @Default(false) bool isSleep,
     @JsonKey(name: 'deleted_at')
     @NullableUtcDateTimeConverter()
     DateTime? deletedAt,

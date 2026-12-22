@@ -1,0 +1,29 @@
+{"summary": "Applied Saba's 22 Dec answers. New migration 20261222000001_product_answers.sql adds nullable dump_tasks.duration_min (check > 0) and nullable is_sleep on task_series and tasks. No new tables, so existing RLS and the SELECT * sync rules already cover them (confirmed). Updated the PowerSync schema, models, seed and a new pgTAP file. Dump tasks (Q38, Q28): the capture picker (typed and voice) has an optional 'How long?' chip row (15m, 30m, 1h, 2h, Other opens the existing duration picker). It never blocks adding. The row menu has Set/Change/Clear duration (phone and desktop), and rows show the duration after 'Added on …'. DumpFit uses the stored duration first, then the history guess, else unknown. Converting a dump task pre-fills the stored duration (shared dumpToTaskLocation). Sleep (Q37): onboarding sets is_sleep on the Sleep series. DayTask.isSleep carries it, and edited occurrences inherit it. 'This and following' splits, single-occurrence edits and turning the repeat off keep it, and renames don't touch it. sleepTasks() uses the flag first. Once any row (deleted ones too) has ever carried the flag, there is no title fallback, so deleting it means no sleep task. Otherwise the old 'Sleep' title/label match still works for users onboarded earlier. The evening dump card and notifications use it. Week start (Q53, Q48): the Calendar tablet strip, desktop week grid and desktop month grid, the Patterns heatmap and Month heatmap columns, and Todo's desktop 'This week' summary now follow profiles.week_start and update straight away. Charts week, the weekly review and Fresh Start already did (P14c). Q45 is unchanged and already covered by the P14a test. Verification: dart format clean, flutter analyze 0 issues, flutter test --timeout 120s 784/784 (new: test/features/p15/{p15_domain_test,p15_data_test,p15_widgets_test}.dart and 4 goldens in test/goldens/p15/). supabase db reset (local) and supabase test db: 169/169.",
+ "deviations": [
+  "No Figma frame for the 'How long?' row: it reuses the capture picker's PlanBChipSm chips and the existing TaskDurationPickerSheet for 'Other'. Selected duration chips use the same black fill as 'By when?'.",
+  "Existing dump tasks get Set duration / Change duration / Clear duration in the ⋮ menu (desktop tile too), and the duration shows after the added date ('Added on 10 Dec · 15m').",
+  "Wind-down does not look for the sleep task (it uses the last Fixed task's end), so it needed no change.",
+  "Todo's desktop 'This week' summary and the desktop Calendar month grid also follow Week starts on, for consistency.",
+  "The P13b capture golden changed because of the new 'How long?' row."
+ ],
+ "product_questions": [
+  {"question": "The capture duration chips are 15m, 30m, 1h, 2h and Other. Are these the right presets?", "blocking": false},
+  {"question": "Converting a dump task pre-fills only a duration the user stored, not the history guess. Should the guess pre-fill too?", "blocking": false},
+  {"question": "Once a user has ever had a flagged sleep task, the 'Sleep' title fallback is off, so deleting the flagged task means no evening dump even if another task is called Sleep. Is that right?", "blocking": false},
+  {"question": "Should we backfill is_sleep for users onboarded before P15 (e.g. their task_series titled 'Sleep'), so the title fallback can eventually go?", "blocking": false},
+  {"question": "Wind-down still treats an overnight sleep task ending in the morning as the day's last Fixed task (old day_phase question). Should the flagged sleep task be excluded from wind-down?", "blocking": false}
+ ],
+ "review_items": [
+  "Task Dump: type a dump task and pick a 'How long?' chip, then try Other. Add one without a duration too.",
+  "Task Dump ⋮ menu: Set duration, Change duration, Clear duration. Check the '· 30m' after the added date.",
+  "Add to Calendar from a dump task with a duration: the Create Task sheet should open with that duration.",
+  "Review card: a dump task with a stored duration that fits today's free slot counts as fitting.",
+  "Rename Sleep in Settings › Daily routine (or retime it 'This and following'): the evening dump still fires 30 min before it.",
+  "Settings › Week starts on › Sunday: the Calendar week (tablet and desktop), the desktop month grid, the Charts Patterns and Month heatmaps should start on Sunday right away."
+ ],
+ "platforms_run": [],
+ "left_for_later": [
+  "Interactive smoke runs on an Android emulator, an iOS simulator and Chrome (only builds were verified: web --wasm, apk --debug, ios --simulator all succeeded).",
+  "The tablet companion Task Dump card still captures without when/by-when/duration choices (unchanged from P13b).",
+  "Optional is_sleep backfill for users onboarded before P15 (see product question)."
+ ]}

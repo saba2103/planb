@@ -197,14 +197,14 @@ final class CalendarDaySnapshotFamily extends $Family
   String toString() => r'calendarDaySnapshotProvider';
 }
 
-/// Watches resolved [DayTask] occurrences for the 7-day Mon–Sun week starting
-/// at [mondayIso] (plus the following Monday for Sunday's `countsTomorrow`).
+/// Watches resolved [DayTask] occurrences for the 7-day week starting at
+/// [firstDayIso] (plus one more day for the last day's `countsTomorrow`).
 
 @ProviderFor(calendarWeekTasks)
 final calendarWeekTasksProvider = CalendarWeekTasksFamily._();
 
-/// Watches resolved [DayTask] occurrences for the 7-day Mon–Sun week starting
-/// at [mondayIso] (plus the following Monday for Sunday's `countsTomorrow`).
+/// Watches resolved [DayTask] occurrences for the 7-day week starting at
+/// [firstDayIso] (plus one more day for the last day's `countsTomorrow`).
 
 final class CalendarWeekTasksProvider
     extends
@@ -214,8 +214,8 @@ final class CalendarWeekTasksProvider
           Stream<List<DayTask>>
         >
     with $FutureModifier<List<DayTask>>, $StreamProvider<List<DayTask>> {
-  /// Watches resolved [DayTask] occurrences for the 7-day Mon–Sun week starting
-  /// at [mondayIso] (plus the following Monday for Sunday's `countsTomorrow`).
+  /// Watches resolved [DayTask] occurrences for the 7-day week starting at
+  /// [firstDayIso] (plus one more day for the last day's `countsTomorrow`).
   CalendarWeekTasksProvider._({
     required CalendarWeekTasksFamily super.from,
     required String super.argument,
@@ -260,10 +260,10 @@ final class CalendarWeekTasksProvider
   }
 }
 
-String _$calendarWeekTasksHash() => r'9fe90be13a8fdf6ea2623b45c6095f6011689757';
+String _$calendarWeekTasksHash() => r'4d577690282535addeaf57bdab9fbd8361c788da';
 
-/// Watches resolved [DayTask] occurrences for the 7-day Mon–Sun week starting
-/// at [mondayIso] (plus the following Monday for Sunday's `countsTomorrow`).
+/// Watches resolved [DayTask] occurrences for the 7-day week starting at
+/// [firstDayIso] (plus one more day for the last day's `countsTomorrow`).
 
 final class CalendarWeekTasksFamily extends $Family
     with $FunctionalFamilyOverride<Stream<List<DayTask>>, String> {
@@ -276,24 +276,24 @@ final class CalendarWeekTasksFamily extends $Family
         isAutoDispose: true,
       );
 
-  /// Watches resolved [DayTask] occurrences for the 7-day Mon–Sun week starting
-  /// at [mondayIso] (plus the following Monday for Sunday's `countsTomorrow`).
+  /// Watches resolved [DayTask] occurrences for the 7-day week starting at
+  /// [firstDayIso] (plus one more day for the last day's `countsTomorrow`).
 
-  CalendarWeekTasksProvider call(String mondayIso) =>
-      CalendarWeekTasksProvider._(argument: mondayIso, from: this);
+  CalendarWeekTasksProvider call(String firstDayIso) =>
+      CalendarWeekTasksProvider._(argument: firstDayIso, from: this);
 
   @override
   String toString() => r'calendarWeekTasksProvider';
 }
 
-/// Reactive 7-day [CalendarWeekSnapshot] keyed by the Monday ISO date
-/// (`YYYY-MM-DD`).
+/// Reactive 7-day [CalendarWeekSnapshot] keyed by the week's first-day ISO
+/// date (`YYYY-MM-DD`), starting on the user's "Week starts on" day.
 
 @ProviderFor(calendarWeekSnapshot)
 final calendarWeekSnapshotProvider = CalendarWeekSnapshotFamily._();
 
-/// Reactive 7-day [CalendarWeekSnapshot] keyed by the Monday ISO date
-/// (`YYYY-MM-DD`).
+/// Reactive 7-day [CalendarWeekSnapshot] keyed by the week's first-day ISO
+/// date (`YYYY-MM-DD`), starting on the user's "Week starts on" day.
 
 final class CalendarWeekSnapshotProvider
     extends
@@ -303,8 +303,8 @@ final class CalendarWeekSnapshotProvider
           AsyncValue<CalendarWeekSnapshot>
         >
     with $Provider<AsyncValue<CalendarWeekSnapshot>> {
-  /// Reactive 7-day [CalendarWeekSnapshot] keyed by the Monday ISO date
-  /// (`YYYY-MM-DD`).
+  /// Reactive 7-day [CalendarWeekSnapshot] keyed by the week's first-day ISO
+  /// date (`YYYY-MM-DD`), starting on the user's "Week starts on" day.
   CalendarWeekSnapshotProvider._({
     required CalendarWeekSnapshotFamily super.from,
     required String super.argument,
@@ -360,10 +360,10 @@ final class CalendarWeekSnapshotProvider
 }
 
 String _$calendarWeekSnapshotHash() =>
-    r'12bfd371cd01dda7fa87f5af5606bc8906997ff0';
+    r'08119564056f34c8400da453850ac935508b7903';
 
-/// Reactive 7-day [CalendarWeekSnapshot] keyed by the Monday ISO date
-/// (`YYYY-MM-DD`).
+/// Reactive 7-day [CalendarWeekSnapshot] keyed by the week's first-day ISO
+/// date (`YYYY-MM-DD`), starting on the user's "Week starts on" day.
 
 final class CalendarWeekSnapshotFamily extends $Family
     with $FunctionalFamilyOverride<AsyncValue<CalendarWeekSnapshot>, String> {
@@ -376,11 +376,11 @@ final class CalendarWeekSnapshotFamily extends $Family
         isAutoDispose: true,
       );
 
-  /// Reactive 7-day [CalendarWeekSnapshot] keyed by the Monday ISO date
-  /// (`YYYY-MM-DD`).
+  /// Reactive 7-day [CalendarWeekSnapshot] keyed by the week's first-day ISO
+  /// date (`YYYY-MM-DD`), starting on the user's "Week starts on" day.
 
-  CalendarWeekSnapshotProvider call(String mondayIso) =>
-      CalendarWeekSnapshotProvider._(argument: mondayIso, from: this);
+  CalendarWeekSnapshotProvider call(String firstDayIso) =>
+      CalendarWeekSnapshotProvider._(argument: firstDayIso, from: this);
 
   @override
   String toString() => r'calendarWeekSnapshotProvider';

@@ -65,9 +65,14 @@ class _PatternsSectionState extends State<PatternsSection> {
     final insightSummary = patterns.insights
         .map((i) => '${i.title}. ${i.subtitle}')
         .join(' ');
+    final columnWeekdays = <int>[
+      for (final cell in patterns.rows.first) cell.weekday,
+    ];
     final heatmapSummary =
-        'When your day is planned by hour and weekday across Monday through '
-        'Sunday from 6 AM to midnight. $insightSummary';
+        'When your day is planned by hour and weekday across '
+        '${weekdayFullName(columnWeekdays.first)} through '
+        '${weekdayFullName(columnWeekdays.last)} from 6 AM to midnight. '
+        '$insightSummary';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -85,7 +90,7 @@ class _PatternsSectionState extends State<PatternsSection> {
               Row(
                 children: [
                   const SizedBox(width: _labelWidth + _cellGap),
-                  for (var weekday = 1; weekday <= 7; weekday++)
+                  for (final weekday in columnWeekdays)
                     Expanded(
                       child: Center(
                         child: Text(

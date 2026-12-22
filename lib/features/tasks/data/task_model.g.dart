@@ -29,6 +29,9 @@ _TaskModel _$TaskModelFromJson(Map<String, dynamic> json) => _TaskModel(
   isCancelled: json['is_cancelled'] == null
       ? false
       : const SqlBoolConverter().fromJson(json['is_cancelled']),
+  isSleep: json['is_sleep'] == null
+      ? false
+      : const SqlBoolConverter().fromJson(json['is_sleep']),
   deletedAt: const NullableUtcDateTimeConverter().fromJson(
     json['deleted_at'] as String?,
   ),
@@ -53,6 +56,7 @@ Map<String, dynamic> _$TaskModelToJson(
     instance.occurrenceDate,
   ),
   'is_cancelled': const SqlBoolConverter().toJson(instance.isCancelled),
+  'is_sleep': const SqlBoolConverter().toJson(instance.isSleep),
   'deleted_at': const NullableUtcDateTimeConverter().toJson(instance.deletedAt),
 };
 

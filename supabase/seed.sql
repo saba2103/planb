@@ -130,32 +130,33 @@ begin
   -- 3. Repeating task series.
   insert into public.task_series (
     id, user_id, title, label_id, kind, start_minute, duration_min,
-    rrule, starts_on, ends_on, remind_offset_min
+    rrule, starts_on, ends_on, remind_offset_min, is_sleep
   ) values
     -- Sleep 11:00 PM (-60) to 7:00 AM (+420) = 480 min, counts on the wake-up day.
+    -- Flagged as the sleep task (P15, Q37) so a rename keeps the evening dump.
     (
       ser_sleep, demo_user_id, 'Sleep', lbl_sleep, 'fixed', -60, 480,
-      'FREQ=DAILY', current_date - 21, null, null
+      'FREQ=DAILY', current_date - 21, null, null, true
     ),
     -- Getting Ready 7:00 AM to 7:45 AM.
     (
       ser_ready, demo_user_id, 'Getting Ready', lbl_routine, 'fixed', 420, 45,
-      'FREQ=DAILY', current_date - 21, null, 10
+      'FREQ=DAILY', current_date - 21, null, 10, null
     ),
     -- Weekday-repeating Work block: 9:30 AM to 12:30 PM.
     (
       ser_work, demo_user_id, 'Deep Work', lbl_work, 'fixed', 570, 180,
-      'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', current_date - 21, null, 10
+      'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', current_date - 21, null, 10, null
     ),
     -- Lunch 1:00 PM to 1:45 PM (Flexible).
     (
       ser_lunch, demo_user_id, 'Lunch', lbl_routine, 'flexible', 780, 45,
-      'FREQ=DAILY', current_date - 21, null, null
+      'FREQ=DAILY', current_date - 21, null, null, null
     ),
     -- Repeating Gym session 6:30 AM to 7:30 AM Mon/Wed/Fri (Flexible, 60 min planned).
     (
       ser_gym, demo_user_id, 'Gym', lbl_health, 'flexible', 390, 60,
-      'FREQ=WEEKLY;BYDAY=MO,WE,FR', current_date - 28, null, null
+      'FREQ=WEEKLY;BYDAY=MO,WE,FR', current_date - 28, null, null, null
     )
   on conflict (id) do nothing;
 
@@ -213,35 +214,36 @@ begin
     )
   on conflict (id) do nothing;
 
-  -- 6. Dump tasks (typed/voice active with when_slot & due_date, plus one cleared).
+  -- 6. Dump tasks (typed/voice active with when_slot, due_date and optional
+  --    duration_min, plus one cleared).
   insert into public.dump_tasks (
     id, user_id, title, source, sort_order, when_slot, due_date,
-    cleared_at, cleared_task_id, cleared_series_id
+    cleared_at, cleared_task_id, cleared_series_id, duration_min
   ) values
     (
       '61111111-1111-4111-8111-111111111101',
       demo_user_id, 'Research standing desk converters', 'typed', 0,
-      'evening', week_end, null, null, null
+      'evening', week_end, null, null, null, 45
     ),
     (
       '61111111-1111-4111-8111-111111111102',
       demo_user_id, 'Call Mom about flights', 'voice', 1,
-      'afternoon', current_date + 2, null, null, null
+      'afternoon', current_date + 2, null, null, null, 15
     ),
     (
       '61111111-1111-4111-8111-111111111103',
       demo_user_id, 'Review Q4 roadmap', 'typed', 2,
-      null, null, now() - interval '3 hours', tsk_roadmap, null
+      null, null, now() - interval '3 hours', tsk_roadmap, null, 60
     ),
     (
       '61111111-1111-4111-8111-111111111104',
       demo_user_id, 'Book car service', 'typed', 3,
-      'morning', friday, null, null, null
+      'morning', friday, null, null, null, null
     ),
     (
       '61111111-1111-4111-8111-111111111105',
       demo_user_id, 'Organise cloud photos', 'voice', 4,
-      'later', null, null, null, null
+      'later', null, null, null, null, null
     )
   on conflict (id) do nothing;
 

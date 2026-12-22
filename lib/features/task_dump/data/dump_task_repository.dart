@@ -229,6 +229,7 @@ class DumpTaskRepository {
     int sortOrder = 0,
     DumpWhenSlot? whenSlot,
     DateTime? dueDate,
+    int? durationMin,
   }) async {
     final db = _requireDb;
     final id = idGenerator.nextId();
@@ -243,9 +244,9 @@ class DumpTaskRepository {
       '''
       INSERT INTO dump_tasks (
         id, user_id, title, source, sort_order, when_slot, due_date,
-        cleared_at, cleared_task_id, cleared_series_id,
+        duration_min, cleared_at, cleared_task_id, cleared_series_id,
         created_at, updated_at, deleted_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, NULL)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, NULL)
       ''',
       <Object?>[
         id,
@@ -255,6 +256,7 @@ class DumpTaskRepository {
         sortOrder,
         whenSlot?.key,
         dueDateStr,
+        _validDuration(durationMin),
         nowIso,
         nowIso,
       ],
@@ -270,6 +272,7 @@ class DumpTaskRepository {
       dueDate: dueDateStr == null
           ? null
           : DateOnlyConverter.parseDateOnly(dueDateStr),
+      durationMin: _validDuration(durationMin),
       createdAt: now,
       updatedAt: now,
     );
@@ -283,6 +286,7 @@ class DumpTaskRepository {
     DumpTaskSource source = DumpTaskSource.typed,
     DumpWhenSlot? whenSlot,
     DateTime? dueDate,
+    int? durationMin,
   }) async {
     final db = _requireDb;
     final id = idGenerator.nextId();
@@ -309,9 +313,9 @@ class DumpTaskRepository {
         '''
         INSERT INTO dump_tasks (
           id, user_id, title, source, sort_order, when_slot, due_date,
-          cleared_at, cleared_task_id, cleared_series_id,
+          duration_min, cleared_at, cleared_task_id, cleared_series_id,
           created_at, updated_at, deleted_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, NULL)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, NULL)
         ''',
         <Object?>[
           id,
@@ -321,6 +325,7 @@ class DumpTaskRepository {
           sortOrder,
           whenSlot?.key,
           dueDateStr,
+          _validDuration(durationMin),
           nowIso,
           nowIso,
         ],
@@ -337,6 +342,7 @@ class DumpTaskRepository {
       dueDate: dueDateStr == null
           ? null
           : DateOnlyConverter.parseDateOnly(dueDateStr),
+      durationMin: _validDuration(durationMin),
       createdAt: now,
       updatedAt: now,
     );
@@ -354,7 +360,7 @@ class DumpTaskRepository {
       '''
       UPDATE dump_tasks
       SET title = ?, source = ?, sort_order = ?, when_slot = ?, due_date = ?,
-          updated_at = ?
+          duration_min = ?, updated_at = ?
       WHERE id = ? AND deleted_at IS NULL
       ''',
       <Object?>[
@@ -363,6 +369,7 @@ class DumpTaskRepository {
         dumpTask.sortOrder,
         dumpTask.whenSlot?.key,
         dueDateStr,
+        _validDuration(dumpTask.durationMin),
         nowIso,
         dumpTask.id,
       ],
@@ -405,6 +412,22 @@ class DumpTaskRepository {
       params,
     );
   }
+
+  /// Sets, changes or clears (`null`) the optional duration of a dump task
+  /// (Q38).
+  Future<void> updateDumpTaskDuration(String id, int? durationMin) async {
+    final db = _requireDb;
+    final nowIso = clock.nowUtc().toIso8601String();
+    await db.execute(
+      'UPDATE dump_tasks SET duration_min = ?, updated_at = ? '
+      'WHERE id = ? AND deleted_at IS NULL',
+      <Object?>[_validDuration(durationMin), nowIso, id],
+    );
+  }
+
+  /// `null` unless [minutes] is positive (the column's check constraint).
+  static int? _validDuration(int? minutes) =>
+      minutes != null && minutes > 0 ? minutes : null;
 
   /// Updates only the title of an active dump task.
   Future<void> updateDumpTaskTitle(String id, String title) async {
