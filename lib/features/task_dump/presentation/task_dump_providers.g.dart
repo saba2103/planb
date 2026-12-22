@@ -250,7 +250,7 @@ final class TaskDumpActionsControllerProvider
 }
 
 String _$taskDumpActionsControllerHash() =>
-    r'a58956531cdb2ee2dedac8d72ad1dea69a7d7699';
+    r'bd28fb9798e0318c81dfc71937e5d9890b29f1a6';
 
 /// Handles offline-first local SQLite mutations and privacy-safe analytics for
 /// Task Dump.

@@ -20,6 +20,7 @@ import 'package:planb/features/calendar/presentation/calendar_providers.dart';
 import 'package:planb/features/calendar/presentation/calendar_responsive_views.dart';
 import 'package:planb/features/home/presentation/home_mini_timeline.dart';
 import 'package:planb/features/home/presentation/home_providers.dart';
+import 'package:planb/features/settings/presentation/settings_providers.dart';
 
 /// Calendar tab (`/calendar` and `/calendar/:date`): blue section header,
 /// month switcher, horizontally scrolling date strip, 24h mini timeline,
@@ -136,17 +137,20 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     );
 
     if (windowClass != PlanBWindowClass.phone) {
-      final monday = mondayOfWeek(selectedDate);
-      final mondayIso = formatIsoDate(monday);
-      final weekAsync = ref.watch(calendarWeekSnapshotProvider(mondayIso));
+      final weekStart = ref.watch(
+        currentNudgeSettingsProvider.select((s) => s.weekStart),
+      );
+      final firstDay = calendarWeekStart(selectedDate, weekStart);
+      final firstDayIso = formatIsoDate(firstDay);
+      final weekAsync = ref.watch(calendarWeekSnapshotProvider(firstDayIso));
       return _buildWideCalendar(
         context: context,
         isDesktop: windowClass == PlanBWindowClass.desktop,
         today: today,
         selectedDate: selectedDate,
         isoDate: isoDate,
-        monday: monday,
-        mondayIso: mondayIso,
+        firstDay: firstDay,
+        firstDayIso: firstDayIso,
         isToday: isToday,
         nowMinute: nowMinute,
         nowWallClock: nowWallClock,
@@ -275,8 +279,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     required DateTime today,
     required DateTime selectedDate,
     required String isoDate,
-    required DateTime monday,
-    required String mondayIso,
+    required DateTime firstDay,
+    required String firstDayIso,
     required bool isToday,
     required int nowMinute,
     required DateTime nowWallClock,
@@ -303,7 +307,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
     final subtitle =
         isDesktop && _desktopViewMode == CalendarDesktopViewMode.week
-        ? formatCalendarWeekRange(monday)
+        ? formatCalendarWeekRange(firstDay)
         : formatCalendarMonthYear(selectedDate);
 
     return ColoredBox(
@@ -361,7 +365,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                           loading: () => const _CalendarLoadingState(),
                           error: (_, _) => _CalendarErrorState(
                             onRetry: () => ref.invalidate(
-                              calendarWeekTasksProvider(mondayIso),
+                              calendarWeekTasksProvider(firstDayIso),
                             ),
                           ),
                           data: (week) => CalendarDesktopWeekGrid(
@@ -392,6 +396,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                         ),
                         CalendarDesktopViewMode.month =>
                           CalendarDesktopMonthGrid(
+                            weekStart: ref.watch(
+                              currentNudgeSettingsProvider.select(
+                                (s) => s.weekStart,
+                              ),
+                            ),
                             selectedDate: selectedDate,
                             today: today,
                             onSelectDate: (date) {

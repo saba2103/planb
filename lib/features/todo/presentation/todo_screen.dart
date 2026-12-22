@@ -11,6 +11,7 @@ import 'package:planb/core/time/date_math.dart';
 import 'package:planb/core/widgets/widgets.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
 import 'package:planb/features/home/presentation/home_providers.dart';
+import 'package:planb/features/settings/presentation/settings_providers.dart';
 import 'package:planb/features/task_dump/presentation/task_dump_responsive_views.dart';
 import 'package:planb/features/todo/data/todo_model.dart';
 import 'package:planb/features/todo/domain/todo_filter.dart';
@@ -441,7 +442,13 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
     final colors = theme.colors;
     final snapshot = snapshotAsync.asData?.value;
     final summary = snapshot != null
-        ? TodoWeekSummary.fromSnapshot(snapshot, today: today)
+        ? TodoWeekSummary.fromSnapshot(
+            snapshot,
+            today: today,
+            weekStart: ref.watch(
+              currentNudgeSettingsProvider.select((s) => s.weekStart),
+            ),
+          )
         : const TodoWeekSummary(
             doneCount: 0,
             openCount: 0,

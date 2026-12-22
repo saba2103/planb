@@ -9,6 +9,7 @@ import 'package:planb/core/time/duration_formatting.dart';
 import 'package:planb/core/time/free_slots.dart';
 import 'package:planb/features/charts/domain/charts_models.dart';
 import 'package:planb/features/charts/domain/charts_revamp.dart';
+import 'package:planb/features/settings/domain/week_start.dart';
 import 'package:planb/features/tasks/data/task_checkin_model.dart';
 
 /// Pure-Dart domain service that computes all PlanB Charts series from resolved
@@ -28,6 +29,7 @@ class ChartsService {
     DayPolicy policy = const DayPolicy(),
     Iterable<DateTime> clearedDumpTimestamps = const <DateTime>[],
     Iterable<TaskCheckinModel> checkins = const <TaskCheckinModel>[],
+    WeekStart weekStart = WeekStart.monday,
   }) {
     switch (range.kind) {
       case ChartsRangeKind.day:
@@ -62,6 +64,7 @@ class ChartsService {
             policy: policy,
             clearedDumpTimestamps: clearedDumpTimestamps,
             checkins: checkins,
+            weekStart: weekStart,
           ),
         );
     }
@@ -267,6 +270,7 @@ class ChartsService {
       prevClearedDumpCount: prevClearedDumpCount,
       periodLabel: periodLabel,
       previousPeriodLabel: previousPeriodLabel,
+      firstWeekday: range.start.weekday,
     );
 
     final historyTasks = taskList
@@ -347,6 +351,7 @@ class ChartsService {
     DayPolicy policy = const DayPolicy(),
     Iterable<DateTime> clearedDumpTimestamps = const <DateTime>[],
     Iterable<TaskCheckinModel> checkins = const <TaskCheckinModel>[],
+    WeekStart weekStart = WeekStart.monday,
   }) {
     final range = ChartsDateRange.forAnchor(
       ChartsRangeKind.month,
@@ -477,12 +482,14 @@ class ChartsService {
       tasksByDate: byDate,
       clearedDumpCount: clearedDumpCount,
       prevClearedDumpCount: prevClearedDumpCount,
+      firstWeekday: weekStart.isoWeekday,
     );
 
     return MonthChartData(
       range: range,
       checkinStats: checkinStats,
-      leadingEmptyCells: range.start.weekday - DateTime.monday,
+      leadingEmptyCells: (range.start.weekday - weekStart.isoWeekday) % 7,
+      firstWeekday: weekStart.isoWeekday,
       days: days,
       totalPlannedMin: totalPlannedMin,
       totalFixedMin: totalFixedMin,
@@ -565,6 +572,7 @@ class ChartsService {
     required int prevClearedDumpCount,
     String? periodLabel,
     String? previousPeriodLabel,
+    int firstWeekday = DateTime.monday,
   }) {
     const windows = PatternTimeWindow.standard;
     final sumFractions = List<List<double>>.generate(
@@ -626,7 +634,15 @@ class ChartsService {
       previousPeriodLabel: previousPeriodLabel,
     );
 
-    return PatternsData(rows: rows, insights: insights);
+    // Columns start on the user's week start (Q53, Q48). Insights above are
+    // computed in Monday order so their wording doesn't depend on it.
+    final shift = (firstWeekday - DateTime.monday) % 7;
+    final orderedRows = <List<PatternCell>>[
+      for (final row in rows)
+        <PatternCell>[for (var i = 0; i < 7; i++) row[(shift + i) % 7]],
+    ];
+
+    return PatternsData(rows: orderedRows, insights: insights);
   }
 
   static Map<DateTime, List<DayTask>> _bucketTasksByDate(

@@ -174,7 +174,7 @@ final class NotificationSchedulerServiceProvider
 }
 
 String _$notificationSchedulerServiceHash() =>
-    r'b196c52319ec87f5dddd051bba7384209f60f013';
+    r'f02c7d8407dd51735f034961c6db7c62243849eb';
 
 /// Reactive effective notification settings from the active user's profile.
 ///

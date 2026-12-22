@@ -80,9 +80,9 @@ void main() {
 
     test('computes Monday anchor and formats week ranges cleanly', () {
       // Tue 15 Dec 2026 -> Mon 14 Dec 2026
-      final monday = mondayOfWeek(DateTime.utc(2026, 12, 15));
-      expect(monday, DateTime.utc(2026, 12, 14));
-      expect(formatCalendarWeekRange(monday), '14 \u2013 20 December 2026');
+      final firstDay = calendarWeekStart(DateTime.utc(2026, 12, 15));
+      expect(firstDay, DateTime.utc(2026, 12, 14));
+      expect(formatCalendarWeekRange(firstDay), '14 \u2013 20 December 2026');
 
       // Cross-month week
       expect(
@@ -133,7 +133,7 @@ void main() {
       );
 
       expect(week.days.length, 7);
-      expect(week.monday, DateTime.utc(2026, 12, 14));
+      expect(week.firstDay, DateTime.utc(2026, 12, 14));
       final tueCol = week.columnForDate(tuesday);
       expect(tueCol, isNotNull);
       expect(tueCol!.dotColourKeys, <String?>['blue', 'pink']);
