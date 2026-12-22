@@ -177,6 +177,7 @@ void main() {
         'starts_on': '2026-12-01',
         'ends_on': null,
         'remind_offset_min': null,
+        'is_sleep': true,
         'created_at': createdAt.toIso8601String(),
         'updated_at': updatedAt.toIso8601String(),
         'deleted_at': null,
@@ -190,6 +191,7 @@ void main() {
       expect(series.isUntimed, isFalse);
       expect(series.startsOn, DateTime.utc(2026, 12));
       expect(series.endsOn, isNull);
+      expect(series.isSleep, isTrue);
       expect(series.toJson(), equals(json));
     });
   });
@@ -209,6 +211,7 @@ void main() {
         'series_id': null,
         'occurrence_date': null,
         'is_cancelled': false,
+        'is_sleep': false,
         'created_at': createdAt.toIso8601String(),
         'updated_at': updatedAt.toIso8601String(),
         'deleted_at': null,
@@ -247,6 +250,8 @@ void main() {
       expect(task.isCancelled, isTrue);
       expect(task.occurrenceDate, DateTime.utc(2026, 12, 18));
       expect(task.toJson()['is_cancelled'], true);
+      // A missing or null `is_sleep` reads as false (P15).
+      expect(task.isSleep, isFalse);
       expect(task.toJson()['occurrence_date'], '2026-12-18');
     });
   });
@@ -291,6 +296,7 @@ void main() {
           'sort_order': 2,
           'when_slot': 'later',
           'due_date': '2026-12-20',
+          'duration_min': 30,
           'cleared_at': clearedAt.toIso8601String(),
           'cleared_task_id': '41111111-1111-4111-8111-111111111103',
           'cleared_series_id': null,
@@ -306,6 +312,7 @@ void main() {
         expect(dumpTask.isCleared, isTrue);
         expect(dumpTask.clearedTaskId, '41111111-1111-4111-8111-111111111103');
         expect(dumpTask.clearedSeriesId, isNull);
+        expect(dumpTask.durationMin, 30);
         expect(dumpTask.toJson(), equals(json));
       },
     );
