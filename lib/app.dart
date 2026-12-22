@@ -7,6 +7,7 @@ import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/theme_mode_provider.dart';
 import 'package:planb/core/widgets/keyboard_shortcuts_host.dart';
 import 'package:planb/features/notifications/presentation/notification_lifecycle_host.dart';
+import 'package:planb/features/settings/presentation/profile_time_zone_repair.dart';
 
 /// Root widget for PlanB wired to [PlanBTheme] (Light & Dark),
 /// [themeModeControllerProvider], [AnalyticsLifecycleHost],
@@ -19,7 +20,9 @@ class PlanBApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(profileThemeSyncProvider);
+    ref
+      ..watch(profileThemeSyncProvider)
+      ..watch(profileTimeZoneRepairProvider);
     final themeMode = ref.watch(themeModeControllerProvider);
     final router = routerOverride ?? ref.watch<GoRouter>(appRouterProvider);
 

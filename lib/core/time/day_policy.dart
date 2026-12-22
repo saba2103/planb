@@ -2,7 +2,7 @@ import 'package:meta/meta.dart';
 import 'package:planb/core/time/clock.dart';
 import 'package:planb/core/time/date_math.dart';
 import 'package:planb/features/settings/data/profile_model.dart';
-import 'package:timezone/data/latest.dart' as tz_data;
+import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 /// Encapsulates PlanB's day budget and profile timezone policy.
@@ -31,6 +31,11 @@ class DayPolicy {
   static bool _tzInitialized = false;
 
   /// Ensures the embedded IANA timezone database is loaded (idempotent).
+  ///
+  /// Uses the `latest_all` variant on purpose. Browsers and phones still report
+  /// older or linked names (Chrome says `Asia/Calcutta` for India, and
+  /// `Europe/Stockholm` is a link). The default variant leaves those out, which
+  /// silently turned them into `UTC`.
   static void ensureTimeZonesInitialized() {
     if (_tzInitialized) return;
     tz_data.initializeTimeZones();
