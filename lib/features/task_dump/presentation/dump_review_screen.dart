@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:planb/core/theme/planb_theme.dart';
 import 'package:planb/core/theme/tokens.dart';
 import 'package:planb/core/time/clock_provider.dart';
-import 'package:planb/core/time/date_math.dart';
 import 'package:planb/core/time/day_policy.dart';
 import 'package:planb/core/time/duration_formatting.dart';
 import 'package:planb/core/widgets/widgets.dart';
@@ -48,16 +47,13 @@ class _DumpReviewScreenState extends ConsumerState<DumpReviewScreen> {
     final router = GoRouter.maybeOf(context);
     if (router == null) return;
     final today = ref.read(homeClockProvider).date;
-    final uri = Uri(
-      path: '/task/new',
-      queryParameters: <String, String>{
-        'title': item.title,
-        'fromDump': item.id,
-        if (widget.scope == DumpReviewScope.today && summary.fits(item))
-          'date': formatIsoDate(today),
-      },
+    final location = dumpToTaskLocation(
+      item,
+      date: widget.scope == DumpReviewScope.today && summary.fits(item)
+          ? today
+          : null,
     );
-    final scheduled = await router.push<DateTime?>(uri.toString());
+    final scheduled = await router.push<DateTime?>(location);
     if (!mounted || scheduled == null) return;
     setState(() {
       _placed += 1;

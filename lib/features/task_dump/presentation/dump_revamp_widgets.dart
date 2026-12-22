@@ -10,6 +10,9 @@ import 'package:planb/features/task_dump/domain/dump_list_snapshot.dart';
 import 'package:planb/features/task_dump/domain/dump_review.dart';
 import 'package:planb/features/task_dump/domain/dump_when_slot.dart';
 import 'package:planb/features/task_dump/domain/evening_dump.dart';
+import 'package:planb/features/tasks/domain/task_form_state.dart';
+import 'package:planb/features/tasks/presentation/pickers/task_duration_picker_sheet.dart';
+import 'package:planb/features/tasks/presentation/task_sheet_page.dart';
 
 /// Small pill button used on the R4 cards (≥ 44 px tap target).
 class DumpPillButton extends StatelessWidget {
@@ -195,7 +198,19 @@ String dumpWhenCaptureLabel(DumpWhenSlot slot) => switch (slot) {
   DumpWhenSlot.later => 'Decide later',
 };
 
-/// "When might you do this?" + "By when?" chips (Figma `2197:78729`).
+/// Opens the existing duration picker for a dump task (Q38). Returns the
+/// chosen minutes, or `null` when dismissed.
+Future<int?> showDumpDurationPicker(BuildContext context, {int? initialMin}) {
+  return showPlanBAdaptiveSheet<int>(
+    context: context,
+    builder: (_) => TaskDurationPickerSheet(
+      initialDurationMin: initialMin ?? kDefaultTaskDurationMin,
+    ),
+  );
+}
+
+/// "When might you do this?" + "By when?" chips (Figma `2197:78729`), plus
+/// the optional "How long?" chips (Q38, reusing the same chips).
 ///
 /// Tapping a selected chip again clears it. Wrapped in a
 /// [TextFieldTapRegion] so tapping a chip keeps the text field focused.
@@ -214,6 +229,15 @@ class DumpWhenByWhenPicker extends StatelessWidget {
 
   /// Draws the top border and padding used above the input bar.
   final bool decorated;
+
+  Future<void> _pickDuration(BuildContext context) async {
+    final picked = await showDumpDurationPicker(
+      context,
+      initialMin: hints.durationMin,
+    );
+    if (picked == null) return;
+    onChanged(hints.withDuration(picked));
+  }
 
   Future<void> _pickDate(BuildContext context) async {
     final picked = await showDatePicker(
@@ -236,6 +260,11 @@ class DumpWhenByWhenPicker extends StatelessWidget {
     final colors = context.planBColors;
     final picked = hints.byWhen == DumpByWhen.pickDate
         ? hints.pickedDate
+        : null;
+    final duration = hints.durationMin;
+    final customDuration =
+        duration != null && !kDumpDurationPresets.contains(duration)
+        ? duration
         : null;
 
     Widget heading(String text, {bool optional = false}) => Text.rich(
@@ -312,6 +341,33 @@ class DumpWhenByWhenPicker extends StatelessWidget {
               leadingIcon: Icons.calendar_today_outlined,
               selected: picked != null,
               onTap: () => _pickDate(context),
+            ),
+          ],
+        ),
+        const SizedBox(height: PlanBPrimitives.spacing1),
+        heading('How long?', optional: true),
+        Wrap(
+          spacing: PlanBPrimitives.spacing2,
+          children: [
+            for (final preset in kDumpDurationPresets)
+              PlanBChipSm(
+                key: Key('dump_duration_chip_$preset'),
+                label: formatDurationLower(preset),
+                selected: duration == preset,
+                onTap: () => onChanged(
+                  hints.withDuration(duration == preset ? null : preset),
+                ),
+              ),
+            PlanBChipSm(
+              key: const Key('dump_duration_other'),
+              label: customDuration == null
+                  ? 'Other'
+                  : formatDurationLower(customDuration),
+              leadingIcon: Icons.timer_outlined,
+              selected: customDuration != null,
+              onTap: () => customDuration != null
+                  ? onChanged(hints.withDuration(null))
+                  : _pickDuration(context),
             ),
           ],
         ),

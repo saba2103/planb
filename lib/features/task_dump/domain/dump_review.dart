@@ -1,8 +1,21 @@
 import 'package:meta/meta.dart';
+import 'package:planb/core/time/date_math.dart';
 import 'package:planb/core/time/day_task.dart';
 import 'package:planb/core/time/dump_fit.dart';
 import 'package:planb/core/time/free_slots.dart';
 import 'package:planb/features/task_dump/data/dump_task_model.dart';
+
+/// The `/task/new` location that turns [item] into a task: title, the link
+/// that clears it, its stored duration when set (Q38), and an optional [date].
+String dumpToTaskLocation(DumpTaskModel item, {DateTime? date}) => Uri(
+  path: '/task/new',
+  queryParameters: <String, String>{
+    'title': item.title,
+    'fromDump': item.id,
+    if (item.durationMin != null) 'duration': '${item.durationMin}',
+    if (date != null) 'date': formatIsoDate(date),
+  },
+).toString();
 
 /// Which free time the review flow matches dump tasks against.
 enum DumpReviewScope {

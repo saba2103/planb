@@ -1,5 +1,6 @@
 import 'package:meta/meta.dart';
 import 'package:planb/core/time/date_math.dart';
+import 'package:planb/core/time/duration_formatting.dart';
 import 'package:planb/features/settings/domain/week_start.dart';
 import 'package:planb/features/task_dump/data/dump_task_model.dart';
 import 'package:planb/features/task_dump/domain/dump_list_snapshot.dart';
@@ -13,6 +14,17 @@ enum DumpByWhen { none, thisWeek, pickDate }
 /// week containing [today].
 DateTime dumpThisWeekDueDate(DateTime today, WeekStart weekStart) =>
     weekStart.endOfWeek(today);
+
+/// Quick "How long?" chips on capture (Q38), in minutes. "Other" opens the
+/// existing duration picker.
+const List<int> kDumpDurationPresets = <int>[15, 30, 60, 120];
+
+/// Row subtitle with the optional duration appended: `"Added on 12 Mar · 30m"`.
+String dumpRowSubtitle(String addedSubtitle, DumpTaskModel item) {
+  final minutes = item.durationMin;
+  if (minutes == null || minutes <= 0) return addedSubtitle;
+  return '$addedSubtitle · ${formatDurationLower(minutes)}';
+}
 
 /// Whether [item]'s by-when date has passed (calculated, never stored).
 bool isDumpOverdue(DumpTaskModel item, DateTime today) {
@@ -35,6 +47,7 @@ class DumpCaptureHints {
     this.whenSlot,
     this.byWhen = DumpByWhen.none,
     this.pickedDate,
+    this.durationMin,
   });
 
   static const DumpCaptureHints empty = DumpCaptureHints();
@@ -46,7 +59,11 @@ class DumpCaptureHints {
   /// [DumpByWhen.pickDate]).
   final DateTime? pickedDate;
 
-  bool get isEmpty => whenSlot == null && byWhen == DumpByWhen.none;
+  /// Optional duration in minutes ("How long?", Q38). Never required.
+  final int? durationMin;
+
+  bool get isEmpty =>
+      whenSlot == null && byWhen == DumpByWhen.none && durationMin == null;
 
   /// The `due_date` to store.
   DateTime? dueDate(DateTime today, WeekStart weekStart) => switch (byWhen) {
@@ -55,23 +72,37 @@ class DumpCaptureHints {
     DumpByWhen.pickDate => pickedDate == null ? null : dateOnly(pickedDate!),
   };
 
-  DumpCaptureHints withWhen(DumpWhenSlot? slot) =>
-      DumpCaptureHints(whenSlot: slot, byWhen: byWhen, pickedDate: pickedDate);
+  DumpCaptureHints withWhen(DumpWhenSlot? slot) => DumpCaptureHints(
+    whenSlot: slot,
+    byWhen: byWhen,
+    pickedDate: pickedDate,
+    durationMin: durationMin,
+  );
 
   DumpCaptureHints withByWhen(DumpByWhen value, {DateTime? pickedDate}) =>
       DumpCaptureHints(
         whenSlot: whenSlot,
         byWhen: value,
         pickedDate: value == DumpByWhen.pickDate ? pickedDate : null,
+        durationMin: durationMin,
       );
+
+  /// Sets or clears (`null`) the optional duration.
+  DumpCaptureHints withDuration(int? minutes) => DumpCaptureHints(
+    whenSlot: whenSlot,
+    byWhen: byWhen,
+    pickedDate: pickedDate,
+    durationMin: minutes != null && minutes > 0 ? minutes : null,
+  );
 
   @override
   bool operator ==(Object other) =>
       other is DumpCaptureHints &&
       whenSlot == other.whenSlot &&
       byWhen == other.byWhen &&
-      pickedDate == other.pickedDate;
+      pickedDate == other.pickedDate &&
+      durationMin == other.durationMin;
 
   @override
-  int get hashCode => Object.hash(whenSlot, byWhen, pickedDate);
+  int get hashCode => Object.hash(whenSlot, byWhen, pickedDate, durationMin);
 }

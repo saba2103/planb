@@ -54,6 +54,7 @@ class TaskDumpActionsController extends _$TaskDumpActionsController {
     DumpTaskSource source = DumpTaskSource.typed,
     DumpWhenSlot? whenSlot,
     DateTime? dueDate,
+    int? durationMin,
   }) async {
     final trimmed = title.trim();
     if (trimmed.isEmpty) return null;
@@ -71,6 +72,7 @@ class TaskDumpActionsController extends _$TaskDumpActionsController {
           source: source,
           whenSlot: whenSlot,
           dueDate: dueDate,
+          durationMin: durationMin,
         );
     ref.read(planBAnalyticsProvider).trackDumpCreated(source: source);
     return created;
@@ -82,6 +84,14 @@ class TaskDumpActionsController extends _$TaskDumpActionsController {
     await ref
         .read(dumpTaskRepositoryProvider)
         .updateDumpTaskTitle(item.id, trimmed);
+  }
+
+  /// Sets, changes or clears (`null`) a dump task's optional duration.
+  Future<void> setDumpTaskDuration(DumpTaskModel item, int? durationMin) async {
+    if (durationMin == item.durationMin) return;
+    await ref
+        .read(dumpTaskRepositoryProvider)
+        .updateDumpTaskDuration(item.id, durationMin);
   }
 
   Future<void> deleteDumpTask(DumpTaskModel item) async {
