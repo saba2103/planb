@@ -1,0 +1,26 @@
+# PowerSync sync config for PlanB (Sync Streams, edition 3).
+# Reference: https://docs.powersync.com/sync/rules/migrate-to-sync-streams
+#
+# One stream, subscribed automatically, holding every row of the signed-in
+# Supabase user (`auth.user_id()` is the JWT `sub` claim). Every query
+# intentionally omits `AND deleted_at IS NULL` so soft-deleted rows propagate
+# to all of the user's devices.
+#
+# Deploy this file's content in the PowerSync dashboard (Sync Rules editor).
+# Keep it in step with lib/core/db/powersync_schema.dart and the `powersync`
+# publication in supabase/migrations/.
+
+config:
+  edition: 3
+
+streams:
+  user_data:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM profiles WHERE user_id = auth.user_id()
+      - SELECT * FROM labels WHERE user_id = auth.user_id()
+      - SELECT * FROM task_series WHERE user_id = auth.user_id()
+      - SELECT * FROM tasks WHERE user_id = auth.user_id()
+      - SELECT * FROM todos WHERE user_id = auth.user_id()
+      - SELECT * FROM dump_tasks WHERE user_id = auth.user_id()
+      - SELECT * FROM task_checkins WHERE user_id = auth.user_id()

@@ -1,7 +1,7 @@
 import 'package:powersync/powersync.dart';
 
 /// PowerSync local SQLite schema mirroring PlanB's seven Supabase Postgres
-/// tables (`supabase/migrations/` and `powersync/sync-rules.yaml`).
+/// tables (`supabase/migrations/` and `powersync/sync-config.yaml`).
 ///
 /// Note: PowerSync implicitly creates a TEXT primary key `id` column on every
 /// table, so `id` is intentionally omitted from each `Table` column list.

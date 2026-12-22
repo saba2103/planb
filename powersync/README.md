@@ -1,3 +1,3 @@
 # powersync
 
-PowerSync sync rules (`sync-rules.yaml`) scoping synced rows per authenticated user.
+PowerSync sync config (`sync-config.yaml`, Sync Streams edition 3): one auto-subscribed stream with every row of the signed-in user. Paste it into the PowerSync dashboard to deploy.
