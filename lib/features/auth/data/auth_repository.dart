@@ -49,6 +49,11 @@ abstract interface class AuthRepository {
   });
 }
 
+/// SHA-256 hex digest of [rawNonce], the form Google and Apple expect.
+/// The raw value goes to Supabase, which hashes it and compares the two.
+String hashNonce(String rawNonce) =>
+    sha256.convert(utf8.encode(rawNonce)).toString();
+
 /// Maps a Supabase [sb.User] into PlanB's pure-Dart [AuthUser].
 AuthUser mapSupabaseUser(sb.User user) {
   final meta = user.userMetadata ?? const <String, dynamic>{};
@@ -108,6 +113,11 @@ class SupabaseAuthRepository implements AuthRepository {
   final sb.SupabaseClient client;
   final AppConfig config;
   bool _googleInitialized = false;
+
+  /// Raw nonce for native Google sign-in. Google receives its SHA-256 hash
+  /// (set once, when the Google SDK is initialised) and puts that hash in
+  /// the ID token; Supabase receives the raw value and checks it matches.
+  String? _googleRawNonce;
 
   @override
   AuthUser? get currentUser {
@@ -177,10 +187,13 @@ class SupabaseAuthRepository implements AuthRepository {
     }
 
     if (!_googleInitialized) {
+      final rawNonce = client.auth.generateRawNonce();
       await GoogleSignIn.instance.initialize(
         clientId: isIos ? config.googleIosClientId : null,
         serverClientId: config.googleWebClientId,
+        nonce: hashNonce(rawNonce),
       );
+      _googleRawNonce = rawNonce;
       _googleInitialized = true;
     }
 
@@ -206,6 +219,7 @@ class SupabaseAuthRepository implements AuthRepository {
       provider: sb.OAuthProvider.google,
       idToken: idToken,
       accessToken: authorization.accessToken,
+      nonce: _googleRawNonce,
     );
 
     final user = response.user;
@@ -247,7 +261,7 @@ class SupabaseAuthRepository implements AuthRepository {
 
   Future<AuthResult> _signInWithAppleNative() async {
     final rawNonce = client.auth.generateRawNonce();
-    final hashedNonce = sha256.convert(utf8.encode(rawNonce)).toString();
+    final hashedNonce = hashNonce(rawNonce);
 
     final credential = await SignInWithApple.getAppleIDCredential(
       scopes: <AppleIDAuthorizationScopes>[
