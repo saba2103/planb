@@ -1,4 +1,5 @@
 import 'package:planb/core/time/date_math.dart';
+import 'package:planb/features/settings/domain/week_start.dart';
 import 'package:planb/features/todo/domain/todo_list_snapshot.dart';
 
 /// Filter options shown in Desktop Todo's right pane (`PlanB/Desktop-Todo`
@@ -18,13 +19,10 @@ class TodoWeekSummary {
   factory TodoWeekSummary.fromSnapshot(
     TodoListSnapshot snapshot, {
     required DateTime today,
+    WeekStart weekStart = WeekStart.monday,
   }) {
-    final todayDate = dateOnly(today);
-    final weekStart = addDays(
-      todayDate,
-      -(todayDate.weekday - DateTime.monday),
-    );
-    final weekEnd = addDays(weekStart, 6);
+    final weekFirstDay = weekStart.startOfWeek(today);
+    final weekEnd = addDays(weekFirstDay, 6);
 
     var done = 0;
     var open = 0;
@@ -33,7 +31,7 @@ class TodoWeekSummary {
 
     for (final group in snapshot.groups) {
       final inWeek =
-          !group.date.isBefore(weekStart) && !group.date.isAfter(weekEnd);
+          !group.date.isBefore(weekFirstDay) && !group.date.isAfter(weekEnd);
       for (final todo in group.todos) {
         if (group.isToday) {
           todayTotal++;

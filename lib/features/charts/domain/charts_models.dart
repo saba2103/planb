@@ -472,7 +472,8 @@ class PatternsData {
        ),
        insights = List<PatternInsight>.unmodifiable(insights);
 
-  /// 6 rows (`PatternTimeWindow.standard`) × 7 columns (Mon..Sun).
+  /// 6 rows (`PatternTimeWindow.standard`) × 7 columns, starting on the
+  /// user's week start (each cell carries its weekday).
   final List<List<PatternCell>> rows;
   final List<PatternInsight> insights;
 }
@@ -578,6 +579,7 @@ class MonthChartData {
     required List<LabelBreakdownEntry> labelBreakdown,
     required this.patterns,
     this.checkinStats = CheckinCompletionStats.empty,
+    this.firstWeekday = DateTime.monday,
   }) : days = List<ChartDaySummary>.unmodifiable(days),
        weeklyBuckets = List<MonthWeekBucket>.unmodifiable(weeklyBuckets),
        labelBreakdown = List<LabelBreakdownEntry>.unmodifiable(labelBreakdown);
@@ -585,9 +587,12 @@ class MonthChartData {
   final ChartsDateRange range;
   final CheckinCompletionStats checkinStats;
 
-  /// Number of leading empty cells before day 1 in a Monday-first calendar
-  /// grid (`0` for Monday .. `6` for Sunday).
+  /// Number of leading empty cells before day 1 in a grid whose first column
+  /// is [firstWeekday] (`0..6`).
   final int leadingEmptyCells;
+
+  /// `DateTime.weekday` of the grid's first column (the user's week start).
+  final int firstWeekday;
   final List<ChartDaySummary> days;
   final int totalPlannedMin;
   final int totalFixedMin;

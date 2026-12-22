@@ -138,14 +138,20 @@ DateTime _nowWall(HomeClockSnapshot clock) => DateTime(
   clock.minuteOfDay % minutesPerHour,
 );
 
+/// Whether the user's sleep task is found by its onboarding flag (Q37).
+@riverpod
+Stream<bool> sleepFlagInUse(Ref ref) =>
+    ref.watch(taskRepositoryProvider).watchSleepFlagInUse();
+
 /// Tonight's evening dump prompt (or the next one), from today's and
-/// tomorrow's Sleep tasks.
+/// tomorrow's sleep tasks.
 @riverpod
 EveningDumpPrompt? upcomingEveningDumpPrompt(Ref ref) {
   final clock = ref.watch(homeClockProvider);
   final tasks =
       ref.watch(homeDayTasksProvider).asData?.value ?? const <DayTask>[];
-  return nextEveningDumpPrompt(tasks, _nowWall(clock));
+  final flagInUse = ref.watch(sleepFlagInUseProvider).asData?.value ?? false;
+  return nextEveningDumpPrompt(tasks, _nowWall(clock), flagInUse: flagInUse);
 }
 
 /// Whether Task Dump shows the evening dump card.

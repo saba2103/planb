@@ -108,7 +108,13 @@ class RruleRecurrenceEngine implements RecurrenceEngine {
       final excLabel = exception.labelId == null
           ? null
           : labelsById[exception.labelId!];
-      resolved.add(DayTask.fromTaskModel(exception, label: excLabel));
+      // An edited occurrence of the sleep series is still the sleep task.
+      resolved.add(
+        DayTask.fromTaskModel(
+          exception,
+          label: excLabel,
+        ).copyWith(isSleep: exception.isSleep || series.isSleep),
+      );
     }
 
     resolved.sort(DayTask.compare);

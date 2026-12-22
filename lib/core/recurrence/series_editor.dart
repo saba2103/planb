@@ -155,6 +155,7 @@ abstract final class SeriesEditor {
               remindOffsetMin: changes.remindOffsetMin,
               seriesId: series.id,
               occurrenceDate: occDate,
+              isSleep: series.isSleep,
               createdAt: nowUtc,
               updatedAt: nowUtc,
             ),
@@ -219,6 +220,8 @@ abstract final class SeriesEditor {
           startsOn: occDate,
           endsOn: nextEndsOn,
           remindOffsetMin: changes.remindOffsetMin,
+          // Retiming or renaming the sleep routine keeps the flag (Q37).
+          isSleep: series.isSleep,
           createdAt: nowUtc,
           updatedAt: nowUtc,
         );

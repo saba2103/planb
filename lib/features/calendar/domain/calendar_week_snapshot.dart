@@ -2,20 +2,22 @@ import 'package:planb/core/time/date_math.dart';
 import 'package:planb/core/time/day_policy.dart';
 import 'package:planb/core/time/day_task.dart';
 import 'package:planb/features/calendar/domain/calendar_day_snapshot.dart';
+import 'package:planb/features/settings/domain/week_start.dart';
 
 /// View mode selector on Desktop Calendar (`> 1024 px`), matching Figma
 /// `PlanB/Desktop-CalendarWeek` (`2185:75481`).
 enum CalendarDesktopViewMode { day, week, month }
 
-/// Returns the Monday (UTC date-only) of the ISO week containing [date].
-DateTime mondayOfWeek(DateTime date) {
-  final normalized = dateOnly(date);
-  return addDays(normalized, -(normalized.weekday - DateTime.monday));
-}
+/// First day (UTC date-only) of the week containing [date], following the
+/// user's "Week starts on" setting (Q53, Q48).
+DateTime calendarWeekStart(
+  DateTime date, [
+  WeekStart weekStart = WeekStart.monday,
+]) => weekStart.startOfWeek(date);
 
 /// Formats a week span like `"8 – 14 December 2026"` or
 /// `"28 Dec 2026 – 3 Jan 2027"`.
-String formatCalendarWeekRange(DateTime monday) {
+String formatCalendarWeekRange(DateTime firstDay) {
   const fullMonths = <String>[
     'January',
     'February',
@@ -44,7 +46,7 @@ String formatCalendarWeekRange(DateTime monday) {
     'Nov',
     'Dec',
   ];
-  final start = dateOnly(monday);
+  final start = dateOnly(firstDay);
   final end = addDays(start, 6);
   if (start.year == end.year && start.month == end.month) {
     return '${start.day} \u2013 ${end.day} '
@@ -74,19 +76,21 @@ class CalendarWeekDayColumn {
   final List<String?> dotColourKeys;
 }
 
-/// Pure-Dart 7-day (`Mon..Sun`) resolved calendar snapshot derived from
+/// Pure-Dart 7-day resolved calendar snapshot, starting on the user's week
+/// start (Monday or Sunday), derived from
 /// [CalendarDaySnapshot] so Week, Day, and Home always agree.
 class CalendarWeekSnapshot {
-  const CalendarWeekSnapshot({required this.monday, required this.days});
+  const CalendarWeekSnapshot({required this.firstDay, required this.days});
 
   factory CalendarWeekSnapshot.build({
     required DateTime anchorDate,
     required List<DayTask> tasks,
     DayPolicy policy = const DayPolicy(),
+    WeekStart weekStart = WeekStart.monday,
   }) {
-    final monday = mondayOfWeek(anchorDate);
+    final firstDay = calendarWeekStart(anchorDate, weekStart);
     final columns = List<CalendarWeekDayColumn>.generate(7, (index) {
-      final day = addDays(monday, index);
+      final day = addDays(firstDay, index);
       final daySnap = CalendarDaySnapshot.build(
         date: day,
         tasks: tasks,
@@ -114,12 +118,12 @@ class CalendarWeekSnapshot {
     }, growable: false);
 
     return CalendarWeekSnapshot(
-      monday: monday,
+      firstDay: firstDay,
       days: List<CalendarWeekDayColumn>.unmodifiable(columns),
     );
   }
 
-  final DateTime monday;
+  final DateTime firstDay;
   final List<CalendarWeekDayColumn> days;
 
   /// Finds the [CalendarWeekDayColumn] matching [date], if within this week.

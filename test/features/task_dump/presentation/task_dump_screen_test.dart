@@ -113,6 +113,7 @@ class _FakeDumpRepository extends DumpTaskRepository {
     DumpTaskSource source = DumpTaskSource.typed,
     DumpWhenSlot? whenSlot,
     DateTime? dueDate,
+    int? durationMin,
   }) async {
     final now = this.clock.nowUtc();
     final active = _items.where((e) => !e.isDeleted && !e.isCleared);
@@ -127,6 +128,7 @@ class _FakeDumpRepository extends DumpTaskRepository {
       sortOrder: minOrder == null ? 0 : minOrder - 1,
       whenSlot: whenSlot,
       dueDate: dueDate,
+      durationMin: durationMin,
       createdAt: now,
       updatedAt: now,
     );

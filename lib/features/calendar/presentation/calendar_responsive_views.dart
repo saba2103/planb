@@ -13,6 +13,7 @@ import 'package:planb/features/calendar/domain/calendar_day_snapshot.dart';
 import 'package:planb/features/calendar/domain/calendar_week_snapshot.dart';
 import 'package:planb/features/calendar/presentation/calendar_hour_grid.dart';
 import 'package:planb/features/home/presentation/home_responsive_views.dart';
+import 'package:planb/features/settings/domain/week_start.dart';
 import 'package:planb/features/tasks/domain/task_kind.dart';
 
 /// 7-day Mon–Sun horizontal card strip matching Figma `PlanB/Tablet-Calendar`
@@ -831,8 +832,12 @@ class CalendarDesktopMonthGrid extends StatelessWidget {
     required this.selectedDate,
     required this.today,
     required this.onSelectDate,
+    this.weekStart = WeekStart.monday,
     super.key,
   });
+
+  /// First column of the grid (Settings › Week starts on).
+  final WeekStart weekStart;
 
   final DateTime selectedDate;
   final DateTime today;
@@ -853,7 +858,7 @@ class CalendarDesktopMonthGrid extends StatelessWidget {
     final theme = context.planB;
     final colors = theme.colors;
     final firstOfMonth = DateTime.utc(selectedDate.year, selectedDate.month);
-    final gridStart = mondayOfWeek(firstOfMonth);
+    final gridStart = calendarWeekStart(firstOfMonth, weekStart);
     final cells = List<DateTime>.generate(42, (i) => addDays(gridStart, i));
 
     return PlanBResponsiveCard(
@@ -862,14 +867,14 @@ class CalendarDesktopMonthGrid extends StatelessWidget {
         children: [
           Row(
             children: [
-              for (final label in _weekdays)
+              for (var col = 0; col < 7; col++)
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.only(
                       bottom: PlanBPrimitives.spacing3,
                     ),
                     child: Text(
-                      label,
+                      _weekdays[cells[col].weekday - 1],
                       textAlign: TextAlign.center,
                       style: PlanBTypography.captionsSmBold.copyWith(
                         color: colors.textSecondary,

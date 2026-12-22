@@ -379,14 +379,52 @@ final class DumpReviewCardVisibleProvider
 String _$dumpReviewCardVisibleHash() =>
     r'2447ef994d52304c1404eebc2bc6c8f3687c0e05';
 
+/// Whether the user's sleep task is found by its onboarding flag (Q37).
+
+@ProviderFor(sleepFlagInUse)
+final sleepFlagInUseProvider = SleepFlagInUseProvider._();
+
+/// Whether the user's sleep task is found by its onboarding flag (Q37).
+
+final class SleepFlagInUseProvider
+    extends $FunctionalProvider<AsyncValue<bool>, bool, Stream<bool>>
+    with $FutureModifier<bool>, $StreamProvider<bool> {
+  /// Whether the user's sleep task is found by its onboarding flag (Q37).
+  SleepFlagInUseProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'sleepFlagInUseProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$sleepFlagInUseHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<bool> $createElement($ProviderPointer pointer) =>
+      $StreamProviderElement(pointer);
+
+  @override
+  Stream<bool> create(Ref ref) {
+    return sleepFlagInUse(ref);
+  }
+}
+
+String _$sleepFlagInUseHash() => r'04c1322935dd628245d287234c6c46af939a02ee';
+
 /// Tonight's evening dump prompt (or the next one), from today's and
-/// tomorrow's Sleep tasks.
+/// tomorrow's sleep tasks.
 
 @ProviderFor(upcomingEveningDumpPrompt)
 final upcomingEveningDumpPromptProvider = UpcomingEveningDumpPromptProvider._();
 
 /// Tonight's evening dump prompt (or the next one), from today's and
-/// tomorrow's Sleep tasks.
+/// tomorrow's sleep tasks.
 
 final class UpcomingEveningDumpPromptProvider
     extends
@@ -397,7 +435,7 @@ final class UpcomingEveningDumpPromptProvider
         >
     with $Provider<EveningDumpPrompt?> {
   /// Tonight's evening dump prompt (or the next one), from today's and
-  /// tomorrow's Sleep tasks.
+  /// tomorrow's sleep tasks.
   UpcomingEveningDumpPromptProvider._()
     : super(
         from: null,
@@ -433,7 +471,7 @@ final class UpcomingEveningDumpPromptProvider
 }
 
 String _$upcomingEveningDumpPromptHash() =>
-    r'ed4b75cc772d61e87325925a9d458d9e20576f25';
+    r'3bb71f324ae01664599fbcfbdf9a17c08fe8fc59';
 
 /// Whether Task Dump shows the evening dump card.
 ///

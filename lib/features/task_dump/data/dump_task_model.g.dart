@@ -25,6 +25,7 @@ _DumpTaskModel _$DumpTaskModelFromJson(Map<String, dynamic> json) =>
       dueDate: const NullableDateOnlyConverter().fromJson(
         json['due_date'] as String?,
       ),
+      durationMin: (json['duration_min'] as num?)?.toInt(),
       clearedAt: const NullableUtcDateTimeConverter().fromJson(
         json['cleared_at'] as String?,
       ),
@@ -47,6 +48,7 @@ Map<String, dynamic> _$DumpTaskModelToJson(
   'sort_order': instance.sortOrder,
   'when_slot': _$DumpWhenSlotEnumMap[instance.whenSlot],
   'due_date': const NullableDateOnlyConverter().toJson(instance.dueDate),
+  'duration_min': instance.durationMin,
   'cleared_at': const NullableUtcDateTimeConverter().toJson(instance.clearedAt),
   'cleared_task_id': instance.clearedTaskId,
   'cleared_series_id': instance.clearedSeriesId,

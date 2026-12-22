@@ -79,6 +79,7 @@ class _FakeDumpRepository extends DumpTaskRepository {
     DumpTaskSource source = DumpTaskSource.typed,
     DumpWhenSlot? whenSlot,
     DateTime? dueDate,
+    int? durationMin,
   }) async {
     final now = this.clock.nowUtc();
     final created = DumpTaskModel(
@@ -89,6 +90,7 @@ class _FakeDumpRepository extends DumpTaskRepository {
       sortOrder: -items.length,
       whenSlot: whenSlot,
       dueDate: dueDate,
+      durationMin: durationMin,
       createdAt: now,
       updatedAt: now,
     );

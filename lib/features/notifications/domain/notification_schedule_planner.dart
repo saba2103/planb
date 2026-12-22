@@ -53,6 +53,7 @@ class NotificationSchedulePlanner {
     required Iterable<DayTask> tasks,
     required Iterable<TodoModel> todos,
     bool includeEveningDump = true,
+    bool sleepFlagInUse = false,
   }) {
     final policy = DayPolicy(timeZone: settings.timeZone);
     final location = policy.resolveLocation();
@@ -194,7 +195,10 @@ class NotificationSchedulePlanner {
 
     // 4. Evening voice dump prompt, 30 min before each evening's Sleep task.
     if (settings.eveningDumpEnabled && includeEveningDump) {
-      for (final prompt in eveningDumpPrompts(taskList)) {
+      for (final prompt in eveningDumpPrompts(
+        taskList,
+        flagInUse: sleepFlagInUse,
+      )) {
         final fire = prompt.fireAt;
         final fireZoned = tz.TZDateTime(
           location,

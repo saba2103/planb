@@ -28,6 +28,10 @@ abstract class DumpTaskModel with _$DumpTaskModel {
     @JsonKey(name: 'sort_order') @Default(0) int sortOrder,
     @JsonKey(name: 'when_slot') DumpWhenSlot? whenSlot,
     @JsonKey(name: 'due_date') @NullableDateOnlyConverter() DateTime? dueDate,
+
+    /// Optional duration the user gave (P15, Q38). DumpFit uses it before the
+    /// history-based guess.
+    @JsonKey(name: 'duration_min') int? durationMin,
     @JsonKey(name: 'cleared_at')
     @NullableUtcDateTimeConverter()
     DateTime? clearedAt,

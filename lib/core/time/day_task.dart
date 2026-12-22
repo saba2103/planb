@@ -27,6 +27,7 @@ class DayTask {
     DateTime? occurrenceDate,
     this.remindOffsetMin,
     this.isException = false,
+    this.isSleep = false,
   }) : assert(durationMin > 0, 'durationMin must be positive'),
        assert(
          startMinute == null || (startMinute >= -1439 && startMinute <= 1439),
@@ -51,6 +52,7 @@ class DayTask {
       occurrenceDate: task.occurrenceDate,
       remindOffsetMin: task.remindOffsetMin,
       isException: task.isSeriesException,
+      isSleep: task.isSleep,
     );
   }
 
@@ -73,6 +75,7 @@ class DayTask {
       seriesId: series.id,
       occurrenceDate: normalizedDate,
       remindOffsetMin: series.remindOffsetMin,
+      isSleep: series.isSleep,
     );
   }
 
@@ -116,6 +119,10 @@ class DayTask {
   final DateTime? occurrenceDate;
   final int? remindOffsetMin;
   final bool isException;
+
+  /// Whether this is the user's sleep task, flagged by onboarding (P15, Q37).
+  /// Use `sleepTasks` for detection: it also covers users onboarded earlier.
+  final bool isSleep;
 
   /// Whether this task has a scheduled start time.
   bool get isTimed => startMinute != null;
@@ -164,6 +171,7 @@ class DayTask {
     int? remindOffsetMin,
     bool clearRemindOffsetMin = false,
     bool? isException,
+    bool? isSleep,
   }) {
     return DayTask(
       id: id ?? this.id,
@@ -181,6 +189,7 @@ class DayTask {
           ? null
           : (remindOffsetMin ?? this.remindOffsetMin),
       isException: isException ?? this.isException,
+      isSleep: isSleep ?? this.isSleep,
     );
   }
 
@@ -216,7 +225,8 @@ class DayTask {
           seriesId == other.seriesId &&
           occurrenceDate == other.occurrenceDate &&
           remindOffsetMin == other.remindOffsetMin &&
-          isException == other.isException;
+          isException == other.isException &&
+          isSleep == other.isSleep;
 
   @override
   int get hashCode => Object.hash(
@@ -231,6 +241,7 @@ class DayTask {
     occurrenceDate,
     remindOffsetMin,
     isException,
+    isSleep,
   );
 
   @override

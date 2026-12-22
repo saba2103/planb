@@ -11,6 +11,7 @@ import 'package:planb/core/widgets/responsive_layout.dart';
 import 'package:planb/features/auth/presentation/auth_providers.dart';
 import 'package:planb/features/task_dump/data/dump_task_model.dart';
 import 'package:planb/features/task_dump/domain/dump_list_snapshot.dart';
+import 'package:planb/features/task_dump/domain/dump_review.dart';
 import 'package:planb/features/task_dump/domain/dump_task_source.dart';
 import 'package:planb/features/task_dump/presentation/task_dump_providers.dart';
 import 'package:planb/features/task_dump/presentation/voice_dump_sheet.dart';
@@ -63,14 +64,7 @@ class _TabletCompanionDumpCardState
   }
 
   void _scheduleItem(DumpTaskModel item) {
-    final uri = Uri(
-      path: '/task/new',
-      queryParameters: <String, String>{
-        'title': item.title,
-        'fromDump': item.id,
-      },
-    );
-    unawaited(context.push(uri.toString()));
+    unawaited(context.push(dumpToTaskLocation(item)));
   }
 
   @override
