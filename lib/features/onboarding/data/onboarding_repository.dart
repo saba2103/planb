@@ -174,7 +174,7 @@ class OnboardingRepository {
 
   /// Atomically saves the user's profile (`display_name`, `time_zone`,
   /// `onboarding_done = true`), starter/edited labels, daily midnight-crossing
-  /// Fixed `Sleep` series, and enabled repeating Fixed routine series, then
+  /// Fixed `Sleep` series, and enabled repeating routine series, then
   /// clears the local onboarding draft.
   Future<OnboardingCommitResult> completeOnboarding({
     required String userId,
@@ -305,7 +305,8 @@ class OnboardingRepository {
         createdSeries += 1;
       }
 
-      // 4. Enabled Routine repeating Fixed tasks.
+      // 4. Enabled Routine repeating tasks. Reminders default to 10 minutes
+      // before for Fixed and off for Flexible.
       for (final item in draft.enabledRoutineItems) {
         final title = item.title.trim();
         if (title.isEmpty) continue;
@@ -327,12 +328,12 @@ class OnboardingRepository {
             userId,
             title,
             labelId,
-            TaskKind.fixed.name,
+            item.kind.name,
             item.storageStartMinute,
             item.durationMin,
             rrule,
             startsOnStr,
-            10,
+            if (item.kind == TaskKind.fixed) 10 else null,
             nowIso,
             nowIso,
           ],

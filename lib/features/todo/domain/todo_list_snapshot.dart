@@ -148,12 +148,16 @@ class TodoListSnapshot {
       grouped.putIfAbsent(key, () => <TodoModel>[]).add(todo);
     }
 
-    // Chronological descending order (Future -> Tomorrow -> Today -> Past
-    // newest-to-oldest) so Today/Tomorrow sit near the top, overdue items stay
-    // on their own dates, and "N overdue" scrolls down to the oldest overdue
-    // group.
+    // Overdue dates are pinned at the top (Q13, Figma 2180:73073). Within the
+    // pinned dates and the rest, order is chronological descending (Future ->
+    // Tomorrow -> Today -> finished past dates). Items stay on their own dates.
     final sortedDates = grouped.keys.toList(growable: false)
-      ..sort((a, b) => b.compareTo(a));
+      ..sort((a, b) {
+        final aOverdue = overdueTodoCount(grouped[a]!, normalizedToday) > 0;
+        final bOverdue = overdueTodoCount(grouped[b]!, normalizedToday) > 0;
+        if (aOverdue != bOverdue) return aOverdue ? -1 : 1;
+        return b.compareTo(a);
+      });
 
     final groups = <TodoDateGroup>[];
     for (final date in sortedDates) {

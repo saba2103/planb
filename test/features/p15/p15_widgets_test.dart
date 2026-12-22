@@ -145,7 +145,6 @@ void main() {
     required Clock clock,
     List<DayTask> tasks = const [],
     bool sleepFlagInUse = false,
-    bool isWeb = false,
   }) => [
     dumpTaskRepositoryProvider.overrideWithValue(repo),
     voiceAvailableProvider.overrideWithValue(false),
@@ -170,7 +169,6 @@ void main() {
     sleepFlagInUseProvider.overrideWith(
       (ref) => Stream<bool>.value(sleepFlagInUse),
     ),
-    isWebPlatformProvider.overrideWithValue(isWeb),
   ];
 
   Future<void> pumpDump(WidgetTester tester, List<Override> overrides) async {
@@ -290,7 +288,6 @@ void main() {
           clock: clock,
           tasks: [rest],
           sleepFlagInUse: true,
-          isWeb: true,
         ),
       );
       expect(find.byKey(const Key('evening_dump_card')), findsOneWidget);
@@ -317,7 +314,6 @@ void main() {
           clock: clock,
           tasks: [otherSleep],
           sleepFlagInUse: true,
-          isWeb: true,
         ),
       );
       expect(find.byKey(const Key('evening_dump_card')), findsNothing);

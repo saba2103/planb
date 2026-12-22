@@ -92,8 +92,7 @@ List<EveningDumpPrompt> eveningDumpPrompts(
     ..sort((a, b) => a.fireAt.compareTo(b.fireAt));
 }
 
-/// The prompt active at [nowWall], or `null`. Used for the in-app prompt on
-/// web, where there is no local notification.
+/// The prompt active at [nowWall], or `null`. Used for the in-app prompt.
 EveningDumpPrompt? activeEveningDumpPrompt(
   Iterable<DayTask> tasks,
   DateTime nowWall, {

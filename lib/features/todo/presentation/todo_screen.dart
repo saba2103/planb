@@ -289,7 +289,8 @@ class _TodoScreenState extends ConsumerState<TodoScreen>
         unawaited(
           _scrollController
               .animateTo(
-                _scrollController.position.maxScrollExtent,
+                // Overdue groups are pinned at the top of the list.
+                _scrollController.position.minScrollExtent,
                 duration: const Duration(milliseconds: 280),
                 curve: Curves.easeOutCubic,
               )

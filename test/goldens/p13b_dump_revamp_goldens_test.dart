@@ -111,7 +111,6 @@ Widget _frame({
       homeDayTasksProvider.overrideWith(
         (ref) => Stream<List<DayTask>>.value(_tasks),
       ),
-      isWebPlatformProvider.overrideWithValue(false),
     ],
     child: MaterialApp(
       debugShowCheckedModeBanner: false,

@@ -67,6 +67,14 @@ This file wins over every other doc in `docs/` when they disagree. It is kept in
 - **Q37 Sleep task:** the sleep task is found by a stable flag set in onboarding, so renaming it doesn't break the evening dump or wind-down.
 - **Q53, Q48, Q22 Week start:** "Week starts on" applies to the Calendar, all charts, the weekly review and Fresh Start.
 
+## Answers to the starred open questions (Saba, 22 Dec 2026)
+- **Q27, Q59 Wind-down:** the sleep task is left out when working out wind-down. A day whose only Fixed task is Sleep is treated like a day with no Fixed tasks; a workday still winds down when Work ends. Sleep still counts in totals, charts and the countdown.
+- **Q13 Todo order:** dates with overdue todos are pinned at the top of the list, above Today, as in the Figma Overdue frame. The rest of the order is unchanged. "N overdue" still jumps to the oldest one.
+- **Q39 Evening Task Dump card:** it also shows when Task Dump is opened inside the 30-minute window before Sleep, on every platform, not only from the notification. "Not tonight" and the Settings switch still hide it.
+- **Q17 Starter routine:** Lunch is Flexible by default in onboarding (so no reminder by default). Work and the rest stay Fixed. Existing users' tasks are not changed.
+- **Q16 Onboarding Skip:** keep as built. Skip on steps 1–5 jumps to Sleep.
+- **D10, part of Q25 Usage data:** "Share usage data" stays OFF by default. The Terms and Privacy URLs (Q05, Q20 and the rest of Q25) are still open.
+
 ## Science-backed revamp (approved)
 **Approved by Saba, 21 Dec 2026: build all revamp screens**, R1 Home to R7 Settings, in Figma section `2195:75161`. `docs/figma-map.md` lists the frames.
 

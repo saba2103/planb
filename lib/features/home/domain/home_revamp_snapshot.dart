@@ -185,6 +185,7 @@ class HomeRevampSnapshot {
     required FreshStartEvaluation freshStart,
     required DumpFitResult weeklyDumpFit,
     Set<String> dismissedCheckinKeys = const <String>{},
+    bool sleepFlagInUse = false,
   }) {
     final nowMinute = zonedNow.hour * minutesPerHour + zonedNow.minute;
     final todayTasks = <DayTask>[
@@ -215,6 +216,7 @@ class HomeRevampSnapshot {
       date: daySnapshot.date,
       tasks: todayTasks,
       now: zonedNow,
+      sleepFlagInUse: sleepFlagInUse,
     );
 
     final pendingCheckinTask = settings.checkinEnabled

@@ -313,3 +313,16 @@ Template:
 - Deviations from Figma or docs: no frame for "How long?" (reuses the capture chips and the existing duration picker). Set/Change/Clear duration live in the ⋮ menu, and the duration shows after the added date. Todo's desktop "This week" and the desktop Calendar month grid also follow Week starts on. The P13b capture golden changed because of the new row.
 - PRODUCT-QUESTIONs: (1) Are the capture presets (15m, 30m, 1h, 2h, Other) right? (2) Should converting also pre-fill the history guess when nothing is stored? (3) After the flagged sleep task is deleted there is no title fallback, even for another task called "Sleep". OK? (4) Backfill `is_sleep` for users onboarded before P15? (5) Should wind-down ignore the overnight sleep task (old `day_phase` question)? (all non-blocking)
 - Left for later: interactive device and browser smoke tests; when/by-when/duration on the tablet companion dump card; an optional `is_sleep` backfill.
+
+## Starred answers · wind-down, Todo order, evening card, starter Lunch · 2026-12-22
+- Built (by hand, not through the runner; answers in `docs/decisions.md`):
+  - **Wind-down (Q27, Q59):** `DayPhaseCalculator` leaves out the sleep task, found with `sleepTasks`, so users onboarded before the `is_sleep` flag are covered by the "Sleep" title or label fallback. A Sleep-only day equals a day with no Fixed tasks. Totals, charts and the countdown are unchanged.
+  - **Todo (Q13):** dates with overdue todos come first (newest first), then the old order. Finished past dates stay below Today. "Show" and the header pill still scroll to the oldest overdue date.
+  - **Evening card (Q39):** shows on every platform when Task Dump is open in the 30-minute window. `isWebPlatformProvider` had no other use and is gone.
+  - **Starter Lunch (Q17):** `OnboardingRoutineItemDraft.kind` (Fixed by default, Lunch Flexible) is used for the saved series and the head start preview. Flexible items get no reminder. A draft saved mid-onboarding by an older version stays Fixed.
+  - **No code change:** Skip (Q16), "Share usage data" OFF (D10).
+  - **Privacy doc:** `docs/store/app-store-privacy.md` now says crash and performance data are linked to the user, because `syncSentryUser` sets the Supabase user ID.
+- Verification: `dart format` clean, `flutter analyze` 0 issues, `flutter test` 794/794. 14 Todo goldens updated (`p07a` overdue and collapsed header, `p13a` progress and when chips, light and dark); only the group order changed.
+- Ran on: tests only. Not launched on Android, iOS or web.
+- Deviations from Figma or docs: the routine step now says "These become repeating tasks." instead of "repeating Fixed tasks", since Lunch is Flexible.
+- Left for later: `ios/Runner/PrivacyInfo.xcprivacy` still declares crash and performance data as not linked, which no longer matches the privacy doc. The routine step has no Fixed/Flexible control.

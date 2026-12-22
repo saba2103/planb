@@ -690,6 +690,60 @@ void main() {
       expect(withUntimedFixed.isWindDown, isFalse);
       expect(withUntimedFixed.hasUntimedFixedTask, isTrue);
     });
+
+    group('leaves Sleep out (Q27, Q59)', () {
+      final sunday = DateTime.utc(2026, 12, 20);
+      DayTask sleep({String title = 'Sleep', bool flagged = true}) => _task(
+        id: 'sleep',
+        title: title,
+        kind: TaskKind.fixed,
+        date: sunday,
+        startMinute: -60, // 11 PM -> 7 AM
+        durationMin: 480,
+      ).copyWith(isSleep: flagged);
+      final work = _task(
+        id: 'work',
+        title: 'Work',
+        kind: TaskKind.fixed,
+        date: sunday,
+        startMinute: 540, // 9 AM -> 6 PM
+        durationMin: 540,
+      );
+      DayPhaseSnapshot at(
+        List<DayTask> tasks,
+        int hour, {
+        bool flagInUse = true,
+      }) => DayPhaseCalculator.evaluateAt(
+        date: sunday,
+        tasks: tasks,
+        now: DateTime(2026, 12, 20, hour),
+        sleepFlagInUse: flagInUse,
+      );
+
+      test('a Sleep-only day matches a day with no Fixed tasks', () {
+        for (final hour in [7, 12, 22]) {
+          final phase = at([sleep(title: 'Night rest')], hour);
+          expect(phase, at(const [], hour), reason: '$hour:00');
+          expect(phase.isWindDown, isFalse);
+        }
+      });
+
+      test('a workday still winds down when Work ends', () {
+        expect(at([sleep(), work], 7).isWindDown, isFalse);
+        expect(at([sleep(), work], 17).isWindDown, isFalse);
+        final evening = at([sleep(), work], 18);
+        expect(evening.isWindDown, isTrue);
+        expect(evening.lastFixedTask?.id, 'work');
+        expect(evening.fixedTaskCount, 1);
+      });
+
+      test('an unflagged "Sleep" counts as sleep only for users without the '
+          'flag', () {
+        final legacy = [sleep(flagged: false)];
+        expect(at(legacy, 12, flagInUse: false).isWindDown, isFalse);
+        expect(at(legacy, 12).isWindDown, isTrue);
+      });
+    });
   });
 
   group('FreshStartCalculator', () {

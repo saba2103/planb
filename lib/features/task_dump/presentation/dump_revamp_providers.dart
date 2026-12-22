@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:planb/core/time/date_math.dart';
 import 'package:planb/core/time/day_task.dart';
@@ -19,11 +18,6 @@ part 'dump_revamp_providers.g.dart';
 
 /// Days of past tasks used to estimate dump task durations.
 const int _historyDays = 28;
-
-/// Whether the app runs on web (overridable in tests). Web has no local
-/// notifications, so the evening dump prompt shows in-app instead.
-@riverpod
-bool isWebPlatform(Ref ref) => kIsWeb;
 
 @Riverpod(keepAlive: true)
 DumpPromptStore dumpPromptStore(Ref ref) => SharedPreferencesDumpPromptStore();
@@ -156,9 +150,10 @@ EveningDumpPrompt? upcomingEveningDumpPrompt(Ref ref) {
 
 /// Whether Task Dump shows the evening dump card.
 ///
-/// Shown when opened from the evening notification ([fromNotification]). On
-/// web, which has no local notification, it also shows while the app is open
-/// during the prompt window (30 min before Sleep until Sleep starts).
+/// Shown when opened from the evening notification ([fromNotification]), and
+/// on every platform while Task Dump is open during the prompt window (30 min
+/// before Sleep until Sleep starts, Q39). "Not tonight" and the Settings
+/// toggle hide it either way.
 @riverpod
 bool eveningDumpCardVisible(Ref ref, {required bool fromNotification}) {
   final enabled = ref.watch(
@@ -173,9 +168,7 @@ bool eveningDumpCardVisible(Ref ref, {required bool fromNotification}) {
     return false;
   }
   if (fromNotification) return true;
-  return ref.watch(isWebPlatformProvider) &&
-      prompt != null &&
-      prompt.isActiveAt(_nowWall(clock));
+  return prompt != null && prompt.isActiveAt(_nowWall(clock));
 }
 
 /// Live waiting dump task by id, or `null` once placed or deleted.

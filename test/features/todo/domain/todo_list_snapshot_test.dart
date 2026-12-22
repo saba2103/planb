@@ -47,83 +47,107 @@ void main() {
       expect(snap.oldestOverdueDateKey, isNull);
     });
 
-    test(
-      'groups descending by date, puts unticked first, excludes deleted',
-      () {
-        final snap = TodoListSnapshot.build(
-          todos: [
-            _todo(
-              id: 't-old-done',
-              title: 'Done long ago',
-              date: older,
-              doneAt: DateTime.utc(2026, 12, 8, 12),
-            ),
-            _todo(id: 't-old-open', title: 'Passport form', date: older),
-            _todo(
-              id: 't-today-done',
-              title: 'Already done',
-              date: today,
-              doneAt: DateTime.utc(2026, 12, 15, 9),
-            ),
-            _todo(
-              id: 't-today-open-2',
-              title: 'Buy milk',
-              date: today,
-              sortOrder: 2,
-            ),
-            _todo(
-              id: 't-today-open-1',
-              title: 'Call dentist',
-              date: today,
-              sortOrder: 1,
-            ),
-            _todo(id: 't-tom', title: 'Pack bag', date: tomorrow),
-            _todo(
-              id: 't-deleted',
-              title: 'Ghost',
-              date: yesterday,
-              deletedAt: DateTime.utc(2026, 12, 14, 18),
-            ),
-          ],
-          today: today,
-        );
+    test('pins overdue first, then descending by date, puts unticked first, '
+        'excludes deleted', () {
+      final snap = TodoListSnapshot.build(
+        todos: [
+          _todo(
+            id: 't-old-done',
+            title: 'Done long ago',
+            date: older,
+            doneAt: DateTime.utc(2026, 12, 8, 12),
+          ),
+          _todo(id: 't-old-open', title: 'Passport form', date: older),
+          _todo(
+            id: 't-today-done',
+            title: 'Already done',
+            date: today,
+            doneAt: DateTime.utc(2026, 12, 15, 9),
+          ),
+          _todo(
+            id: 't-today-open-2',
+            title: 'Buy milk',
+            date: today,
+            sortOrder: 2,
+          ),
+          _todo(
+            id: 't-today-open-1',
+            title: 'Call dentist',
+            date: today,
+            sortOrder: 1,
+          ),
+          _todo(id: 't-tom', title: 'Pack bag', date: tomorrow),
+          _todo(
+            id: 't-deleted',
+            title: 'Ghost',
+            date: yesterday,
+            deletedAt: DateTime.utc(2026, 12, 14, 18),
+          ),
+        ],
+        today: today,
+      );
 
-        expect(snap.totalCount, 6);
-        expect(snap.openCount, 4);
-        expect(snap.overdueCount, 1);
-        expect(snap.oldestOverdueDate, older);
-        expect(snap.oldestOverdueDateKey, '2026-12-08');
+      expect(snap.totalCount, 6);
+      expect(snap.openCount, 4);
+      expect(snap.overdueCount, 1);
+      expect(snap.oldestOverdueDate, older);
+      expect(snap.oldestOverdueDateKey, '2026-12-08');
 
-        // Descending dates: Tomorrow -> Today -> Older (deleted omitted).
-        expect(snap.groups.map((g) => g.dateKey), [
-          '2026-12-16',
-          '2026-12-15',
-          '2026-12-08',
-        ]);
+      // Overdue pinned, then Tomorrow -> Today (deleted omitted).
+      expect(snap.groups.map((g) => g.dateKey), [
+        '2026-12-08',
+        '2026-12-16',
+        '2026-12-15',
+      ]);
 
-        final tomGroup = snap.groups[0];
-        expect(tomGroup.isTomorrow, isTrue);
-        expect(tomGroup.isOverdue, isFalse);
-        expect(tomGroup.headingFor(today), 'Tomorrow · Wed, 16 Dec');
+      final tomGroup = snap.groups[1];
+      expect(tomGroup.isTomorrow, isTrue);
+      expect(tomGroup.isOverdue, isFalse);
+      expect(tomGroup.headingFor(today), 'Tomorrow · Wed, 16 Dec');
 
-        final todayGroup = snap.groups[1];
-        expect(todayGroup.isToday, isTrue);
-        expect(todayGroup.isOverdue, isFalse);
-        expect(todayGroup.headingFor(today), 'Today · Tue, 15 Dec');
-        // Unticked sorted by sortOrder first, ticked after.
-        expect(todayGroup.todos.map((t) => t.id), [
-          't-today-open-1',
-          't-today-open-2',
-          't-today-done',
-        ]);
+      final todayGroup = snap.groups[2];
+      expect(todayGroup.isToday, isTrue);
+      expect(todayGroup.isOverdue, isFalse);
+      expect(todayGroup.headingFor(today), 'Today · Tue, 15 Dec');
+      // Unticked sorted by sortOrder first, ticked after.
+      expect(todayGroup.todos.map((t) => t.id), [
+        't-today-open-1',
+        't-today-open-2',
+        't-today-done',
+      ]);
 
-        final oldGroup = snap.groups[2];
-        expect(oldGroup.isPast, isTrue);
-        expect(oldGroup.isOverdue, isTrue);
-        expect(oldGroup.overdueCount, 1);
-        expect(oldGroup.headingFor(today), 'Tue, 8 Dec · Overdue');
-      },
-    );
+      final oldGroup = snap.groups[0];
+      expect(oldGroup.isPast, isTrue);
+      expect(oldGroup.isOverdue, isTrue);
+      expect(oldGroup.overdueCount, 1);
+      expect(oldGroup.headingFor(today), 'Tue, 8 Dec · Overdue');
+    });
+
+    test('Q13: only overdue dates are pinned; finished past dates stay below '
+        'Today', () {
+      final snap = TodoListSnapshot.build(
+        todos: [
+          _todo(id: 'today', title: 'Today', date: today),
+          _todo(id: 'tom', title: 'Tomorrow', date: tomorrow),
+          _todo(
+            id: 'finished',
+            title: 'Finished',
+            date: DateTime.utc(2026, 12, 12),
+            doneAt: DateTime.utc(2026, 12, 12, 9),
+          ),
+          _todo(id: 'older', title: 'Older', date: older),
+          _todo(id: 'yesterday', title: 'Yesterday', date: yesterday),
+        ],
+        today: today,
+      );
+      expect(snap.groups.map((g) => g.dateKey), [
+        '2026-12-14', // overdue, newest first
+        '2026-12-08', // overdue
+        '2026-12-16',
+        '2026-12-15',
+        '2026-12-12', // finished
+      ]);
+    });
 
     test('past group with all todos ticked is not overdue and has no '
         'Overdue suffix', () {
@@ -170,8 +194,8 @@ void main() {
       expect(afterMidnight.overdueCount, 1);
       expect(afterMidnight.oldestOverdueDate, today);
 
-      final newTodayGroup = afterMidnight.groups[0];
-      final nowPastGroup = afterMidnight.groups[1];
+      final newTodayGroup = afterMidnight.groups[1];
+      final nowPastGroup = afterMidnight.groups[0];
       expect(newTodayGroup.headingFor(tomorrow), 'Today · Wed, 16 Dec');
       expect(nowPastGroup.isOverdue, isTrue);
       expect(nowPastGroup.headingFor(tomorrow), 'Tue, 15 Dec · Overdue');

@@ -8,53 +8,6 @@ part of 'dump_revamp_providers.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// Whether the app runs on web (overridable in tests). Web has no local
-/// notifications, so the evening dump prompt shows in-app instead.
-
-@ProviderFor(isWebPlatform)
-final isWebPlatformProvider = IsWebPlatformProvider._();
-
-/// Whether the app runs on web (overridable in tests). Web has no local
-/// notifications, so the evening dump prompt shows in-app instead.
-
-final class IsWebPlatformProvider extends $FunctionalProvider<bool, bool, bool>
-    with $Provider<bool> {
-  /// Whether the app runs on web (overridable in tests). Web has no local
-  /// notifications, so the evening dump prompt shows in-app instead.
-  IsWebPlatformProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'isWebPlatformProvider',
-        isAutoDispose: true,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$isWebPlatformHash();
-
-  @$internal
-  @override
-  $ProviderElement<bool> $createElement($ProviderPointer pointer) =>
-      $ProviderElement(pointer);
-
-  @override
-  bool create(Ref ref) {
-    return isWebPlatform(ref);
-  }
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(bool value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<bool>(value),
-    );
-  }
-}
-
-String _$isWebPlatformHash() => r'9777026ee4ecf9f5fdaa44e667923ef176c7da8c';
 
 @ProviderFor(dumpPromptStore)
 final dumpPromptStoreProvider = DumpPromptStoreProvider._();
@@ -475,27 +428,30 @@ String _$upcomingEveningDumpPromptHash() =>
 
 /// Whether Task Dump shows the evening dump card.
 ///
-/// Shown when opened from the evening notification ([fromNotification]). On
-/// web, which has no local notification, it also shows while the app is open
-/// during the prompt window (30 min before Sleep until Sleep starts).
+/// Shown when opened from the evening notification ([fromNotification]), and
+/// on every platform while Task Dump is open during the prompt window (30 min
+/// before Sleep until Sleep starts, Q39). "Not tonight" and the Settings
+/// toggle hide it either way.
 
 @ProviderFor(eveningDumpCardVisible)
 final eveningDumpCardVisibleProvider = EveningDumpCardVisibleFamily._();
 
 /// Whether Task Dump shows the evening dump card.
 ///
-/// Shown when opened from the evening notification ([fromNotification]). On
-/// web, which has no local notification, it also shows while the app is open
-/// during the prompt window (30 min before Sleep until Sleep starts).
+/// Shown when opened from the evening notification ([fromNotification]), and
+/// on every platform while Task Dump is open during the prompt window (30 min
+/// before Sleep until Sleep starts, Q39). "Not tonight" and the Settings
+/// toggle hide it either way.
 
 final class EveningDumpCardVisibleProvider
     extends $FunctionalProvider<bool, bool, bool>
     with $Provider<bool> {
   /// Whether Task Dump shows the evening dump card.
   ///
-  /// Shown when opened from the evening notification ([fromNotification]). On
-  /// web, which has no local notification, it also shows while the app is open
-  /// during the prompt window (30 min before Sleep until Sleep starts).
+  /// Shown when opened from the evening notification ([fromNotification]), and
+  /// on every platform while Task Dump is open during the prompt window (30 min
+  /// before Sleep until Sleep starts, Q39). "Not tonight" and the Settings
+  /// toggle hide it either way.
   EveningDumpCardVisibleProvider._({
     required EveningDumpCardVisibleFamily super.from,
     required bool super.argument,
@@ -549,13 +505,14 @@ final class EveningDumpCardVisibleProvider
 }
 
 String _$eveningDumpCardVisibleHash() =>
-    r'4c1b4ea4bd5262e26b65653527dc1daa2bbe6d81';
+    r'34f9ac0ed2f11ab75d28c8bc313a037318768377';
 
 /// Whether Task Dump shows the evening dump card.
 ///
-/// Shown when opened from the evening notification ([fromNotification]). On
-/// web, which has no local notification, it also shows while the app is open
-/// during the prompt window (30 min before Sleep until Sleep starts).
+/// Shown when opened from the evening notification ([fromNotification]), and
+/// on every platform while Task Dump is open during the prompt window (30 min
+/// before Sleep until Sleep starts, Q39). "Not tonight" and the Settings
+/// toggle hide it either way.
 
 final class EveningDumpCardVisibleFamily extends $Family
     with $FunctionalFamilyOverride<bool, bool> {
@@ -570,9 +527,10 @@ final class EveningDumpCardVisibleFamily extends $Family
 
   /// Whether Task Dump shows the evening dump card.
   ///
-  /// Shown when opened from the evening notification ([fromNotification]). On
-  /// web, which has no local notification, it also shows while the app is open
-  /// during the prompt window (30 min before Sleep until Sleep starts).
+  /// Shown when opened from the evening notification ([fromNotification]), and
+  /// on every platform while Task Dump is open during the prompt window (30 min
+  /// before Sleep until Sleep starts, Q39). "Not tonight" and the Settings
+  /// toggle hide it either way.
 
   EveningDumpCardVisibleProvider call({required bool fromNotification}) =>
       EveningDumpCardVisibleProvider._(argument: fromNotification, from: this);

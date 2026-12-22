@@ -59,10 +59,6 @@ class OnboardingRoutineStep extends StatelessWidget {
     final theme = context.planB;
     final colors = theme.colors;
 
-    // PRODUCT-QUESTION: Figma 2178:71402 enables Work (9 AM – 6 PM) and Lunch
-    // (1 PM, 1h) together by default as Fixed tasks. Confirm whether default
-    // onboarding should keep them as designed or split Work / make Lunch
-    // Flexible.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -75,7 +71,7 @@ class OnboardingRoutineStep extends StatelessWidget {
         ),
         const SizedBox(height: PlanBPrimitives.spacing3),
         Text(
-          'Turn on what applies. These become repeating Fixed tasks.',
+          'Turn on what applies. These become repeating tasks.',
           style: PlanBTypography.bodyRegular.copyWith(
             color: colors.textSecondary,
           ),

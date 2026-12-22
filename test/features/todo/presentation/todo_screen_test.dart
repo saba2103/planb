@@ -533,18 +533,18 @@ void main() {
         final todoRepo = _FakeTodoRepository(clock: clock, idGenerator: ids);
         addTearDown(todoRepo.dispose);
 
-        // Populate enough Today items to push oldest overdue group off-screen.
+        // Enough newer overdue items to push the oldest group off-screen.
         for (var i = 1; i <= 10; i++) {
           await todoRepo.createTodo(
             userId: userId,
-            title: 'Today checklist item $i',
-            date: anchorDay,
+            title: 'Yesterday overdue item $i',
+            date: yesterday,
           );
         }
         await todoRepo.createTodo(
           userId: userId,
-          title: 'Yesterday overdue item',
-          date: yesterday,
+          title: 'Today item',
+          date: anchorDay,
         );
         await todoRepo.createTodo(
           userId: userId,
@@ -568,11 +568,19 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 80));
 
-        expect(find.text('2 overdue'), findsOneWidget);
+        expect(find.text('11 overdue'), findsOneWidget);
         expect(find.text('from Sun, 13 Dec'), findsOneWidget);
+
+        // Overdue groups are pinned above Today (Q13).
+        double topOf(String text) => tester.getTopLeft(find.text(text)).dy;
+        final oldestBefore = topOf('Sun, 13 Dec · Overdue');
+        expect(topOf('Mon, 14 Dec · Overdue'), lessThan(oldestBefore));
+        expect(oldestBefore, lessThan(topOf('Today · Tue, 15 Dec')));
+        expect(oldestBefore, greaterThan(850)); // off-screen
 
         // Tap the overdue banner -> scrolls down to Sun, 13 Dec · Overdue.
         await tester.tap(find.byKey(const Key('todo_overdue_banner')));
+        await tester.pump(); // starts the 280 ms scroll
         await tester.pump(const Duration(milliseconds: 350));
         await tester.pump(const Duration(milliseconds: 200));
 
@@ -582,7 +590,7 @@ void main() {
           find.byKey(const Key('todo_header_overdue_pill')),
           findsOneWidget,
         );
-        expect(find.text('Oldest overdue item'), findsOneWidget);
+        expect(find.text('Oldest overdue item').hitTestable(), findsOneWidget);
       },
     );
 

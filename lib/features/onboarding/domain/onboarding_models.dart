@@ -194,7 +194,8 @@ class OnboardingSleepDraft {
   int get hashCode => Object.hash(bedtimeMinute, wakeMinute);
 }
 
-/// Repeating Fixed routine task configured in Step 7.
+/// Repeating routine task configured in Step 7. Fixed unless [kind] says
+/// otherwise (the starter Lunch is Flexible, Q17).
 @immutable
 class OnboardingRoutineItemDraft {
   OnboardingRoutineItemDraft({
@@ -204,6 +205,7 @@ class OnboardingRoutineItemDraft {
     required this.durationMin,
     required Set<RecurrenceWeekday> weekdays,
     required this.enabled,
+    this.kind = TaskKind.fixed,
     this.labelKey,
     this.isCustom = false,
   }) : assert(
@@ -239,6 +241,9 @@ class OnboardingRoutineItemDraft {
     return OnboardingRoutineItemDraft(
       id: (json['id'] as String?) ?? '',
       title: (json['title'] as String?) ?? '',
+      kind: json['kind'] == TaskKind.flexible.name
+          ? TaskKind.flexible
+          : TaskKind.fixed,
       labelKey: json['label_key'] as String?,
       startMinute: startMin,
       durationMin: duration,
@@ -279,6 +284,7 @@ class OnboardingRoutineItemDraft {
 
   final String id;
   final String title;
+  final TaskKind kind;
   final String? labelKey;
   final int startMinute;
   final int durationMin;
@@ -340,6 +346,7 @@ class OnboardingRoutineItemDraft {
   OnboardingRoutineItemDraft copyWith({
     String? id,
     String? title,
+    TaskKind? kind,
     String? labelKey,
     bool clearLabelKey = false,
     int? startMinute,
@@ -351,6 +358,7 @@ class OnboardingRoutineItemDraft {
     return OnboardingRoutineItemDraft(
       id: id ?? this.id,
       title: title ?? this.title,
+      kind: kind ?? this.kind,
       labelKey: clearLabelKey ? null : (labelKey ?? this.labelKey),
       startMinute: startMinute ?? this.startMinute,
       durationMin: durationMin ?? this.durationMin,
@@ -366,6 +374,7 @@ class OnboardingRoutineItemDraft {
     return <String, Object?>{
       'id': id,
       'title': title,
+      'kind': kind.name,
       'label_key': labelKey,
       'start_minute': startMinute,
       'duration_min': durationMin,
@@ -381,6 +390,7 @@ class OnboardingRoutineItemDraft {
     if (other is! OnboardingRoutineItemDraft) return false;
     return id == other.id &&
         title == other.title &&
+        kind == other.kind &&
         labelKey == other.labelKey &&
         startMinute == other.startMinute &&
         durationMin == other.durationMin &&
@@ -397,6 +407,7 @@ class OnboardingRoutineItemDraft {
     return Object.hash(
       id,
       title,
+      kind,
       labelKey,
       startMinute,
       durationMin,
@@ -544,6 +555,7 @@ class OnboardingDraft {
         OnboardingRoutineItemDraft(
           id: 'lunch',
           title: 'Lunch',
+          kind: TaskKind.flexible,
           labelKey: 'meals',
           startMinute: 13 * 60,
           durationMin: 60,
@@ -764,7 +776,7 @@ OnboardingSummary computeOnboardingSummary(
         userId: 'preview',
         title: item.title.trim(),
         labelId: label?.key,
-        kind: TaskKind.fixed,
+        kind: item.kind,
         startMinute: item.storageStartMinute,
         durationMin: item.durationMin,
         rrule: recurrenceEngine.buildRrule(item.toRecurrenceSpec()),

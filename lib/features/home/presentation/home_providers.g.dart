@@ -752,7 +752,7 @@ final class HomeRevampSnapshotProvider
 }
 
 String _$homeRevampSnapshotHash() =>
-    r'cf2ebf48644904fb3ff57cce2abb4c2d6a1f791c';
+    r'c9d65cba2c2efe62421d397b1da42ac84e1612eb';
 
 /// Coordinates local-first SQLite mutations triggered by Home's R1 cards:
 /// Past task check-ins (with Undo) and Fresh Start dismissal. Slack
