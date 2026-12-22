@@ -91,4 +91,57 @@ void main() {
       );
     },
   );
+
+  test('editing a setting while signed in never leaves signedIn', () async {
+    final container = ProviderContainer(
+      overrides: [
+        clockProvider.overrideWithValue(clock),
+        authDatabaseLifecycleProvider.overrideWith((ref) {}),
+        authUserStreamProvider.overrideWith(
+          (ref) => Stream<AuthUser?>.value(const AuthUser(id: userId)),
+        ),
+        activePowerSyncDatabaseProvider.overrideWith(_TestActiveDatabase.new),
+      ],
+    );
+    addTearDown(container.dispose);
+    (container.read(
+      activePowerSyncDatabaseProvider.notifier,
+    ) as _TestActiveDatabase).open(db);
+
+    final states = <AuthRouteState>[];
+    container.listen<AuthRouteState>(
+      authRouteStateProvider,
+      (_, next) => states.add(next),
+      fireImmediately: true,
+    );
+    for (var i = 0; i < 50; i++) {
+      await pumpEventQueue();
+      if (states.last.status == AuthStatus.signedIn) break;
+    }
+    expect(states.last.onboardingDone, isTrue);
+    states.clear();
+
+    // A settings edit writes the profile row; the watch stream emits new
+    // data without a reload, so the router never sees loading.
+    await ProfileRepository(
+      database: db,
+      clock: clock,
+    ).updateDisplayName(userId: userId, displayName: 'Saba Edited');
+    for (var i = 0; i < 20; i++) {
+      await pumpEventQueue();
+    }
+
+    expect(
+      states.where((s) => s.status != AuthStatus.signedIn || !s.onboardingDone),
+      isEmpty,
+    );
+    expect(
+      computeAuthRedirect(
+        location: '/settings',
+        authState: const AuthRouteState.loading(),
+      ),
+      isNull,
+      reason: 'even a loading state keeps the current route',
+    );
+  });
 }
