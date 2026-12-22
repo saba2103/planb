@@ -325,4 +325,5 @@ Template:
 - Verification: `dart format` clean, `flutter analyze` 0 issues, `flutter test` 794/794. 14 Todo goldens updated (`p07a` overdue and collapsed header, `p13a` progress and when chips, light and dark); only the group order changed.
 - Ran on: tests only. Not launched on Android, iOS or web.
 - Deviations from Figma or docs: the routine step now says "These become repeating tasks." instead of "repeating Fixed tasks", since Lunch is Flexible.
-- Left for later: `ios/Runner/PrivacyInfo.xcprivacy` still declares crash and performance data as not linked, which no longer matches the privacy doc. The routine step has no Fixed/Flexible control.
+- Follow-up, same day: `ios/Runner/PrivacyInfo.xcprivacy` now declares crash and performance data as linked too (tracking stays false).
+- Left for later: the routine step has no Fixed/Flexible control.
