@@ -10,7 +10,7 @@ All database schema, Row Level Security (RLS) policies, triggers, and tests live
   - `20261213000002_rls_and_powersync.sql` — Per-table RLS policies (`user_id = auth.uid()`) and the `powersync` logical replication publication.
 - `tests/` — pgTAP tests (`01_schema_and_constraints.test.sql`, `02_rls_isolation.test.sql`).
 - `seed.sql` — Realistic demo user (`demo@planb.app`) using dates relative to `current_date` / `now()`.
-- `../powersync/sync-rules.yaml` — PowerSync per-user bucket syncing all six tables (including soft-deleted rows).
+- `../powersync/sync-config.yaml` — PowerSync Sync Streams config syncing all seven tables per user (including soft-deleted rows).
 
 ## Local Development
 

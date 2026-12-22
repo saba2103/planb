@@ -28,7 +28,7 @@ lib/
   features/    auth, onboarding, home, calendar, tasks, todo, task_dump, charts, settings, notifications
                each with data/ domain/ presentation/
 supabase/      migrations/, tests/ (RLS), seed.sql
-powersync/     sync-rules.yaml
+powersync/     sync-config.yaml
 docs/          planning docs (read-only for you except build-log.md)
 plan/          prompts/ (one task per file) and runner/ (build runner; you only write runner/reports/)
 ```
