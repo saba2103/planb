@@ -80,6 +80,13 @@ class PlanBDatabaseManager {
   SyncStatusSnapshot _currentStatus = const SyncStatusSnapshot.offline();
   bool _isDisposed = false;
 
+  /// Serialises [openForUser] and [disconnectAndClear]. Sign-in calls
+  /// [openForUser] from two places at once (the sign-in result and the auth
+  /// stream); without this they each opened their own [PowerSyncDatabase] on
+  /// the same file, and the status badge listened to the one that never got
+  /// the sync lock, so it showed "offline" while the other one synced.
+  Future<void> _queue = Future<void>.value();
+
   PowerSyncDatabase? get database => _database;
   String? get activeUserId => _activeUserId;
   SyncStatusSnapshot get currentStatus => _currentStatus;
@@ -95,8 +102,17 @@ class PlanBDatabaseManager {
   /// - If `POWERSYNC_URL` is not yet configured, keeps the local SQLite
   ///   database open in offline-first mode (and if local Supabase is available,
   ///   allows manual/upload-only queue flushes in tests and `/dev/sync`).
-  Future<PowerSyncDatabase> openForUser(String userId) async {
+  Future<PowerSyncDatabase> openForUser(String userId) =>
+      _serialised(() => _openForUser(userId));
+
+  Future<PowerSyncDatabase> _openForUser(String userId) async {
     final db = await _ensureDatabaseOpen();
+
+    if (_activeUserId == userId && _connector != null) {
+      // Already open and connected for this user (e.g. the auth stream
+      // re-emitting after a token refresh): keep the live connection.
+      return db;
+    }
 
     if (_activeUserId != null && _activeUserId != userId) {
       await db.disconnectAndClear();
@@ -135,7 +151,9 @@ class PlanBDatabaseManager {
   ///
   /// Called on sign-out so a subsequent sign-in by another user starts from a
   /// completely clean local database.
-  Future<void> disconnectAndClear() async {
+  Future<void> disconnectAndClear() => _serialised(_disconnectAndClear);
+
+  Future<void> _disconnectAndClear() async {
     _activeUserId = null;
     _connector = null;
     final db = _database;
@@ -162,6 +180,12 @@ class PlanBDatabaseManager {
     while (await db.getNextCrudTransaction() != null) {
       await connector.uploadData(db);
     }
+  }
+
+  Future<T> _serialised<T>(Future<T> Function() action) {
+    final result = _queue.then((_) => action());
+    _queue = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
   }
 
   Future<PowerSyncDatabase> _ensureDatabaseOpen() async {
