@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:planb/core/recurrence/recurrence.dart';
 import 'package:planb/core/time/time.dart';
 import 'package:planb/features/onboarding/domain/onboarding_models.dart';
+import 'package:planb/features/tasks/domain/task_kind.dart';
 
 void main() {
   const engine = RruleRecurrenceEngine();
@@ -92,6 +93,12 @@ void main() {
       expect(items[3].title, 'Lunch');
       expect(items[3].subtitle, '1 PM \u00B7 1h \u00B7 Daily');
       expect(items[3].enabled, isTrue);
+      // Lunch is Flexible; every other starter item is Fixed (Q17).
+      expect(items[3].kind, TaskKind.flexible);
+      expect(
+        items.where((i) => i.id != 'lunch').map((i) => i.kind),
+        everyElement(TaskKind.fixed),
+      );
 
       expect(items[4].title, 'Dinner');
       expect(items[4].subtitle, '8 PM \u00B7 1h \u00B7 Daily');
@@ -140,6 +147,12 @@ void main() {
       final decoded = OnboardingDraft.tryDecodeJson(encoded);
       expect(decoded, equals(draft));
       expect(OnboardingDraft.tryDecodeJson('not-json'), isNull);
+      final lunch = decoded!.routineItems.firstWhere((i) => i.id == 'lunch');
+      expect(lunch.kind, TaskKind.flexible);
+
+      // A draft saved before `kind` existed keeps its items Fixed.
+      final old = lunch.toJson()..remove('kind');
+      expect(OnboardingRoutineItemDraft.fromJson(old).kind, TaskKind.fixed);
     });
 
     test('computes typical weekday and weekend budgets with DayBudget', () {
@@ -148,8 +161,8 @@ void main() {
 
       // Sleep 8h + Getting Ready 1h + Commute 30m + Work 9h + Lunch 1h +
       // Dinner 1h = 20h 30m (1230 min); Available = 3h 30m (210 min).
-      expect(summary.weekdayBudget.fixedMin, 1230);
-      expect(summary.weekdayBudget.flexibleMin, 0);
+      expect(summary.weekdayBudget.fixedMin, 1170);
+      expect(summary.weekdayBudget.flexibleMin, 60); // Lunch
       expect(summary.weekdayBudget.availableMin, 210);
       expect(summary.weekdayBudget.overByMin, 0);
       expect(summary.weekdaySegments, hasLength(6));
@@ -159,7 +172,8 @@ void main() {
       // Weekend excludes Mon-Fri Commute (30m) and Work (9h):
       // Sleep 8h + Getting Ready 1h + Lunch 1h + Dinner 1h = 11h (660 min);
       // Available = 13h (780 min).
-      expect(summary.weekendBudget.fixedMin, 660);
+      expect(summary.weekendBudget.fixedMin, 600);
+      expect(summary.weekendBudget.flexibleMin, 60);
       expect(summary.weekendBudget.availableMin, 780);
     });
 

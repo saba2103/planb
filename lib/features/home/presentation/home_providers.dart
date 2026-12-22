@@ -19,6 +19,8 @@ import 'package:planb/features/home/domain/home_revamp_snapshot.dart';
 import 'package:planb/features/settings/presentation/settings_providers.dart';
 import 'package:planb/features/task_dump/data/dump_task_model.dart';
 import 'package:planb/features/task_dump/data/dump_task_repository.dart';
+import 'package:planb/features/task_dump/presentation/dump_revamp_providers.dart'
+    show sleepFlagInUseProvider;
 import 'package:planb/features/tasks/data/checkin_repository.dart';
 import 'package:planb/features/tasks/data/task_checkin_model.dart';
 import 'package:planb/features/tasks/data/task_repository.dart';
@@ -272,6 +274,8 @@ AsyncValue<HomeRevampSnapshot> homeRevampSnapshot(Ref ref) {
       ref.watch(homeTodayCheckinsProvider).asData?.value ??
       const <TaskCheckinModel>[];
   final dismissedKeys = ref.watch(homeDismissedCheckinKeysProvider);
+  final sleepFlagInUse =
+      ref.watch(sleepFlagInUseProvider).asData?.value ?? false;
   final seenPeriods =
       ref.watch(freshStartSeenPeriodsProvider).asData?.value ??
       const <String>{};
@@ -340,6 +344,7 @@ AsyncValue<HomeRevampSnapshot> homeRevampSnapshot(Ref ref) {
       freshStart: freshStart,
       weeklyDumpFit: weeklyDumpFit,
       dismissedCheckinKeys: dismissedKeys,
+      sleepFlagInUse: sleepFlagInUse,
     ),
   );
 }

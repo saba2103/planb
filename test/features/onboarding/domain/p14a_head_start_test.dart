@@ -48,8 +48,8 @@ void main() {
           base.copyWith(sleep: sleep),
           engine,
         );
-        expect(summary.weekdayBudget.fixedMin, 1230, reason: '$sleep');
-        expect(summary.weekendBudget.fixedMin, 660, reason: '$sleep');
+        expect(summary.weekdayBudget.fixedMin, 1170, reason: '$sleep');
+        expect(summary.weekendBudget.fixedMin, 600, reason: '$sleep');
       }
 
       final longSleep = computeOnboardingSummary(

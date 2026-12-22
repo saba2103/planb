@@ -365,10 +365,7 @@ class OnboardingController extends _$OnboardingController {
   }
 
   /// Skips the intro/personalization steps (Steps 1–5) directly to Step 6
-  /// (Sleep), keeping the default starter labels and any entered name.
-  // PRODUCT-QUESTION: Confirm whether "Skip" on Steps 1–5 should jump straight
-  // to Step 6 (Sleep, keeping starter defaults) or advance one step / skip
-  // straight to Home.
+  /// (Sleep), keeping the default starter labels and any entered name (Q16).
   Future<void> skipIntro() async {
     if (state.isSaving || !state.step.showsSkip) return;
     final fromStep = state.step;

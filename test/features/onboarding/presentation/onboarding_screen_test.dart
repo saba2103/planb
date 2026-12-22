@@ -284,12 +284,12 @@ class _InMemoryOnboardingRepository extends OnboardingRepository {
           userId: userId,
           title: item.title.trim(),
           labelId: item.labelKey == null ? null : labelIdByKey[item.labelKey!],
-          kind: TaskKind.fixed,
+          kind: item.kind,
           startMinute: item.storageStartMinute,
           durationMin: item.durationMin,
           rrule: store.recurrenceEngine.buildRrule(item.toRecurrenceSpec()),
           startsOn: today,
-          remindOffsetMin: 10,
+          remindOffsetMin: item.kind == TaskKind.fixed ? 10 : null,
           createdAt: now,
           updatedAt: now,
         ),
@@ -583,14 +583,14 @@ void main() {
       await _pumpFrames(tester);
       expect(notifHook.callCount, 1);
 
-      // Step 9: Head start shows DayBudget totals (20h 30m Fixed, 3h 30m
-      // Available).
+      // Step 9: Head start shows DayBudget totals (19h 30m Fixed, 1h Flexible
+      // Lunch, 3h 30m Available).
       expect(
         find.text('Your weekday is already 20h 30m planned'),
         findsOneWidget,
       );
       expect(find.text('Step 9 of 9'), findsOneWidget);
-      expect(find.text('20h 30m'), findsOneWidget);
+      expect(find.text('19h 30m'), findsOneWidget);
       expect(find.text('3h 30m'), findsWidgets);
       expect(find.text('Start Planning'), findsOneWidget);
 

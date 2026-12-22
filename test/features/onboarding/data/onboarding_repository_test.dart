@@ -175,6 +175,11 @@ void main() {
         expect(workSeries.rrule, 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR');
         expect(workSeries.remindOffsetMin, 10);
 
+        // Starter Lunch is Flexible, so it has no reminder (Q17).
+        final lunchSeries = series.firstWhere((s) => s.title == 'Lunch');
+        expect(lunchSeries.kind, TaskKind.flexible);
+        expect(lunchSeries.remindOffsetMin, isNull);
+
         // Disabled Workout was not created.
         expect(series.where((s) => s.title == 'Workout'), isEmpty);
 
@@ -218,7 +223,8 @@ void main() {
           date: tomorrow,
           tasks: tomorrowTasks,
         );
-        expect(tomorrowBudget.fixedMin, 1230); // 20h 30m
+        expect(tomorrowBudget.fixedMin, 1170); // 19h 30m
+        expect(tomorrowBudget.flexibleMin, 60); // Lunch
         expect(tomorrowBudget.availableMin, 210); // 3h 30m
 
         // Sync queue contains profiles update with onboarding_done = 1 so

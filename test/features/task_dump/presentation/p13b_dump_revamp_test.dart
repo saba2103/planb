@@ -170,7 +170,6 @@ void main() {
     required _FakeDumpRepository repo,
     required Clock clock,
     ProfileModel? p,
-    bool isWeb = false,
   }) => [
     dumpTaskRepositoryProvider.overrideWithValue(repo),
     voiceAvailableProvider.overrideWithValue(false),
@@ -192,7 +191,6 @@ void main() {
     homeWeekTasksProvider.overrideWith(
       (ref) => Stream<List<DayTask>>.value(history),
     ),
-    isWebPlatformProvider.overrideWithValue(isWeb),
   ];
 
   Future<void> pumpDump(
@@ -200,7 +198,6 @@ void main() {
     required _FakeDumpRepository repo,
     required Clock clock,
     ProfileModel? p,
-    bool isWeb = false,
     bool fromNotification = false,
   }) async {
     tester.view.physicalSize = const Size(390, 900);
@@ -210,7 +207,7 @@ void main() {
     await tester.pumpWidget(const SizedBox()); // fresh ProviderScope
     await tester.pumpWidget(
       ProviderScope(
-        overrides: overrides(repo: repo, clock: clock, p: p, isWeb: isWeb),
+        overrides: overrides(repo: repo, clock: clock, p: p),
         child: MaterialApp(
           theme: buildPlanBThemeData(Brightness.light),
           home: Scaffold(
@@ -467,23 +464,37 @@ void main() {
       expect(store.dates.eveningDismissedOn, today);
     });
 
-    testWidgets('mobile without the notification: no card', (tester) async {
+    testWidgets('Q39: opened without the notification, shows only inside the '
+        '30-minute window', (tester) async {
+      final inWindow = FakeClock(DateTime.utc(2026, 12, 15, 22, 35));
+      final repo = _FakeDumpRepository(clock: inWindow, items: sampleDumps());
+      await pumpDump(tester, repo: repo, clock: inWindow);
+      expect(find.byKey(const Key('evening_dump_card')), findsOneWidget);
+
+      for (final outside in [
+        DateTime.utc(2026, 12, 15, 20),
+        DateTime.utc(2026, 12, 15, 22, 29),
+        DateTime.utc(2026, 12, 15, 23),
+      ]) {
+        await pumpDump(tester, repo: repo, clock: FakeClock(outside));
+        expect(
+          find.byKey(const Key('evening_dump_card')),
+          findsNothing,
+          reason: '$outside',
+        );
+      }
+    });
+
+    testWidgets('Q39: Not tonight also hides the in-window card, and it stays '
+        'hidden when Task Dump is reopened', (tester) async {
       final clock = FakeClock(DateTime.utc(2026, 12, 15, 22, 35));
       final repo = _FakeDumpRepository(clock: clock, items: sampleDumps());
       await pumpDump(tester, repo: repo, clock: clock);
+      await tester.tap(find.byKey(const Key('evening_dump_not_tonight')));
+      await tester.pump(const Duration(milliseconds: 50));
       expect(find.byKey(const Key('evening_dump_card')), findsNothing);
-    });
 
-    testWidgets('web shows it in-app only during the prompt window', (
-      tester,
-    ) async {
-      final inWindow = FakeClock(DateTime.utc(2026, 12, 15, 22, 35));
-      final repo = _FakeDumpRepository(clock: inWindow, items: sampleDumps());
-      await pumpDump(tester, repo: repo, clock: inWindow, isWeb: true);
-      expect(find.byKey(const Key('evening_dump_card')), findsOneWidget);
-
-      final early = FakeClock(DateTime.utc(2026, 12, 15, 20));
-      await pumpDump(tester, repo: repo, clock: early, isWeb: true);
+      await pumpDump(tester, repo: repo, clock: clock);
       expect(find.byKey(const Key('evening_dump_card')), findsNothing);
     });
 
@@ -496,6 +507,15 @@ void main() {
         clock: clock,
         p: profile(eveningDump: false),
         fromNotification: true,
+      );
+      expect(find.byKey(const Key('evening_dump_card')), findsNothing);
+
+      // Nor inside the window without the notification (Q39).
+      await pumpDump(
+        tester,
+        repo: repo,
+        clock: clock,
+        p: profile(eveningDump: false),
       );
       expect(find.byKey(const Key('evening_dump_card')), findsNothing);
     });

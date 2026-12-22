@@ -20,8 +20,8 @@ Bundled in `Runner.app` via `ios/Runner.xcodeproj/project.pbxproj`.
 | Identifiers -> User ID | Yes | No | App Functionality, Analytics (opt-in) | Supabase UUID only. |
 | User Content -> Other User Content | Yes | No | App Functionality | Private planner tasks, labels, todos, and dump tasks synced via PowerSync. |
 | Usage Data -> Product Interaction | Yes | No | Analytics | Opt-in only (`Settings -> Share usage data`, OFF by default per D10). Never includes titles or free text. |
-| Diagnostics -> Crash Data | No | No | App Functionality | Sentry crash reports (`sendDefaultPii = false`). |
-| Diagnostics -> Performance Data | No | No | App Functionality | Sentry performance traces (zero PII). |
+| Diagnostics -> Crash Data | Yes | No | App Functionality | Sentry crash reports, tagged with the Supabase user ID while signed in (`syncSentryUser`). No email, name or titles (`sendDefaultPii = false`). |
+| Diagnostics -> Performance Data | Yes | No | App Functionality | Sentry performance traces, tagged with the same user ID. No email, name or titles. |
 
 ## 3. Compliance & Guideline Notes
 - **Guideline 4.8 (Sign in with Apple):** Both **Continue with Apple** and **Continue with Google** are offered on iOS, Android, and Web.
