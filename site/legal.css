@@ -1,0 +1,18 @@
+@font-face{font-family:Montserrat;src:url(/fonts/montserrat.woff2) format('woff2');font-weight:100 900;font-display:swap}
+*{box-sizing:border-box}
+:root{color-scheme:light}
+body{margin:0;color:#08080a;background:#fff;font:500 17px/1.65 Montserrat,Avenir,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+header,main,footer{max-width:760px;margin-inline:auto;padding-inline:22px}
+header{padding-block:26px;font-weight:800;font-size:23px;letter-spacing:-.02em}
+header a{text-decoration:none}
+a{color:#002dff;text-underline-offset:4px}
+header a,footer a{color:inherit}
+h1{font-size:clamp(36px,7vw,56px);font-weight:800;letter-spacing:-.035em;line-height:1.05;margin:40px 0 12px;text-wrap:balance}
+h2{font-size:24px;line-height:1.25;letter-spacing:-.015em;margin:48px 0 10px}
+p,ul{margin:0 0 16px}
+li{margin-bottom:6px}
+.date{color:#5c5c62}
+table{width:100%;border-collapse:collapse;margin:0 0 16px}
+th,td{text-align:left;padding:12px 12px 12px 0;border-bottom:1px solid #dcdce0;vertical-align:top}
+footer{display:flex;gap:24px;flex-wrap:wrap;padding-block:56px;color:#5c5c62;font-size:15px}
+:focus-visible{outline:3px solid #002dff;outline-offset:3px}
