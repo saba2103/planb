@@ -337,3 +337,11 @@ Template:
 - Verification: `dart format` clean, `flutter analyze` 0 issues, `flutter test` 803/803. Real Chrome with `TZ=Asia/Kolkata` (JavaScript build): reports `Asia/Calcutta`, now resolves to +5:30 and the right date. Not run on Android or iOS, or signed in.
 - PRODUCT-QUESTIONs: should the zone follow the device when the user travels? For now it stays on the zone detected first (non-blocking).
 - Left for later: repeats created during onboarding while on UTC may start one day early; not changed.
+
+## Marketing site · landing page, legal pages, invite requests · 2026-12-27
+- Built (by hand, not through the runner):
+  - `site/`: the landing page Saba chose (countdown, one-day scroll and free-hours calculator on one page), Privacy, Terms and a 404 page. Plain HTML, CSS and JavaScript with no dependencies; nothing in the Flutter app changed.
+  - `20261227000001_invite_requests.sql`: table `invite_requests` (email, 18+ confirmation, date) and the function `request_invite`, the only thing the public key can reach. The table has no `user_id`, because visitors have no account, and it is not in the PowerSync publication.
+  - `.github/workflows/site-deploy.yml`: Cloudflare Pages project `planbapp-site`. Pull requests and `main` publish a preview hidden from search engines. Live is a manual run and needs the repository variable `SITE_URL`.
+- Verification: Chrome at 1440 and 390 px with the site's security headers and a stand-in for Supabase (success, bad email and server error). The migration ran on a local Postgres 16, not local Supabase; `05_invite_requests.test.sql` runs in DB CI.
+- Before going live: the domain, a working hello@ address (the legal pages show it), Saba's review of the legal text, and the final logo.

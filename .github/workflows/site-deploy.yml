@@ -1,0 +1,72 @@
+name: Site Deploy (marketing site)
+
+on:
+  pull_request:
+    paths: ['site/**', '.github/workflows/site-deploy.yml']
+  push:
+    branches: [main]
+    paths: ['site/**', '.github/workflows/site-deploy.yml']
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'preview, or live (the public site)'
+        required: true
+        default: preview
+        type: choice
+        options: [preview, live]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-deploy
+  cancel-in-progress: false
+
+env:
+  PROJECT: planbapp-site
+
+jobs:
+  deploy:
+    name: Build and publish the site
+    # Forks don't get secrets. The live site is published only from main.
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      && (inputs.target != 'live' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      TARGET: ${{ inputs.target == 'live' && 'live' || 'preview' }}
+      LIVE_URL: ${{ vars.SITE_URL }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        env:
+          ENV_JSON: ${{ secrets.STAGING_ENV_JSON }}
+        run: |
+          if [ "$TARGET" = live ]; then
+            : "${LIVE_URL:?Set the repository variable SITE_URL to the public address first}"
+            SITE_URL="$LIVE_URL"
+          else
+            SITE_URL="https://preview.$PROJECT.pages.dev"
+          fi
+          SITE_URL="$SITE_URL" site/build.sh
+
+      - name: Create the Cloudflare Pages project if it is missing
+        run: |
+          code="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PROJECT")"
+          case "$code" in
+            200) echo "Project exists." ;;
+            404) npx --yes wrangler@4 pages project create "$PROJECT" --production-branch=main ;;
+            *) echo "Cloudflare answered $code" >&2; exit 1 ;;
+          esac
+
+      - name: Publish
+        run: |
+          branch=preview
+          if [ "$TARGET" = live ]; then branch=main; fi
+          npx --yes wrangler@4 pages deploy build/site --project-name="$PROJECT" --branch="$branch" --commit-dirty=true
