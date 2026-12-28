@@ -345,3 +345,7 @@ Template:
   - `.github/workflows/site-deploy.yml`: Cloudflare Pages project `planbapp-site`. Pull requests and `main` publish a preview hidden from search engines. Live is a manual run and needs the repository variable `SITE_URL`.
 - Verification: Chrome at 1440 and 390 px with the site's security headers and a stand-in for Supabase (success, bad email and server error). The migration ran on a local Postgres 16, not local Supabase; `05_invite_requests.test.sql` runs in DB CI.
 - Before going live: the domain, a working hello@ address (the legal pages show it), Saba's review of the legal text, and the final logo.
+
+## Contact emails · planbackwards.app · 2026-12-29
+- The Privacy page now shows privacy@planbackwards.app and the Terms page hello@planbackwards.app, replacing hello@planbapp.club. Saba bought planbackwards.app on 2026-12-29; both addresses forward to Saba.
+- Still to do before going live: point the domain at `planbapp-site` and set the repository variable `SITE_URL` to `https://planbackwards.app`.
