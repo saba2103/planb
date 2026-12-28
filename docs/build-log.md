@@ -349,3 +349,14 @@ Template:
 ## Contact emails · planbackwards.app · 2026-12-29
 - The Privacy page now shows privacy@planbackwards.app and the Terms page hello@planbackwards.app, replacing hello@planbapp.club. Saba bought planbackwards.app on 2026-12-29; both addresses forward to Saba.
 - Still to do before going live: point the domain at `planbapp-site` and set the repository variable `SITE_URL` to `https://planbackwards.app`.
+
+## Marketing site · audit fixes · 2026-12-29
+- Built (by hand, not through the runner), from the Figma section "Landing page" (node 2394:80088), which Saba asked to deploy:
+  - The first screen says what Plan B is. New sections: the app (Home screen), Task Dump, Voice Dump and Charts, a founder note and six questions.
+  - One-day scroll cut from 480vh to 300vh, with six moments instead of eight.
+  - Fixed is always red, Flexible yellow and Available striped, each with a legend. Travel is violet on this page only; the app still shows it in red.
+  - Phone: an invite button that follows after the first screen, and the missing space above the calculator is back.
+  - After sign-up, visitors can share or save their card. The picture is drawn in the browser and never holds the email.
+  - The security headers and Privacy page allow for Cloudflare Web Analytics, which still has to be turned on in Cloudflare.
+- Verification: Chrome at 1440 and 390 px with the site's security headers and a stand-in for Supabase (success, bad email, server error, saving the card). No sideways scrolling, no page errors.
+- To confirm with Saba: the founder note's words, "free during early access", and web first with iPhone and Android next.
