@@ -14,15 +14,21 @@ tick();setInterval(()=>{if(!document.hidden)tick()},matchMedia('(prefers-reduced
 /* calculator */
 const R=[['Sleep',7.5,C.g],['Work or study',8,C.b],['Travel',1.5,C.v],['Meals and getting ready',3,C.o]];
 $('rows').innerHTML=R.map((x,i)=>`<div class="row"><i style="background:${x[2]}"></i><span>${x[0]}</span><div class="st"><button data-i="${i}" data-d="-.5" aria-label="Less ${x[0]}">&minus;</button><output id="o${i}"></output><button data-i="${i}" data-d=".5" aria-label="More ${x[0]}">+</button></div></div>`).join('');
-let yours='';const calc=()=>{const [s,w,t,m]=R.map(x=>x[1]),free=24-s-w-t-m;R.forEach((x,i)=>$('o'+i).textContent=f(x[1]));
-const seq=[[s,C.g],[m/3,C.o],[t/2,C.v],[w/2,C.b],[m/3,C.o],[w/2,C.b],[t/2,C.v],[free/2,0],[m/3,C.o],[free/2,0]];let h=0,o=hat('q2','#f1f1f3','#c2c2c9')+`<circle cx="300" cy="300" r="250" fill="none" stroke="url(#q2)" stroke-width="56"/>`,c='';
-for(const[d,k]of seq){if(k)c+=arc(h,h+d,k,250,56);h+=d}
-$('r2').innerHTML=o+c+`<g text-anchor="middle" font-family="Montserrat,Arial" fill="#000"><text x="300" y="248" font-size="24" font-weight="600" fill="#002DFF">Yours</text><text x="300" y="326" font-size="76" font-weight="800" letter-spacing="-3">${f(free)}</text><text x="300" y="368" font-size="22" font-weight="500" fill="#5c5c62">out of 24</text></g>`;
+/* the ring in this section. land=0 looks exactly like the finished ring of the day above, land=1 is the calculator's own */
+const D=[[0,7.5,C.g],[7.5,9,C.o],[9,9.5,C.v],[9.5,13.5,C.b],[13.5,14.5,C.o],[14.5,18.5,C.b],[18.5,19,C.v],[21,22,C.o]];
+let yours='',mine='',blocks=[],land=1;
+const mix=(a,b,t)=>a+(b-a)*t,part=(t,a,b)=>Math.min(1,Math.max(0,(t-a)/(b-a))),tone=(a,b,t)=>`rgb(${a.map((x,i)=>Math.round(mix(x,b[i],t))).join()})`;
+const ring=()=>{const e=land*land*(3-2*land),r=mix(262,250,e),w=mix(42,56,e);
+$('r2').innerHTML=hat('q2',tone([23,23,27],[241,241,243],e),tone([54,54,61],[194,194,201],e))+`<circle cx="300" cy="300" r="${r}" fill="none" stroke="url(#q2)" stroke-width="${w}"/>`+blocks.map(([a,b,k],i)=>arc(mix(D[i][0],a,e),mix(D[i][1],b,e),k,r,w)).join('')
++(land<1?`<path d="M${P(0,232)}L${P(0,292)}" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity="${1-part(land,0,.3)}"/>`:'')
++`<g text-anchor="middle" font-family="Montserrat,Arial" fill="#000" opacity="${part(land,.7,.95)}"><text x="300" y="248" font-size="24" font-weight="600" fill="#002DFF">Yours</text><text x="300" y="326" font-size="76" font-weight="800" letter-spacing="-3">${mine}</text><text x="300" y="368" font-size="22" font-weight="500" fill="#5c5c62">out of 24</text></g>`};
+const calc=()=>{const [s,w,t,m]=R.map(x=>x[1]),free=24-s-w-t-m;R.forEach((x,i)=>$('o'+i).textContent=f(x[1]));
+let h=0;blocks=[[s,C.g],[m/3,C.o],[t/2,C.v],[w/2,C.b],[m/3,C.o],[w/2,C.b],[t/2,C.v],[free/2,0],[m/3,C.o],[free/2,0]].map(([d,k])=>[h,h+=d,k]).filter(x=>x[2]);
+const c=blocks.map(([a,b,k])=>arc(a,b,k,250,56)).join('');mine=f(free);ring();
 $('out').textContent=free===0?'Nothing left. Now you know why it feels that way.':free<=2?`${f(free)}. That's all there was, every day.`:`${f(free)} is yours. Decide before someone else does.`;
 $('cardn').textContent=f(free);yours=free?`${f(free)} is yours.`:'Nothing left.';if($('bar').classList.contains('on'))$('barn').textContent=yours;$('r4').innerHTML=hat('q4','#26262c','#4a4a52')+`<circle cx="300" cy="300" r="250" fill="none" stroke="url(#q4)" stroke-width="56"/>`+c};
 $('rows').onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=R[b.dataset.i],d=+b.dataset.d,sum=R.reduce((a,r)=>a+r[1],0);if(x[1]+d<0||sum+d>24)return;x[1]+=d;calc()};calc();
 /* day */
-const D=[[0,7.5,C.g],[7.5,9,C.o],[9,9.5,C.v],[9.5,13.5,C.b],[13.5,14.5,C.o],[14.5,18.5,C.b],[18.5,19,C.v],[21,22,C.o]];
 const S=[[0,'You start with 24.','Scroll. Spend them the way a normal day does.'],[1.5,'Sleep takes the first cut.','Seven and a half hours, gone before you wake up. Worth it.'],[7.5,'Then the small things.','Breakfast, a shower, the commute. Nobody plans for them. Everybody pays for them.'],[9.5,'Work is Fixed.',"It won't move, so it goes on the plan first."],[14.5,'Something comes up.','It always does. Flexible tasks make room for it.'],[19,'This part is yours.','Most people find out it existed when it is over.']];
 let cur=-1;const day=()=>{const t=$('track'),p=Math.min(1,Math.max(0,-t.getBoundingClientRect().top/(t.offsetHeight-innerHeight))),h=p*24;
 let o=hat('q3','#17171b','#36363d')+`<circle cx="300" cy="300" r="262" fill="none" stroke="#17171b" stroke-width="42"/>`+arc(0,Math.min(h,23.99),'url(#q3)',262,42);
@@ -30,7 +36,14 @@ for(const[a,b,k]of D)if(h>a)o+=arc(a,Math.min(b,h),k,262,42);
 o+=`<path d="M${P(h,232)}L${P(h,292)}" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`;$('r3').innerHTML=o;
 const m=Math.min(1439,h*60|0),H=m/60|0;$('clock').textContent=p===1||m===0?'Midnight':`${H%12||12}:${String(m%60).padStart(2,'0')} ${H<12?'AM':'PM'}`;
 let i=S.length-1;while(S[i][0]>h)i--;if(i!==cur){cur=i;const x=S[i];$('sh').textContent=x[1];$('sp').textContent=x[2]}};
-addEventListener('scroll',day,{passive:true});addEventListener('resize',()=>{day();tick()});
+/* when the day is spent, its ring moves down into the calculator and settles there; the scroll position drives it. on a phone the words sit above the ring, so they wait until it has landed */
+const still=matchMedia('(prefers-reduced-motion:reduce)');
+const fly=()=>{const H=$('stick').offsetHeight,top=$('h2').getBoundingClientRect().top,from=$('r3').parentNode.getBoundingClientRect(),to=$('r2').parentNode.getBoundingClientRect();
+const cy=to.top+to.width/2-top,end=Math.max(20,H*(small.matches?.66:.52)-cy),t=still.matches?1:part(top,H,end),on=t>0&&t<1,was=land,s=$('r2').style;
+land=t||1;if(land!==was)ring();
+const e=t*t*(3-2*t);s.transform=on?`translate(${mix(from.left+from.width/2,to.left+to.width/2,e)-to.left-to.width/2}px,${mix(H*.52,end+cy,e)-top-cy}px) scale(${mix(from.width/to.width,1,e)})`:'';
+$('r2').classList.toggle('fly',on);const gone=t>0&&!still.matches;$('r3').style.visibility=gone?'hidden':'';$('scene').style.opacity=gone?1-part(t,0,.15):'';$('h2').style.setProperty('--in',still.matches?1:small.matches?part(-top,-end-10,-Math.max(20,end-90)):part(t,.72,.98))};
+addEventListener('scroll',()=>{day();fly()},{passive:true});addEventListener('resize',()=>{day();fly();tick()});still.addEventListener('change',fly);
 /* method */
 const bar=a=>`<div class="bar">${a.map(([n,k])=>`<u ${k==='h'?'class="hat"':''} style="flex:${n} 1 0;${k==='h'?'':'background:'+k}"></u>`).join('')}</div>`;
 const leg=a=>`<div class="lg">${a.map(([k,t])=>`<span><i ${k==='h'?'class="hat"':`style="background:${k}"`}></i>${t}</span>`).join('')}</div>`;
@@ -70,5 +83,5 @@ catch(e){if(e.name!=='AbortError')$('shmsg').textContent="The picture didn't wor
 const bars=()=>{const j=$('join').getBoundingClientRect(),e=document.activeElement===$('email');$('barn').textContent=$('h2').getBoundingClientRect().top>innerHeight/2?'Plan B':yours;$('bar').classList.toggle('on',scrollY>innerHeight*.9&&!e&&!(j.top<innerHeight*.8)&&$('done').hidden)};
 addEventListener('scroll',bars,{passive:true});addEventListener('resize',bars);bars();
 document.querySelectorAll('a[href^="#"]').forEach(a=>a.onclick=e=>{e.preventDefault();$(a.hash.slice(1)).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});
-day();
+day();fly();
 }
