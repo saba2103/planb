@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planb/core/recurrence/series_editor.dart';
+import 'package:planb/core/router/lost_page.dart';
 import 'package:planb/core/widgets/app_shell.dart';
 import 'package:planb/core/widgets/dev_gallery_screen.dart';
 import 'package:planb/core/widgets/dev_sync_screen.dart';
@@ -40,6 +41,7 @@ GoRouter createAppRouter({
   bool enableDevSync = kDebugMode,
   GoRouterRedirect? redirect,
   Listenable? refreshListenable,
+  bool Function() showLostPage = openLostPage,
 }) {
   GoRouter.optionURLReflectsImperativeAPIs = true;
   final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
@@ -56,6 +58,12 @@ GoRouter createAppRouter({
     initialLocation: initialLocation,
     redirect: redirect,
     refreshListenable: refreshListenable,
+    onException: (_, state, router) {
+      // Leftovers of a sign-in redirect (`#error=...`) aren't a missing page.
+      final isSignInResult =
+          state.uri.toString().contains('=') && !state.uri.hasQuery;
+      if (isSignInResult || !showLostPage()) router.go('/home');
+    },
     routes: <RouteBase>[
       GoRoute(
         path: '/auth',
