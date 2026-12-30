@@ -3,6 +3,7 @@
 Plain HTML, CSS and JavaScript, separate from the Flutter app. It has its own Cloudflare Pages project, `planbapp-site`.
 
 - `index.html` + `app.js`: the landing page. `privacy.html`, `terms.html`: copies of the drafts kept in the planning project; change both together.
+- `404.html` + `404.js`: the "25th hour" page, shown for any address that doesn't exist. The script is a separate file because `_headers` blocks inline scripts, and every path starts with `/` because the page can appear at any depth.
 - `img/`: app screens exported from the landing page section in Figma (node 2394:80088). Export them again when the app's look changes.
 - `_headers` allows Cloudflare Web Analytics (no cookies). Turn it on in Cloudflare: Pages project → Metrics → Web Analytics; the script is added on the next deployment.
 - "Request an invite" calls the `request_invite` database function (`supabase/migrations/20261227000001_invite_requests.sql`). Nobody can read the list with the public key; see it in the Supabase dashboard, table `invite_requests`.
