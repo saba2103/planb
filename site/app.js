@@ -14,9 +14,9 @@ tick();setInterval(()=>{if(!document.hidden)tick()},matchMedia('(prefers-reduced
 /* calculator */
 const R=[['Sleep',7.5,C.g],['Work or study',8,C.b],['Travel',1.5,C.v],['Meals and getting ready',3,C.o]];
 $('rows').innerHTML=R.map((x,i)=>`<div class="row"><i style="background:${x[2]}"></i><span>${x[0]}</span><div class="st"><button data-i="${i}" data-d="-.5" aria-label="Less ${x[0]}">&minus;</button><output id="o${i}"></output><button data-i="${i}" data-d=".5" aria-label="More ${x[0]}">+</button></div></div>`).join('');
-let yours='';const calc=()=>{const [s,w,t,m]=R.map(x=>x[1]),free=24-s-w-t-m;R.forEach((x,i)=>$('o'+i).textContent=f(x[1]));
-const seq=[[s,C.g],[m/3,C.o],[t/2,C.v],[w/2,C.b],[m/3,C.o],[w/2,C.b],[t/2,C.v],[free/2,0],[m/3,C.o],[free/2,0]];let h=0,o=hat('q2','#f1f1f3','#c2c2c9')+`<circle cx="300" cy="300" r="250" fill="none" stroke="url(#q2)" stroke-width="56"/>`,c='';
-for(const[d,k]of seq){if(k)c+=arc(h,h+d,k,250,56);h+=d}
+let yours='';let segs=[],sum='';const calc=()=>{const [s,w,t,m]=R.map(x=>x[1]),free=24-s-w-t-m;R.forEach((x,i)=>$('o'+i).textContent=f(x[1]));
+const seq=[[s,C.g],[m/3,C.o],[t/2,C.v],[w/2,C.b],[m/3,C.o],[w/2,C.b],[t/2,C.v],[free/2,0],[m/3,C.o],[free/2,0]];segs=[];sum=f(free);let h=0,o=hat('q2','#f1f1f3','#c2c2c9')+`<circle cx="300" cy="300" r="250" fill="none" stroke="url(#q2)" stroke-width="56"/>`,c='';
+for(const[d,k]of seq){segs.push([h,h+d,k]);if(k)c+=arc(h,h+d,k,250,56);h+=d}
 $('r2').innerHTML=o+c+`<g text-anchor="middle" font-family="Montserrat,Arial" fill="#000"><text x="300" y="248" font-size="24" font-weight="600" fill="#002DFF">Yours</text><text x="300" y="326" font-size="76" font-weight="800" letter-spacing="-3">${f(free)}</text><text x="300" y="368" font-size="22" font-weight="500" fill="#5c5c62">out of 24</text></g>`;
 $('out').textContent=free===0?'Nothing left. Now you know why it feels that way.':free<=2?`${f(free)}. That's all there was, every day.`:`${f(free)} is yours. Decide before someone else does.`;
 $('cardn').textContent=f(free);yours=free?`${f(free)} is yours.`:'Nothing left.';if($('bar').classList.contains('on'))$('barn').textContent=yours;$('r4').innerHTML=hat('q4','#26262c','#4a4a52')+`<circle cx="300" cy="300" r="250" fill="none" stroke="url(#q4)" stroke-width="56"/>`+c};
@@ -24,13 +24,31 @@ $('rows').onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=R[
 /* day */
 const D=[[0,7.5,C.g],[7.5,9,C.o],[9,9.5,C.v],[9.5,13.5,C.b],[13.5,14.5,C.o],[14.5,18.5,C.b],[18.5,19,C.v],[21,22,C.o]];
 const S=[[0,'You start with 24.','Scroll. Spend them the way a normal day does.'],[1.5,'Sleep takes the first cut.','Seven and a half hours, gone before you wake up. Worth it.'],[7.5,'Then the small things.','Breakfast, a shower, the commute. Nobody plans for them. Everybody pays for them.'],[9.5,'Work is Fixed.',"It won't move, so it goes on the plan first."],[14.5,'Something comes up.','It always does. Flexible tasks make room for it.'],[19,'This part is yours.','Most people find out it existed when it is over.']];
-let cur=-1;const day=()=>{const t=$('track'),p=Math.min(1,Math.max(0,-t.getBoundingClientRect().top/(t.offsetHeight-innerHeight))),h=p*24;
+let cur=-1,swap;const day=()=>{const t=$('track'),p=Math.min(1,Math.max(0,-t.getBoundingClientRect().top/(t.offsetHeight-innerHeight))),h=p*24;
 let o=hat('q3','#17171b','#36363d')+`<circle cx="300" cy="300" r="262" fill="none" stroke="#17171b" stroke-width="42"/>`+arc(0,Math.min(h,23.99),'url(#q3)',262,42);
 for(const[a,b,k]of D)if(h>a)o+=arc(a,Math.min(b,h),k,262,42);
 o+=`<path d="M${P(h,232)}L${P(h,292)}" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`;$('r3').innerHTML=o;
 const m=Math.min(1439,h*60|0),H=m/60|0;$('clock').textContent=p===1||m===0?'Midnight':`${H%12||12}:${String(m%60).padStart(2,'0')} ${H<12?'AM':'PM'}`;
-let i=S.length-1;while(S[i][0]>h)i--;if(i!==cur){cur=i;const x=S[i];$('sh').textContent=x[1];$('sp').textContent=x[2]}};
-addEventListener('scroll',day,{passive:true});addEventListener('resize',()=>{day();tick()});
+let i=S.length-1;while(S[i][0]>h)i--;if(i!==cur){cur=i;const x=S[i],put=()=>{$('sh').textContent=S[cur][1];$('sp').textContent=S[cur][2];$('scene').classList.remove('sw')};if($('sh').textContent){$('scene').classList.add('sw');clearTimeout(swap);swap=setTimeout(put,160)}else put()}};
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+/* ring: from the dark section to the calculator. Both rings hold the same ten parts, so every edge can slide. */
+const FROM=[[0,7.5,C.g],[7.5,9,C.o],[9,9.5,C.v],[9.5,13.5,C.b],[13.5,14.5,C.o],[14.5,18.5,C.b],[18.5,19,C.v],[19,21,0],[21,22,C.o],[22,24,0]];
+const mix=(a,b,p)=>a+(b-a)*p,hue=(a,b,p)=>`rgb(${a.map((v,i)=>mix(v,b[i],p)|0)})`,ease=p=>p*p*(3-2*p),part=(p,a,b)=>Math.min(1,Math.max(0,(p-a)/(b-a)));
+const fly=()=>{const A=$('r3').getBoundingClientRect(),B=$('r2').getBoundingClientRect(),gone=-$('stick').getBoundingClientRect().top,ay=A.top+A.height/2+gone,by=B.top+B.height/2;
+const left=Math.max(1,Math.min(by-(ay-gone),$('h2').getBoundingClientRect().top+gone)),p=calm.matches?+(gone>0):part(gone/left,0,1),mid=p>0&&p<1;
+$('r3').style.visibility=p>0&&!calm.matches?'hidden':'';$('r2').style.visibility=p<1&&!calm.matches?'hidden':'';$('fly').style.visibility=mid?'visible':'hidden';
+$('scene').style.opacity=calm.matches?1:1-part(p,0,.22);$('h2').style.setProperty('--in',calm.matches?1:part(p,small.matches?.92:.65,small.matches?1:.95).toFixed(3));
+if(!mid)return;
+const e=ease(p),w=mix(A.width,B.width,e),x=mix(A.left+A.width/2,B.left+B.width/2,e),y=mix(ay-gone,by,p),r=mix(262,250,e),t=mix(42,56,e),bg=hue([23,23,27],[241,241,243],e),ln=hue([54,54,61],[194,194,201],e);
+$('fly').style.transform=`translate(${x-w/2}px,${y-w/2}px) scale(${w/600})`;
+$('fly').innerHTML=hat('q5',bg,ln)+`<circle cx="300" cy="300" r="${r}" fill="none" stroke="url(#q5)" stroke-width="${t}"/>`+FROM.map((s,i)=>s[2]?arc(mix(s[0],segs[i][0],e),mix(s[1],segs[i][1],e),s[2],r,t):'').join('')+`<path d="M300 ${300-r-30}L300 ${300-r+30}" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity="${1-part(p,0,.3)}"/><g opacity="${part(p,.7,1)}" text-anchor="middle" font-family="Montserrat,Arial" fill="#000"><text x="300" y="248" font-size="24" font-weight="600" fill="#002DFF">Yours</text><text x="300" y="326" font-size="76" font-weight="800" letter-spacing="-3">${sum}</text><text x="300" y="368" font-size="22" font-weight="500" fill="#5c5c62">out of 24</text></g>`};
+addEventListener('scroll',()=>{day();fly()},{passive:true});addEventListener('resize',()=>{day();fly();tick()});
+/* smooth scrolling: the wheel sets a target and the page eases to it. Touch, keys and the scrollbar stay the browser's own. */
+let goal=0,at=0,then=0,going=false;const stop=()=>{going=false};
+const glide=n=>{if(!going)return;if(Math.abs(scrollY-at)>2){stop();return}at+=(goal-at)*(1-Math.exp(-Math.min(50,n-then)/110));then=n;if(Math.abs(goal-at)<.5)at=goal;scrollTo(0,at);if(at===goal){stop();return}at=Math.abs(scrollY-at)>2?scrollY:at;requestAnimationFrame(glide)};
+const go=y=>{goal=Math.max(0,Math.min(document.documentElement.scrollHeight-innerHeight,y));if(calm.matches){scrollTo(0,goal);return}if(!going){going=true;at=scrollY;then=performance.now();requestAnimationFrame(glide)}};
+addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||calm.matches||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;e.preventDefault();go((going?goal:scrollY)+e.deltaY*[1,33,innerHeight][e.deltaMode])},{passive:false});
+['touchstart','pointerdown','keydown'].forEach(k=>addEventListener(k,stop,{passive:true}));
 /* method */
 const bar=a=>`<div class="bar">${a.map(([n,k])=>`<u ${k==='h'?'class="hat"':''} style="flex:${n} 1 0;${k==='h'?'':'background:'+k}"></u>`).join('')}</div>`;
 const leg=a=>`<div class="lg">${a.map(([k,t])=>`<span><i ${k==='h'?'class="hat"':`style="background:${k}"`}></i>${t}</span>`).join('')}</div>`;
@@ -69,6 +87,6 @@ catch(e){if(e.name!=='AbortError')$('shmsg').textContent="The picture didn't wor
 /* phone: the invite button follows, except on the first screen and the form */
 const bars=()=>{const j=$('join').getBoundingClientRect(),e=document.activeElement===$('email');$('barn').textContent=$('h2').getBoundingClientRect().top>innerHeight/2?'Plan B':yours;$('bar').classList.toggle('on',scrollY>innerHeight*.9&&!e&&!(j.top<innerHeight*.8)&&$('done').hidden)};
 addEventListener('scroll',bars,{passive:true});addEventListener('resize',bars);bars();
-document.querySelectorAll('a[href^="#"]').forEach(a=>a.onclick=e=>{e.preventDefault();$(a.hash.slice(1)).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});
-day();
+document.querySelectorAll('a[href^="#"]').forEach(a=>a.onclick=e=>{e.preventDefault();go(scrollY+$(a.hash.slice(1)).getBoundingClientRect().top)});
+day();fly();
 }

@@ -372,3 +372,9 @@ Template:
 
 ## Marketing site · first invites in February · 2026-12-31
 - The invite form and the questions section now say the first invites go out in February (Saba, 2026-12-31). Text only.
+
+## Marketing site · one ring for two sections, smooth scrolling · 2026-12-31
+- When the one-day scroll ends, its ring travels into the calculator's place: it slides, shrinks and changes from dark to light while each part moves to the visitor's own hours. The calculator's words fade in as it lands.
+- The mouse wheel and trackpad scroll the landing page with easing. Touch, keys and the scrollbar stay the browser's own.
+- No bounce past the top or bottom of the landing and legal pages (`overscroll-behavior`).
+- With "reduce motion" on, the ring stays put and scrolling is the browser's own.

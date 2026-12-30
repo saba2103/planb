@@ -1,6 +1,7 @@
 @font-face{font-family:Montserrat;src:url(/fonts/montserrat.woff2) format('woff2');font-weight:100 900;font-display:swap}
 *{box-sizing:border-box}
 :root{color-scheme:light}
+html,body{overscroll-behavior-y:none}
 body{margin:0;color:#08080a;background:#fff;font:500 17px/1.65 Montserrat,Avenir,Arial,sans-serif;-webkit-font-smoothing:antialiased}
 header,main,footer{max-width:760px;margin-inline:auto;padding-inline:22px}
 header{padding-block:26px;font-weight:800;font-size:23px;letter-spacing:-.02em}
