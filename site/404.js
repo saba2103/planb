@@ -11,12 +11,12 @@ const fixed=[[0,6.5,'Sleep'],[7,8,''],[8.75,9.5,''],[9.5,17.5,'Work'],[17.5,18.2
 const free=[[6.5,7],[8,8.75],[18.25,22.5]];
 // what people save for the extra hour: name, start, end, resting place (wide, tall) in dial radii
 const wishes=[
- ['Do nothing',8,8.5,[-2.72,.12],[-.62,1.76]],
- ['Go for a run',18.25,19,[-2.25,-.86],[-.55,-1.72]],
- ['Cook something real',19.25,20.25,[-1.86,.86],[.42,1.46]],
- ['Call Mum',20.5,21,[1.78,-.84],[.6,-1.42]],
- ['Learn Spanish',21,21.5,[2.6,-.12],[.62,-1.86]],
- ['Read 20 pages',22,22.5,[1.95,.84],[-.5,1.36]]
+ ['Do nothing',8,8.5,[-2.72,.12],[-.78,1.74]],
+ ['Go for a run',18.25,19,[-2.25,-.86],[-.74,-1.56]],
+ ['Cook something real',19.25,20.25,[-1.86,.86],[.5,1.74]],
+ ['Call Mum',20.5,21,[1.78,-.84],[.86,-1.3]],
+ ['Learn Spanish',21,21.5,[2.6,-.12],[.72,-1.72]],
+ ['Read 20 pages',22,22.5,[1.95,.84],[-.66,1.33]]
 ].map(([name,s,e,wide,tall],i)=>({name,s,e,wide,tall,i,x:0,y:0,vx:0,vy:0,a:0,u:1}));
 
 let W,H,D,R,cx,cy,tall,side,bs,top0,bot,diag,stripes;
@@ -26,13 +26,14 @@ function size(){
  side=H<=520&&W>=640;if(side){top0=0;bot=H}
  const h=bot-top0;tall=side||W<h*1.35;
  R=tall?Math.min(W*(side?.15:.335),h*.262):Math.min(h*.4,W/7.1);
- bs=clamp(R*.1,11,16);cx=side?W*.74:W/2;cy=top0+h/2+(tall?0:R*.06);diag=Math.hypot(W,H);
+ bs=clamp(R*.1,10,16);cx=side?W*.74:W/2;cy=top0+h/2+(tall?0:R*.06);diag=Math.hypot(W,H);
  const p=document.createElement('canvas'),n=p.width=p.height=12*D,q=p.getContext('2d');
  q.fillStyle='#F0F0F2';q.fillRect(0,0,n,n);q.strokeStyle='#B9B9C1';q.lineWidth=2.4*D;
  for(const o of[-n,0,n]){q.beginPath();q.moveTo(o-2,n+2);q.lineTo(o+n+2,-2);q.stroke()}
  stripes=g.createPattern(p,'repeat');stripes.setTransform(new DOMMatrix().scale(1/D));
 }
 addEventListener('resize',size);
+const ro=new ResizeObserver(()=>W&&size());ro.observe($('header'));ro.observe($('footer'));
 
 // ---- state ----
 let h=0,goal=null,auto=null,intro=true,stage=0,spin=0,seen=0,pointer=null,lastTouch=0,now0=performance.now();
@@ -70,16 +71,16 @@ function step(dt,t){
   if(!wasDown&&down&&!intro){lastHit={w,t};navigator.vibrate&&pointer&&navigator.vibrate(12)}
   w.u=still.matches?+down:clamp(w.u+(down?dt/.55:-dt/.45),0,1);
   const home=tall?w.tall:w.wide,f=flat(w);
-  const hx=clamp(cx+home[0]*R,f.L/2+6,W-f.L/2-6),hy=cy+home[1]*R;
-  if(still.matches){w.x=hx;w.y=hy;w.a=(w.i%2?1:-1)*.07;continue}
+  const hx=clamp(cx+home[0]*R,f.L/2+6,W-f.L/2-6),hy=clamp(cy+home[1]*R,top0+f.T/2,bot-f.T/2-R*.04);
+  if(still.matches){w.x=hx;w.y=hy;w.a=(w.i%2?1:-1)*.04;continue}
   if(pointer&&pointer.w===w){w.vx+=((pointer.x-w.x)*90-w.vx*14)*dt;w.vy+=((pointer.y-w.y)*90-w.vy*14)*dt}
   else{
-   const n=w.i*2.1;
-   w.vx+=((hx+Math.sin(t*.5+n)*R*.09-w.x)*2.6-w.vx*1.5)*dt;
-   w.vy+=((hy+Math.cos(t*.63+n)*R*.09-w.y)*2.6-w.vy*1.5)*dt;
+   const n=w.i*2.1,sway=tall?.035:.09;
+   w.vx+=((hx+Math.sin(t*.5+n)*R*sway-w.x)*2.6-w.vx*1.5)*dt;
+   w.vy+=((hy+Math.cos(t*.63+n)*R*sway-w.y)*2.6-w.vy*1.5)*dt;
   }
   w.x+=w.vx*dt;w.y+=w.vy*dt;
-  w.a+=(Math.sin(t*.4+n2(w))*.13+clamp(w.vx/1600,-.5,.5)-w.a)*dt*3;
+  w.a+=(Math.sin(t*.4+n2(w))*(tall?.05:.13)+clamp(w.vx/1600,-.5,.5)-w.a)*dt*3;
   if(!down&&!(t-w.loose<1.8)){ // it bounces off the day: no room while the 25th hour is open
    const ca=Math.cos(w.a),sa=Math.sin(w.a),l=clamp((cx-w.x)*ca+(cy-w.y)*sa,-f.L/2+f.T/2,f.L/2-f.T/2);
    const px=w.x+ca*l-cx,py=w.y+sa*l-cy,d=Math.hypot(px,py)||1,min=R*1.08+f.T/2;
@@ -87,6 +88,11 @@ function step(dt,t){
    if(w.x<20&&w.vx<0||w.x>W-20&&w.vx>0)w.vx*=-.7;
    if(w.y<10&&w.vy<0||w.y>H-20&&w.vy>0)w.vy*=-.7;
   }
+ }
+ // floating blocks nudge each other apart, so every name stays readable
+ for(const a of wishes)for(const b of wishes)if(a.i<b.i&&a.u===0&&b.u===0){
+  const A=flat(a),B=flat(b),dx=b.x-a.x,dy=b.y-a.y,ox=(A.L+B.L)/2+6-Math.abs(dx),oy=A.T*1.12-Math.abs(dy);
+  if(ox>0&&oy>0){const k=dt*30;if(ox<oy){const q=ox*k*Math.sign(dx||1);a.vx-=q;b.vx+=q}else{const q=oy*k*Math.sign(dy||1);a.vy-=q;b.vy+=q}}
  }
  const st=intro?0:h<=.01?2:h<24?1:0;if(st!==stage)setStage(st);
 }
