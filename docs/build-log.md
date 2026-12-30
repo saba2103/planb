@@ -360,3 +360,11 @@ Template:
   - The security headers and Privacy page allow for Cloudflare Web Analytics, which still has to be turned on in Cloudflare.
 - Verification: Chrome at 1440 and 390 px with the site's security headers and a stand-in for Supabase (success, bad email, server error, saving the card). No sideways scrolling, no page errors.
 - To confirm with Saba: the founder note's words, "free during early access", and web first with iPhone and Android next.
+
+## Lost page · the 25th hour · 2026-12-30
+- Built (by hand, not through the runner), on Saba's "ship it" for one 404 page shared by the site and the app:
+  - `web/lost/`: the same page as `site/404.html` + `site/404.js`, with an "Open today" button. Change both copies together. It must not be a top-level `404.html`: Cloudflare Pages would then stop serving `index.html` for app addresses.
+  - `app_router.dart`: an unknown address opens the lost page on web, through `onException` and `lost_page.dart`. Leftovers of a sign-in redirect (`#error=...`) go to Home or sign-in as before.
+  - `web/index.html`: an address without `#` (`/calendar`, `/some/missing`) is handed to the router, so known ones open and unknown ones show the lost page. Before, all of them opened Home.
+- PRODUCT-QUESTION: on Android and iOS a bad link opens Home instead of the page (non-blocking).
+- Verification: `flutter analyze` 0 issues, router tests, and the Wasm web build in Chrome behind Cloudflare's local server. Signed out only. Not run on Android or iOS.

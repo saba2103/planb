@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<!-- The 25th hour, app copy of site/404.html and site/404.js. Change both together. -->
+<title>Page not found · PlanB</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#08080A">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="montserrat.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Montserrat;font-weight:100 900;src:url(montserrat.woff2) format("woff2")}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#08080A;color:#fff;color-scheme:dark;font:500 17px/1.5 Montserrat,Avenir,Arial,sans-serif;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline:0}
+canvas.hold{cursor:grabbing}
+header,footer{position:relative;z-index:1;pointer-events:none;padding:24px max(4.4vw,20px)}
+header a,footer a,footer button{pointer-events:auto}
+header a{display:inline-block}header svg{display:block;height:34px;width:auto}
+footer{display:flex;align-items:flex-end;justify-content:space-between;gap:24px 48px;padding-bottom:max(32px,env(safe-area-inset-bottom))}
+.say{display:grid;flex:1}.say>div{grid-area:1/1;visibility:hidden;opacity:0;transform:translateY(10px);transition:opacity .3s,transform .4s cubic-bezier(.2,0,0,1),visibility 0s .3s;align-self:end}
+.say>.on{visibility:visible;opacity:1;transform:none;transition-delay:.12s,.12s,0s}
+h1,h2{font-size:clamp(28px,3.9vw,54px);line-height:1.06;letter-spacing:-.025em;font-weight:800;margin:0 0 10px;text-wrap:balance}
+p{margin:0;max-width:56ch;text-wrap:pretty}
+.go{display:flex;gap:12px;flex:none}
+.go>*{font:600 16px/1 Montserrat,Avenir,Arial,sans-serif;min-height:52px;padding:0 24px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;border:2px solid #fff;background:none;color:#fff;text-decoration:none;cursor:pointer;white-space:nowrap}
+.go>.main{background:#fff;color:#002DFF}
+.go>*:active{transform:scale(.97)}
+a:focus-visible,button:focus-visible{outline:3px solid #FDC633;outline-offset:3px}
+@media(max-width:1000px){footer{flex-direction:column;align-items:stretch}.go>*{flex:1}}
+@media(max-width:600px){body{font-size:16px}header{padding-block:18px 0}header svg{height:28px}footer{padding-bottom:max(20px,env(safe-area-inset-bottom));gap:18px}.go>*{padding:0 10px}}
+@media(max-height:520px) and (min-width:640px){footer{width:48%;flex-direction:column;align-items:stretch;gap:16px}.go>*{flex:1;padding:0 10px;min-height:46px;font-size:14px}}
+@media(max-height:620px){footer{padding-bottom:16px}h1,h2{font-size:26px;margin-bottom:4px}body{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.say>div{transition:none;transform:none}}
+</style></head><body>
+<canvas id="c" tabindex="0" role="slider" aria-label="Time of day. Move it back to rewind the day." aria-valuemin="0" aria-valuemax="25" aria-valuenow="25" aria-valuetext="25:00, an hour that does not exist"></canvas>
+<header><a class="home" href="../" aria-label="PlanB home"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1789.59 434" width="1789.59" height="434"><g transform="translate(0 7)"><path fill="#FFFFFF" transform="translate(-42.297872340425535 0)" d="M88.77 425.36L88.77 425.36Q66.13 425.36 54.21 412.85Q42.30 400.34 42.30 377.70L42.30 377.70L42.30 47.06Q42.30 23.83 54.51 11.91Q66.72-0.00 89.36-0.00L89.36-0.00L234.13-0.00Q304.43-0.00 342.55 35.45Q380.68 70.89 380.68 134.04L380.68 134.04Q380.68 197.19 342.55 232.94Q304.43 268.68 234.13 268.68L234.13 268.68L134.64 268.68L134.64 377.70Q134.64 400.34 123.02 412.85Q111.40 425.36 88.77 425.36ZM134.64 72.09L134.64 197.19L218.64 197.19Q254.38 197.19 273.15 181.11Q291.91 165.02 291.91 134.04L291.91 134.04Q291.91 103.06 273.15 87.57Q254.38 72.09 218.64 72.09L218.64 72.09L134.64 72.09ZM531.37 426.55L531.37 426.55Q478.35 426.55 452.14 397.06Q425.93 367.57 425.93 309.19L425.93 309.19L425.93 40.51Q425.93 17.87 437.54 6.26Q449.16-5.36 471.20-5.36L471.20-5.36Q492.65-5.36 504.27 6.26Q515.89 17.87 515.89 40.51L515.89 40.51L515.89 305.62Q515.89 330.04 526.31 341.66Q536.74 353.28 554.01 353.28L554.01 353.28Q558.78 353.28 562.95 352.68Q567.12 352.09 571.89 352.09L571.89 352.09Q581.42 350.89 585.29 357.74Q589.16 364.60 589.16 384.85L589.16 384.85Q589.16 402.72 582.01 411.96Q574.86 421.19 559.97 424.17L559.97 424.17Q554.01 424.77 546.27 425.66Q538.52 426.55 531.37 426.55ZM719.00 426.55L719.00 426.55Q686.83 426.55 661.22 414.04Q635.60 401.53 621.30 380.09Q607.00 358.64 607.00 331.83L607.00 331.83Q607.00 299.66 623.69 280.89Q640.37 262.13 677.90 254.09Q715.43 246.04 777.39 246.04L777.39 246.04L808.96 246.04L808.96 292.51L777.98 292.51Q747.60 292.51 728.83 295.79Q710.07 299.06 702.03 306.81Q693.98 314.55 693.98 328.26L693.98 328.26Q693.98 344.94 705.60 355.66Q717.22 366.38 739.26 366.38L739.26 366.38Q756.54 366.38 769.94 358.34Q783.34 350.30 791.09 336.30Q798.83 322.30 798.83 304.43L798.83 304.43L798.83 235.91Q798.83 209.70 786.92 198.68Q775.00 187.66 746.41 187.66L746.41 187.66Q730.32 187.66 711.56 191.53Q692.79 195.40 670.15 204.34L670.15 204.34Q657.05 210.30 646.92 207.02Q636.79 203.74 631.43 195.11Q626.07 186.47 626.07 176.04Q626.07 165.62 632.03 155.79Q637.98 145.96 651.69 141.19L651.69 141.19Q679.69 129.87 704.41 125.70Q729.13 121.53 749.98 121.53L749.98 121.53Q795.86 121.53 825.34 134.94Q854.83 148.34 869.73 176.04Q884.62 203.74 884.62 247.23L884.62 247.23L884.62 379.49Q884.62 401.53 873.90 413.45Q863.17 425.36 842.92 425.36L842.92 425.36Q822.66 425.36 811.64 413.45Q800.62 401.53 800.62 379.49L800.62 379.49L800.62 357.45L804.79 361.02Q801.22 381.28 789.60 395.87Q777.98 410.47 760.11 418.51Q742.24 426.55 719.00 426.55ZM993.02 425.36L993.02 425.36Q970.97 425.36 959.36 413.45Q947.74 401.53 947.74 379.49L947.74 379.49L947.74 168.00Q947.74 145.96 959.36 134.34Q970.97 122.72 991.83 122.72L991.83 122.72Q1013.27 122.72 1024.59 134.34Q1035.91 145.96 1035.91 168.00L1035.91 168.00L1035.91 201.96L1029.36 182.30Q1043.06 153.11 1070.17 137.32Q1097.27 121.53 1131.83 121.53L1131.83 121.53Q1166.97 121.53 1189.61 134.94Q1212.25 148.34 1223.57 175.45Q1234.89 202.55 1234.89 244.26L1234.89 244.26L1234.89 379.49Q1234.89 401.53 1223.27 413.45Q1211.66 425.36 1189.61 425.36L1189.61 425.36Q1168.17 425.36 1156.55 413.45Q1144.93 401.53 1144.93 379.49L1144.93 379.49L1144.93 248.43Q1144.93 218.04 1133.91 204.64Q1122.89 191.23 1100.25 191.23L1100.25 191.23Q1071.66 191.23 1054.68 209.11Q1037.70 226.98 1037.70 256.77L1037.70 256.77L1037.70 379.49Q1037.70 425.36 993.02 425.36Z"/><g transform="translate(1304.5914893617023 0)"><path fill="#FFFFFF" d="M65 387.5C65 405.449 50.449 420 32.5 420C14.551 420 0 405.449 0 387.5V128C0 67.66 0 37.49 18.745 18.745C37.49 0 67.66 0 128 0H300C355.228 0 400 44.772 400 100C400 155.228 355.228 200 300 200H175C131.96 200 110.44 200 94.76 209.929C86.765 214.992 79.992 221.765 74.929 229.76C65 245.44 65 266.96 65 310Z"/><path fill="#FDC633" d="M85 265.39C85 240.322 105.322 220 130.39 220H385C440.228 220 485 264.772 485 320C485 375.228 440.228 420 385 420H130.39C105.322 420 85 399.678 85 374.61Z"/></g></g></svg></a></header>
+<footer>
+<div class="say" aria-live="polite">
+<div class="on"><h1>You’ve found the 25th hour.</h1><p>It doesn’t exist. Neither does the page you were looking for. Drag the dial back to get out.</p></div>
+<div><h2>Back in a real day.</h2><p>Keep going. Everything you were saving for the extra hour is looking for a place to land.</p></div>
+<div><h2>It all fit in 24.</h2><p>Six things were waiting for a longer day. They took 3.75 hours of this one. Start from the end and the gaps show up.</p></div>
+</div>
+<div class="go"><button class="main" id="act" type="button">Rewind the day</button><a class="home" id="alt" href="../">Open today</a></div>
+</footer>
+<script src="lost.js"></script></body></html>

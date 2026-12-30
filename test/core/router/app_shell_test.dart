@@ -160,14 +160,17 @@ void main() {
       expect(router.routeInformationProvider.value.uri.path, '/todo');
     });
 
-    testWidgets('/dev/gallery route opens when enabled and errors when off', (
+    testWidgets('/dev/gallery route opens when enabled, Home opens when off', (
       tester,
     ) async {
       final debugRouter = createAppRouter(initialLocation: '/dev/gallery');
       addTearDown(debugRouter.dispose);
 
       await tester.pumpWidget(
-        ProviderScope(child: PlanBApp(routerOverride: debugRouter)),
+        ProviderScope(
+          overrides: testOverrides,
+          child: PlanBApp(routerOverride: debugRouter),
+        ),
       );
       await tester.pumpAndSettle();
       expect(find.text('Component Gallery'), findsOneWidget);
@@ -179,10 +182,14 @@ void main() {
       addTearDown(releaseRouter.dispose);
 
       await tester.pumpWidget(
-        ProviderScope(child: PlanBApp(routerOverride: releaseRouter)),
+        ProviderScope(
+          overrides: testOverrides,
+          child: PlanBApp(routerOverride: releaseRouter),
+        ),
       );
       await tester.pumpAndSettle();
       expect(find.text('Component Gallery'), findsNothing);
+      expect(releaseRouter.routeInformationProvider.value.uri.path, '/home');
     });
   });
 }
