@@ -369,3 +369,6 @@ Template:
 - PRODUCT-QUESTION: on Android and iOS a bad link opens Home instead of the page (non-blocking).
 - Verification: `flutter analyze` 0 issues, router tests, and the Wasm web build in Chrome behind Cloudflare's local server. Signed out only. Not run on Android or iOS.
 - Fix, same day: elements that browser extensions add to the page pushed the text block up over the dial. The header and footer are now fixed to the window edges, the dial is measured again when they change size, and the floating blocks keep apart. Checked at 15 window sizes with an extra element added to the page.
+
+## Marketing site · first invites in February · 2026-12-31
+- The invite form and the questions section now say the first invites go out in February (Saba, 2026-12-31). Text only.
