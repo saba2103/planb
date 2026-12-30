@@ -20,8 +20,8 @@
 @font-face{font-family:Montserrat;src:url(/fonts/montserrat.woff2) format('woff2');font-weight:100 900;font-display:swap}
 :root{color-scheme:light;--b:#002DFF;--r:#FA3532;--y:#FDC633;--g:#37C058;--o:#FB8B28;--k:#08080A;--m:#5c5c62}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:20px}
-body{margin:0;background:#fff;color:#000;font:500 17px/1.5 Montserrat,Avenir,Arial,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+html{scroll-padding-top:20px;overscroll-behavior-y:none}
+body{margin:0;background:#fff;color:#000;font:500 17px/1.5 Montserrat,Avenir,Arial,sans-serif;overflow-x:clip;overscroll-behavior-y:none;-webkit-font-smoothing:antialiased}
 h1,h2,h3,p{margin:0}h1,h2{font-weight:800;letter-spacing:-.035em;line-height:1.03;text-wrap:balance}
 h2{font-size:clamp(36px,5.4vw,72px)}h3{font-size:22px;line-height:1.2;letter-spacing:-.01em}
 a{color:inherit;text-underline-offset:4px}
@@ -54,6 +54,10 @@ nav b{font-size:23px;letter-spacing:-.02em}nav div{display:flex;gap:28px;align-i
 #scene{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);width:min(58vw,52svh);text-align:center}
 #clock{font-weight:700;font-variant-numeric:tabular-nums;color:#a9b6ff;font-size:clamp(15px,2vw,20px)}
 #scene h2{font-size:clamp(25px,min(4.4vw,6svh),54px);margin:.3em 0 .4em}#scene p{color:#c9c9d0;font-size:clamp(14px,1.5vw,18px);line-height:1.45}
+/* the ring leaves the dark section and settles into the calculator; --in fades the calculator's words in */
+#fly{position:fixed;left:0;top:0;width:600px;height:600px;transform-origin:0 0;z-index:5;pointer-events:none;overflow:visible;visibility:hidden}
+#h2 .t>:not(.rows),#h2 .row{opacity:var(--in,1)}
+#sh,#sp{transition:opacity .16s}#scene.sw #sh,#scene.sw #sp{opacity:0}
 /* shared */
 section.s{padding-block:clamp(72px,10vw,150px)}
 .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;margin-top:64px}
@@ -151,6 +155,7 @@ footer{background:var(--k);color:#fff;padding-block:56px}.fl{display:flex;flex-w
 <div class="card"><svg viewBox="0 0 600 600" id="r4" aria-hidden="true"></svg><b>Plan B</b><div><strong id="cardn"></strong><small>a day, spent on purpose</small></div></div></div></section>
 </main>
 <footer class="w"><div class="in"><span>Your day. Reverse engineered.</span><span class="fl"><a href="mailto:hello@planbackwards.app">hello@planbackwards.app</a><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Use</a></span></div></footer>
+<svg id="fly" viewBox="0 0 600 600" aria-hidden="true"></svg>
 <div id="bar"><span id="barn"></span><a class="btn" href="#join">Request an invite</a></div>
 <script src="/config.js"></script>
 <script src="/app.js"></script>
