@@ -378,3 +378,14 @@ Template:
 - The mouse wheel and trackpad scroll the landing page with easing. Touch, keys and the scrollbar stay the browser's own.
 - No bounce past the top or bottom of the landing and legal pages (`overscroll-behavior`).
 - With "reduce motion" on, the ring stays put and scrolling is the browser's own.
+
+## Marketing site · new landing page · 2027-01-02
+- Built (by hand, not through the runner), on Saba's "let's build this and deploy in the main domain": design E of the five landing pages, solid colours throughout.
+  - `site/index.html` + `site/app.js`: countdown, a day cut into bands of colour that ends in a calculator, the app drawn in HTML over four steps, the planning fallacy, founder note, invite form, questions, and a footer that lights the day from midnight back to morning. Replaces the earlier page.
+  - Kept from the earlier page: eased wheel scrolling, no bounce, reduced motion.
+  - New favicon, touch icon and sharing picture with the Hold logo.
+- Sign-up (Saba, 2027-01-02): no "18 or older" tick and no card. One reply for everyone: "You're on the list. Your days are about to look different." The browser remembers only that someone asked (`planb-asked`), never the email.
+  - `20270102000001_invite_without_age_tick.sql`: `request_invite(email)` and a nullable `is_adult` (null = not asked). The old two-argument function stays until the old page is gone everywhere; remove it in a later migration.
+  - Privacy page: what an invite request holds now, and the note kept in the browser. The rule that invite requests are for people aged 18 and over is unchanged there.
+- Verification: Chrome at 1440, 820, 390 and 360 px with the site's security headers and a stand-in for Supabase (empty, bad email, server error, hourly limit, success, coming back). The migration ran on a local Postgres 16; `05_invite_requests.test.sql` runs in DB CI. Not tried in Safari or on a phone.
+- To confirm with Saba: the X handle (`planbackwards24`), whether Instagram is visible again, a real photo and the founder note's words.
