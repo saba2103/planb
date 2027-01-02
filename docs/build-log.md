@@ -389,3 +389,9 @@ Template:
   - Privacy page: what an invite request holds now, and the note kept in the browser. The rule that invite requests are for people aged 18 and over is unchanged there.
 - Verification: Chrome at 1440, 820, 390 and 360 px with the site's security headers and a stand-in for Supabase (empty, bad email, server error, hourly limit, success, coming back). The migration ran on a local Postgres 16; `05_invite_requests.test.sql` runs in DB CI. Not tried in Safari or on a phone.
 - To confirm with Saba: the X handle (`planbackwards24`), whether Instagram is visible again, a real photo and the founder note's words.
+
+## Marketing site · phone app on desktop, footer replays · 2027-01-02
+- Built (by hand), on Saba's ask: the landing page shows the phone app at every width. On desktop it sits to the right of the words, in the first screen and in the four-step section. The drawn web app and its styles are gone.
+- The footer's reveal runs back as you scroll up and plays again each time you reach it. With reduced motion it stays still.
+- Verification: Chrome at 1440, 1920, 1180, 834 and 390 px; the footer reveal was played three times at each size. Not tried in Safari or on a phone.
+- To confirm with Saba: the questions section still says the web comes first and the phone apps next.

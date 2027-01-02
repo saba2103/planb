@@ -13,33 +13,20 @@ const DAY=[['Sleep',0,7,'sleep','F'],['Breakfast',7,1,'meal','X'],['Commute',8,1
 const plan=step=>DAY.map(([n,a,d,c,k],i)=>{let on=k==='F'?step>=1:k==='X'?step>=2:step>=3,at=a,gone=false;
   if(step>=3&&n==='Dinner')at=22;if(step>=3&&n==='Gym'){on=false;gone=true}return{i,n,at,d,c,k:k==='S'?'F':k,on,gone}});
 const sums=p=>{const s=k=>p.filter(x=>x.on&&x.k===k).reduce((a,x)=>a+x.d,0),F=s('F'),X=s('X');return{F,X,A:24-F-X}};
-const P=(h,r,c=300)=>{const a=h/24*2*Math.PI-Math.PI/2;return(c+r*Math.cos(a)).toFixed(2)+' '+(c+r*Math.sin(a)).toFixed(2)};
-const arc=(a,b,col,r,w,x='')=>b-a<.05?'':`<path d="M${P(a+.05,r)}A${r} ${r} 0 ${+(b-a>12)} 1 ${P(b-.05,r)}" fill="none" stroke="${col}" stroke-width="${w}" ${x}/>`;
-const I={home:'<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z" fill="currentColor"/>',cal:'<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="2"/>',ch:'<path d="M5 20V10M12 20V4M19 20v-7" stroke="currentColor" stroke-width="3"/>',td:'<path d="M4 4h16v16H4zM8 12l3 3 5-6" fill="none" stroke="currentColor" stroke-width="2"/>',du:'<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2"/>',se:'<circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7" fill="none" stroke="currentColor" stroke-width="2"/>'};
-const ic=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
 const apps=[];
-const app=(el,{dark=false,phone=false,step=2}={})=>{
-  const logo=`/img/logo-${dark?'on-black':'on-white'}.svg`,from=phone?7:6,px=phone?30:29,H=24-from;
-  const bar='<div class="bar"><i data-f style="background:#FA3532"></i><i data-x style="background:#FDC633"></i><i data-a class="hat"></i></div><div class="lg" data-lg></div>';
-  const tl=`<div class="card tl">${Array.from({length:H/2|0},(_,i)=>from+1+i*2).map(h=>`<div class="hr" style="top:${(h-from)*px+8}px"><span>${ck(h)}</span></div>`).join('')}<div data-tk></div><div class="now" data-now></div></div>`;
-  el.classList.add('app');el.setAttribute('role','img');el.setAttribute('aria-label','The PlanB app showing a sample day');
-  el.innerHTML=phone?`<div><div class="ui ph ${dark?'dark':''}"><div class="top"><img class="logo" src="${logo}" alt=""><img class="a" src="/img/avatar.webp" alt=""></div><div class="big" data-n></div><div class="mut" style="font-size:15px;margin-top:4px">hours left today</div>${bar}${tl}</div><div class="toast"></div></div>`
-  :`<div><div class="ui ${dark?'dark':''}"><div class="side"><img class="logo" src="${logo}" alt=""><div class="new">New Task</div>${[['home','Home'],['cal','Calendar'],['ch','Charts'],['td','Todo'],['du','Task Dump'],['se','Settings']].map(([k,t],i)=>`<div class="nav ${i?'':'on'}">${ic(k)}${t}</div>`).join('')}<div class="left">Hours left today<b data-n></b>Ticks down every second</div><div class="me"><img src="/img/avatar.webp" alt="">Saba</div></div>
-  <div class="main"><div class="hd"><div><b data-hi></b><span class="mut" data-d></span></div><div class="new">New Task</div></div>
-  <div class="col"><div class="card"><div class="num"><div><span class="mut">Available today</span><br><b data-av></b></div><div style="text-align:right"><b data-n></b><br><span class="mut">hours left today</span></div></div>${bar}</div>${tl}</div>
-  <div class="col"><div class="card"><b>Planned today</b><div class="pl"><svg data-ring viewBox="0 0 600 600"></svg><div class="list" data-list></div></div></div><div class="card" style="flex:1"><b>Todos</b><div style="margin-top:8px"><div class="td x"><i></i>Pay the electricity bill</div><div class="td"><i></i>Call home</div><div class="td"><i></i>Return the library book</div><div class="td"><i></i>Book the dentist</div></div></div></div></div></div><div class="toast"></div></div>`;
-  const q=s=>el.querySelectorAll(s),W=phone?390:1280;
-  const fit=()=>el.style.setProperty('--s',el.clientWidth/W);new ResizeObserver(fit).observe(el);fit();el.style.aspectRatio=phone?'390/800':'1280/800';
-  q('[data-tk]')[0].innerHTML=DAY.map(x=>'<div class="tk off"></div>').join('');
-  const o={el,set(s,msg=''){o.step=s;const p=plan(s),m=sums(p),tk=q('.tk');
-    p.forEach(x=>{const e=tk[x.i],a=Math.max(x.at,from),b=x.at+x.d,vis=x.on&&b>from;e.className='tk'+(vis?'':' off')+(x.c==='meal'||x.c==='sleep'||x.c==='gym'?' dk':'');e.style.cssText=`top:${(a-from)*px+8}px;height:${Math.max(0,b-a)*px}px;background:${COL[x.c]}`;const t=`<b>${x.n}</b>${phone?'':`<span>${ck(x.at)}, ${fh(x.d)}</span>`}<em>${x.k==='F'?'Fixed':'Flexible'}</em>`;if(e.dataset.t!==t){e.dataset.t=t;e.innerHTML=t}});
+/* the app on a phone, drawn in HTML so its numbers are live */
+const app=(el,step=2)=>{
+  const from=7,px=30,H=24-from,ro=f=>new ResizeObserver(f).observe(el);
+  el.classList.add('app');el.setAttribute('role','img');el.setAttribute('aria-label','The PlanB app on a phone, showing a sample day');
+  el.innerHTML=`<div><div class="ui ph"><div class="top"><img class="logo" src="/img/logo-on-white.svg" alt=""><img class="a" src="/img/avatar.webp" alt=""></div><div class="big" data-n></div><div class="mut" style="font-size:15px;margin-top:4px">hours left today</div><div class="bar"><i data-f style="background:#FA3532"></i><i data-x style="background:#FDC633"></i><i data-a class="hat"></i></div><div class="lg" data-lg></div><div class="card tl">${Array.from({length:H/2|0},(_,i)=>from+1+i*2).map(h=>`<div class="hr" style="top:${(h-from)*px+8}px"><span>${ck(h)}</span></div>`).join('')}<div data-tk></div><div class="now" data-now></div></div></div><div class="toast"></div></div>`;
+  const q=s=>el.querySelectorAll(s),fit=()=>el.style.setProperty('--s',el.clientWidth/390);ro(fit);fit();el.style.aspectRatio='390/800';
+  q('[data-tk]')[0].innerHTML=DAY.map(()=>'<div class="tk off"></div>').join('');
+  const o={el,set(s,msg=''){const p=plan(s),m=sums(p),tk=q('.tk');
+    p.forEach(x=>{const e=tk[x.i],a=Math.max(x.at,from),b=x.at+x.d,vis=x.on&&b>from;e.className='tk'+(vis?'':' off')+(x.c==='meal'||x.c==='sleep'||x.c==='gym'?' dk':'');e.style.cssText=`top:${(a-from)*px+8}px;height:${Math.max(0,b-a)*px}px;background:${COL[x.c]}`;const t=`<b>${x.n}</b><em>${x.k==='F'?'Fixed':'Flexible'}</em>`;if(e.dataset.t!==t){e.dataset.t=t;e.innerHTML=t}});
     for(const[k,v]of[['f',m.F],['x',m.X],['a',m.A]])q(`.bar [data-${k}]`).forEach(e=>e.style.flexGrow=v);
     q('[data-lg]')[0].innerHTML=`<span><i style="background:#FA3532"></i>${fh(m.F)} Fixed</span><span><i style="background:#FDC633"></i>${fh(m.X)} Flexible</span><span><i class="hat"></i>${fh(m.A)} Available</span>`;
-    if(!phone){q('[data-av]')[0].textContent=fh(m.A);let r=`<circle cx="300" cy="300" r="240" fill="none" stroke="var(--soft)" stroke-width="84"/>`;p.filter(x=>x.on).forEach(x=>r+=arc(x.at,x.at+x.d,COL[x.c],240,84));q('[data-ring]')[0].innerHTML=r+`<text x="300" y="330" text-anchor="middle" font-size="108" font-weight="800" letter-spacing="-4" fill="var(--ink)">${fh(24-m.A)}</text>`;
-      const g={sleep:'Sleep',work:'Work',travel:'Travel',client:'Clients',meal:'Meals',gym:'Health'};q('[data-list]')[0].innerHTML=Object.keys(g).map(k=>[k,p.filter(x=>x.on&&x.c===k).reduce((a,x)=>a+x.d,0)]).filter(x=>x[1]).map(([k,v])=>`<div><i style="background:${COL[k]}"></i>${g[k]}<span>${fh(v)}</span></div>`).join('')}
     const t=q('.toast')[0];if(msg)t.textContent=msg;t.classList.toggle('on',!!msg)},
-   tick(){const n=now();q('[data-n]').forEach(e=>e.textContent=(24-n).toFixed(phone?4:5));const w=q('[data-now]')[0];w.style.display=n>from?'':'none';w.style.top=(n-from)*px+8+'px';
-    if(!phone){q('[data-hi]')[0].textContent=`Good ${n<12?'morning':n<17?'afternoon':'evening'}, Saba`;q('[data-d]')[0].textContent=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}}};
+   tick(){const n=now(),w=q('[data-now]')[0];q('[data-n]')[0].textContent=(24-n).toFixed(4);w.style.display=n>from?'':'none';w.style.top=(n-from)*px+8+'px'}};
   o.set(step);o.tick();apps.push(o);return o};
 const live=()=>{const n=24-now();document.querySelectorAll('[data-live]').forEach(e=>e.textContent=n.toFixed(innerWidth<=820?+(e.dataset.m||2):5));apps.forEach(a=>{const r=a.el.getBoundingClientRect();if(r.bottom>0&&r.top<innerHeight)a.tick()})};
 setInterval(()=>{if(!document.hidden)live()},CALM?36e5:80);
@@ -79,7 +66,8 @@ const foot=()=>{const el=document.querySelector('.end');if(!el)return;const hrs=
 const g=(t,l)=>`<div><h3>${t}</h3><ul>${l.map(([n,h])=>`<li><a href="${h}"${h.startsWith('http')?' target="_blank" rel="noopener"':''}>${n}</a></li>`).join('')}</ul></div>`;
 el.innerHTML=`<div class="in"><h2><span>You’ve reached the end.</span><span>That’s where we start.</span></h2><div class="hrs" role="img" aria-label="One sample day, as 24 hour blocks">${hrs.map((c,i)=>`<i class="${c==='free'?'f':c}" style="--i:${i};--c:${c==='travel'?'#4D4D4D':COL[c]||'none'}"></i>`).join('')}</div><div class="lk">${g('Write to us',[['hello@planbackwards.app','mailto:hello@planbackwards.app']])}${g('Follow along',[['Instagram','https://www.instagram.com/planbackwards'],['X','https://x.com/planbackwards24'],['LinkedIn','https://www.linkedin.com/company/planbackwards']])}${g('Legal',[['Privacy','/privacy'],['Terms','/terms']])}</div></div><div class="giant"><div class="lg"></div><p class="tag"><b>Your day. Reverse engineered.</b></p><p class="c">© 2027 PlanB</p></div>`;
 if(CALM||!('IntersectionObserver'in window))return;
-[['.hrs','w1',.6],['.giant','w2',.45]].forEach(([s,w,t])=>{const e=el.querySelector(s);e.classList.add(w);new IntersectionObserver((x,o)=>{if(x.some(y=>y.isIntersecting)){o.disconnect();e.classList.remove(w);e.classList.add('go')}},{threshold:t}).observe(e)})};
+/* it plays on the way down and runs back on the way up, so it is there every time. The gap between the two marks stops it flickering. */
+[['.hrs',.6,.25],['.giant',.45,.25]].forEach(([s,show,hide])=>{const e=el.querySelector(s);e.classList.add('off');new IntersectionObserver(x=>{const y=x[x.length-1],r=y.intersectionRatio;if(r>=show||y.boundingClientRect.top<0)e.classList.remove('off');else if(r<=hide)e.classList.add('off')},{threshold:[0,hide,show]}).observe(e)})};
 foot();
 /* smooth scrolling: the wheel sets a target and the page eases to it. Touch, keys and the scrollbar stay the browser's own. */
 let goal=0,at=0,then=0,going=false;const stop=()=>{going=false};
@@ -88,7 +76,7 @@ const go=y=>{goal=Math.max(0,Math.min(document.documentElement.scrollHeight-inne
 addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||CALM||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;e.preventDefault();go((going?goal:scrollY)+e.deltaY*[1,33,innerHeight][e.deltaMode])},{passive:false});
 ['touchstart','pointerdown','keydown'].forEach(k=>addEventListener(k,stop,{passive:true}));
 /* the page */
-$('note').textContent=NOTE;faq($('faq'));form();app($('app1'));app($('ph1'),{phone:true});const a2=app($('app2'),{step:0}),p2=app($('ph2'),{phone:true,step:0});
+$('note').textContent=NOTE;faq($('faq'));form();app($('ph1'));const p2=app($('ph2'),0);
 const sm=()=>innerWidth<=820,K=$('stack'),B=[...K.children],hr=x=>(g[2]===1?Math.round(x*2)/2:Math.round(x))+'h';let g=[1,1,1];
 const bands=()=>{let used=0;ROWS.forEach((r,i)=>{const h=r[1]*g[i];used+=h;B[i].style.setProperty('--h',h/24*100);B[i].querySelectorAll('span')[1].textContent=hr(h);B[i].style.visibility=h?'':'hidden'});const l=24-used;B[3].style.setProperty('--h',l/24*100);$('lv').textContent=hr(l);$('yb').textContent=yours()+'h';$('ln').textContent=g[0]===0?'Today':g[2]===1?'Yours':'Left'};
 calc($('rows'),()=>bands());
@@ -97,7 +85,7 @@ $('fs').innerHTML=F.map(()=>'<i></i>').join('');let fi=-1;
 const upd=()=>{const p=CALM?1:prog($('day')),e=ease(part(p,.72,.9));g=[ease(part(p,.05,.2)),ease(part(p,.25,.43)),ease(part(p,.48,.58))];K.classList.toggle('live',e===1);bands();
 K.style.width=sm()?'100%':100-54*e+'%';K.style.height=sm()?100-62*e+'%':'100%';
 B.forEach((b,i)=>{const t=b.querySelector('p');if(t)t.style.opacity=i===3?1-part(p,.02,.06):part(g[i],.8,1)*(1-part(e,0,.25))});
-const q=CALM?.9:prog($('film')),j=Math.min(3,q*4|0);if(j!==fi){fi=j;document.querySelectorAll('#film .bg').forEach((e,k)=>e.classList.toggle('on',k<j));document.querySelector('#film .stick').style.color=j===2?'#08080a':'#fff';$('fh').textContent=F[j][0];$('fp').textContent=F[j][1];[...$('fs').children].forEach((e,k)=>e.classList.toggle('on',k<=j));const m=j===3?'Gym moved to tomorrow':'';a2.set(j,m);p2.set(j,m)}};
+const q=CALM?.9:prog($('film')),j=Math.min(3,q*4|0);if(j!==fi){fi=j;document.querySelectorAll('#film .bg').forEach((e,k)=>e.classList.toggle('on',k<j));document.querySelector('#film .stick').style.color=j===2?'#08080a':'#fff';$('fh').textContent=F[j][0];$('fp').textContent=F[j][1];[...$('fs').children].forEach((e,k)=>e.classList.toggle('on',k<=j));const m=j===3?'Gym moved to tomorrow':'';p2.set(j,m)}};
 onscroll2(upd);const len=()=>$('big').classList.toggle('l',24-now()>=10);len();setInterval(len,6e4);live()
 document.querySelectorAll('a[href^="#"]').forEach(a=>a.onclick=e=>{e.preventDefault();go(scrollY+$(a.hash.slice(1)).getBoundingClientRect().top);history.replaceState(null,'',a.hash)});
 }
